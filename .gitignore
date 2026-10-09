@@ -6,6 +6,7 @@ __pycache__/
 .env.local
 .env.*.local
 .env.venv/
+.venv
 
 # OS.
 DS_Store
@@ -14,4 +15,7 @@ Thumbs.db
 # IDE
 .vscode/
 .idea/
-*.swp
+*.swpdb.sqlite3
+
+db.sqlite3
+node_modules
