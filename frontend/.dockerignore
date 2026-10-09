@@ -1,0 +1,20 @@
+# node_modules est réinstallé dans l'image avec npm ci : ne jamais le copier.
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+
+# Outils et éditeurs
+.git
+.gitignore
+.idea/
+.vscode/
+*.md
+Dockerfile
+.dockerignore
