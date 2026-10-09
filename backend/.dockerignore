@@ -1,0 +1,39 @@
+# Tout ce qui n'a rien à faire dans l'image : plus petite, build plus rapide,
+# et aucun secret local copié par erreur.
+
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Tests : exécutés en CI, inutiles en production
+**/tests/
+**/tests.py
+conftest.py
+
+# Fichiers générés
+staticfiles/
+media/
+*.sqlite3
+
+# Outils et éditeurs
+.git
+.gitignore
+.idea/
+.vscode/
+*.md
+Dockerfile
+.dockerignore
