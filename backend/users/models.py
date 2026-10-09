@@ -13,11 +13,11 @@ class User(AbstractBaseUser, PermissionsMixin):
         ADMIN = "admin", "Admin"
 
     class Pole(models.TextChoices):
-        HR = "hr", "HR"
-        FINANCE = "finance", "Finance"
-        IT = "it", "IT"
-        OPERATIONS = "operations", "Operations"
-        CUSTOMER_SERVICE = "customer_service", "Customer Service"
+        TECHNICAL = "technical", "Technical"
+        CUSTOMER_SUPPORT = "customer_support", "Customer Support"
+        COMPLIANCE = "compliance", "Compliance"
+        MARKETING = "marketing", "Marketing"
+        RESEARCH_DEVELOPMENT = "research_development", "R&D"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(unique=True)
@@ -38,6 +38,25 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(auto_now_add=True)
+
+    microsoft_id = models.CharField(
+        max_length=64,
+        unique=True,
+        null=True,
+        blank=True,
+        help_text="Identifiant Microsoft Entra ID, rempli au premier login Microsoft.",
+    )
+    avatar = models.ImageField(
+        upload_to="avatars/",
+        null=True,
+        blank=True,
+        help_text="Photo de profil : 2 Mo max, JPG/PNG/WebP, redimensionnée en 256 px.",
+    )
+    deleted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Date d'anonymisation (RGPD). Vide = compte actif.",
+    )
 
     objects = UserManager()
 

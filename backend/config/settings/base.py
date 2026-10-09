@@ -110,3 +110,7 @@ SPECTACULAR_SETTINGS = {
 }
 
 AUTH_USER_MODEL = "users.User"
+
+# Fichiers envoyés par les utilisateurs (photos de profil)
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
