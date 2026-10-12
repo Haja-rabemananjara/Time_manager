@@ -68,3 +68,119 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self):
         return f"{self.first_name} {self.last_name} ({self.email})"
+
+
+
+
+class UserPreferences(models.Model):
+    class Theme(models.TextChoices):
+        LIGHT = "light", "Light"
+        DARK = "dark", "Dark"
+        SYSTEM = "system", "System"
+
+    class Density(models.TextChoices):
+        COMFORTABLE = "comfortable", "Comfortable"
+        COMPACT = "compact", "Compact"
+
+    class TimeFormat(models.TextChoices):
+        H24 = "h24", "24 h"
+        H12 = "h12", "12 h"
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="preferences",
+    )
+    theme = models.CharField(max_length=10, choices=Theme.choices, default=Theme.SYSTEM)
+    font_scale = models.PositiveSmallIntegerField(default=100)
+    reduce_motion = models.BooleanField(default=False)
+    high_contrast = models.BooleanField(default=False)
+    density = models.CharField(
+        max_length=15,
+        choices=Density.choices,
+        default=Density.COMFORTABLE,
+    )
+    default_page = models.CharField(max_length=50, default="dashboard")
+    time_format = models.CharField(
+        max_length=5,
+        choices=TimeFormat.choices,
+        default=TimeFormat.H24,
+    )
+    week_start = models.PositiveSmallIntegerField(
+        default=1,
+        help_text="1 = lundi, 7 = dimanche.",
+    )
+    timezone = models.CharField(max_length=64, default="Europe/Paris")
+    language = models.CharField(max_length=10, default="fr")
+    reminders_enabled = models.BooleanField(default=True)
+    first_clock_in_reminder_min = models.PositiveSmallIntegerField(null=True, blank=True)
+    second_clock_in_reminder_min = models.PositiveSmallIntegerField(null=True, blank=True)
+    clock_out_reminder_min = models.PositiveSmallIntegerField(null=True, blank=True)
+    channel_push = models.BooleanField(default=False)
+    channel_email = models.BooleanField(default=True)
+    channel_in_app = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "user preferences"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    second_clock_in_reminder_min__lt=models.F("first_clock_in_reminder_min")
+                ),
+                name="userpreferences_second_reminder_closer",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(channel_push=True)
+                    | models.Q(channel_email=True)
+                    | models.Q(channel_in_app=True)
+                ),
+                name="userpreferences_at_least_one_channel",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(font_scale__in=[100, 115, 130]),
+                name="userpreferences_font_scale_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(week_start__in=[1, 7]),
+                name="userpreferences_week_start_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Preferences of {self.user}"
+
+
+class WorkContract(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        related_name="contracts",
+    )
+    start_date = models.DateField()
+    end_date = models.DateField(null=True, blank=True, help_text="Vide = contrat en cours.")
+    weekly_hours = models.DecimalField(max_digits=4, decimal_places=2)
+
+    class Meta:
+        ordering = ["user", "-start_date"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(weekly_hours__gt=0) & models.Q(weekly_hours__lte=48),
+                name="workcontract_weekly_hours_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(end_date__gte=models.F("start_date")),
+                name="workcontract_end_after_start",
+            ),
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=models.Q(end_date__isnull=True),
+                name="workcontract_one_open_per_user",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user} - {self.weekly_hours} h ({self.start_date})"
