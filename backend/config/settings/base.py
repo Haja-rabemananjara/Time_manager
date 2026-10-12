@@ -48,6 +48,8 @@ INSTALLED_APPS = [
     "schedules",
     "clocks",
     "corrections",
+    "notifications",
+    "audit",
 ]
 
 MIDDLEWARE = [
