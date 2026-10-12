@@ -42,14 +42,18 @@ INSTALLED_APPS = [
     "rest_framework",
     "rest_framework_simplejwt",
     "drf_spectacular",
-    "users",   
-    "system",
-    "teams",
-    "schedules",
-    "clocks",
-    "corrections",
-    "notifications",
-    "audit",
+
+    # Project apps
+    "apps.users",
+    "apps.authentication",
+    "apps.teams",
+    "apps.schedules",
+    "apps.clocks",
+    "apps.corrections",
+    "apps.reports",
+    "apps.notifications",
+    "apps.audit",
+    "apps.system",
 ]
 
 MIDDLEWARE = [
