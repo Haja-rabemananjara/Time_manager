@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "teams",
     "schedules",
     "clocks",
+    "corrections",
 ]
 
 MIDDLEWARE = [
