@@ -36,12 +36,24 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.postgres",
 
     # Third-party
     "rest_framework",
     "rest_framework_simplejwt",
     "drf_spectacular",
-    "users",
+
+    # Project apps
+    "apps.users",
+    "apps.authentication",
+    "apps.teams",
+    "apps.schedules",
+    "apps.clocks",
+    "apps.corrections",
+    "apps.reports",
+    "apps.notifications",
+    "apps.audit",
+    "apps.system",
 ]
 
 MIDDLEWARE = [
@@ -89,7 +101,7 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
-
+STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # DRF
