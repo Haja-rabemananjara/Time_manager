@@ -20,23 +20,13 @@ Sans `--target`, Docker construit la dernière étape, `runner` : c'est l'image 
 - **Healthchecks intégrés** : `docker compose up --wait` et la CI savent quand chaque service est vraiment prêt.
 - **`.dockerignore`** : ni `.env`, ni `.git`, ni `node_modules`, ni tests dans les images. Plus petit, plus rapide, et aucun secret copié par erreur.
 
-## Prérequis dans le code
+## Configuration
 
-État vérifié sur `develop` le 9 octobre. Sans les deux premiers points, le build échoue.
+L'image lit les mêmes variables que `.env.example` : `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS` et `POSTGRES_*`. Elles sont fournies à l'exécution (`env_file`), jamais copiées dans l'image.
 
-**À ajouter avant le premier build**
-- [ ] `config/settings/base.py` : `STATIC_ROOT = BASE_DIR / "staticfiles"` (sinon `collectstatic` échoue).
-- [ ] `requirements/prod.txt` : `whitenoise`, et dans `MIDDLEWARE`, `"whitenoise.middleware.WhiteNoiseMiddleware"` juste après `SecurityMiddleware`. Sans lui, l'admin Django et Swagger s'affichent sans CSS en production.
-
-**Déjà en place**
-- [x] `gunicorn` dans `requirements/prod.txt`, qui inclut `base.txt`.
-- [x] `psycopg2-binary` : s'installe sans compilateur, compatible avec l'image slim.
-- [x] La route de santé `/api/v1/health`, utilisée par le healthcheck.
-- [x] `package-lock.json` commité et `npm run build` qui produit `dist/`.
-
-**Incohérence à régler en équipe**
-
-Les noms de variables ne sont pas les mêmes partout : `.env.example` utilise `DJANGO_SECRET_KEY` et `POSTGRES_*`, alors que `config/settings/prod.py` lit `SECRET_KEY` et `DB_*`. En production, le backend ne trouvera pas ses variables. Il faut choisir un seul jeu de noms.
+- `POSTGRES_HOST` vaut `localhost` dans le `.env` de développement (Django lancé sur le poste). Dans Docker, la base est le service `db` : le compose doit forcer `POSTGRES_HOST=db`.
+- `DJANGO_ALLOWED_HOSTS` doit contenir `127.0.0.1`, sinon le healthcheck reçoit une erreur 400 et le conteneur passe `unhealthy`.
+- Les fichiers statiques (admin Django, Swagger) sont générés au build par `collectstatic` dans `STATIC_ROOT` et servis par Gunicorn grâce à WhiteNoise. Pas besoin de volume partagé avec Nginx.
 
 ## Utilisation dans Docker Compose
 
@@ -74,17 +64,26 @@ Le reverse proxy pointe vers `backend:8000` pour `/api` et `frontend:8080` pour 
 docker build -t tm-backend ./backend
 docker build -t tm-frontend ./frontend
 
-# 2. Vérifier la taille (objectif : backend < 250 Mo, frontend < 60 Mo)
+# 2. Vérifier la taille et l'utilisateur (non-root attendu)
 docker images | grep tm-
-
-# 3. Vérifier que les conteneurs ne tournent pas en root
 docker run --rm tm-backend id          # attendu : uid=10001
 docker run --rm tm-frontend id         # attendu : uid=101(nginx)
 
-# 4. Lancer le frontend et interroger la sonde de santé
-docker run --rm -d -p 8080:8080 --name tmf tm-frontend
+# 3. Frontend : sonde de santé
+docker run --rm -d -p 8080:8080 --name tm-front tm-frontend
 curl -i http://localhost:8080/healthz  # attendu : 200 ok
-docker stop tmf
+docker stop tm-front
+
+# 4. Backend avec la base du compose
+docker compose up -d db
+net=$(docker network ls --filter name=_default --format "{{.Name}}")
+docker run --rm --network $net --env-file .env -e POSTGRES_HOST=db tm-backend python manage.py migrate
+docker run -d --name tm-back --network $net -p 8000:8000 --env-file .env -e POSTGRES_HOST=db tm-backend
+sleep 35
+curl -i http://localhost:8000/api/v1/health                 # attendu : 200
+curl -I http://localhost:8000/static/admin/css/base.css     # attendu : 200 (WhiteNoise)
+docker ps                                                   # attendu : tm-back (healthy)
+docker rm -f tm-back && docker compose down
 
 # 5. Scanner les vulnérabilités, comme la CI
 trivy image --severity HIGH,CRITICAL --ignore-unfixed tm-backend
