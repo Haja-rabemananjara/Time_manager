@@ -11,24 +11,18 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 """
 
 from pathlib import Path
+from decouple import config
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
+SECRET_KEY = config("DJANGO_SECRET_KEY", default="dev-only-insecure-key-change-me")
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-^!%04gry#vy5ajq0h5s)(vkvd!k#7%y61+etm6^!yws$oo=$**'
-
-# SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
 ALLOWED_HOSTS = []
 
 
-# Application definition
+# Application 
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -94,9 +88,8 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
-# Internationalisation
 LANGUAGE_CODE = "fr-fr"
-TIME_ZONE = "UTC"  # On stocke tout en UTC, on affichera en heure locale côté frontend
+TIME_ZONE = "UTC" 
 USE_I18N = True
 USE_TZ = True
 
@@ -123,6 +116,5 @@ SPECTACULAR_SETTINGS = {
 
 AUTH_USER_MODEL = "users.User"
 
-# Fichiers envoyés par les utilisateurs (photos de profil)
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
