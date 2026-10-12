@@ -1,16 +1,13 @@
-# node_modules est réinstallé dans l'image avec npm ci : ne jamais le copier.
-node_modules/
-dist/
-coverage/
+# node_modules
 playwright-report/
 test-results/
 
-# Secrets et configuration locale
+# Secrets et config
 .env
 .env.*
 !.env.example
 
-# Outils et éditeurs
+# Tools and IDE
 .git
 .gitignore
 .idea/
