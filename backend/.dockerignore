@@ -1,7 +1,4 @@
-# Tout ce qui n'a rien à faire dans l'image : plus petite, build plus rapide,
-# et aucun secret local copié par erreur.
-
-# Secrets et configuration locale
+# Secrets
 .env
 .env.*
 !.env.example
@@ -19,17 +16,17 @@ venv/
 coverage.xml
 htmlcov/
 
-# Tests : exécutés en CI, inutiles en production
+# Tests
 **/tests/
 **/tests.py
 conftest.py
 
-# Fichiers générés
+# Files 
 staticfiles/
 media/
 *.sqlite3
 
-# Outils et éditeurs
+# Tools / IDE
 .git
 .gitignore
 .idea/
