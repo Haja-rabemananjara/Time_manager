@@ -36,12 +36,20 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.postgres",
 
     # Third-party
     "rest_framework",
     "rest_framework_simplejwt",
     "drf_spectacular",
-    "users",
+    "users",   
+    "system",
+    "teams",
+    "schedules",
+    "clocks",
+    "corrections",
+    "notifications",
+    "audit",
 ]
 
 MIDDLEWARE = [
@@ -110,3 +118,7 @@ SPECTACULAR_SETTINGS = {
 }
 
 AUTH_USER_MODEL = "users.User"
+
+# Fichiers envoyés par les utilisateurs (photos de profil)
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
