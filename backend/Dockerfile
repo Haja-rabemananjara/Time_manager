@@ -71,8 +71,8 @@ COPY . .
 # Fichiers statiques (admin Django, Swagger) générés au build.
 # prod.py exige ces variables au chargement : valeurs factices, utilisées seulement
 # pour charger les settings ici. Les vraies valeurs arrivent à l'exécution (env_file).
-RUN SECRET_KEY=build-only-not-a-secret \
-    DB_NAME=build DB_USER=build DB_PASSWORD=build \
+RUN DJANGO_SECRET_KEY=build-only-not-a-secret DJANGO_ALLOWED_HOSTS=localhost \
+    POSTGRES_DB=build POSTGRES_USER=build POSTGRES_PASSWORD=build \
     python manage.py collectstatic --noinput
 
 # UID numérique : vérifiable par Docker et Kubernetes (runAsNonRoot).
