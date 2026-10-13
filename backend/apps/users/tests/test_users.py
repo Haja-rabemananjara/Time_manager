@@ -1,3 +1,5 @@
+# pyright: reportAttributeAccessIssue=false, reportIncompatibleVariableOverride=false, reportPrivateImportUsage=false
+
 import datetime
 
 from django.test import override_settings
