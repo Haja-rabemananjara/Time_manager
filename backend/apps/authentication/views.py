@@ -11,7 +11,8 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .serializers import LoginSerializer, LogoutSerializer
+from .serializers import LoginSerializer, LogoutSerializer, ChangePasswordSerializer
+from .services import change_password
 
 def login_ratelimit_key(group, request):
     """Rate limiting key : (IP + email). We block this specific pair,
@@ -66,3 +67,21 @@ class LogoutView(APIView):
             raise ValidationError("Invalid or expired token.")
 
         return Response(status=status.HTTP_205_RESET_CONTENT)
+    
+class ChangePasswordView(APIView):
+    """POST old_password + new_password -> change the connected user password"""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = ChangePasswordSerializer
+
+    def post(self, request):
+        serializer = self.serializer_class(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = cast("dict[str, str]", serializer.validated_data)
+
+        change_password(
+            user=request.user,
+            old_password=data["old_password"],
+            new_password=data["new_password"],
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
