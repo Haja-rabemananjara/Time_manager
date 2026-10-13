@@ -20,7 +20,12 @@ PASSWORD = "Un-mot-de-passe-solide-42"
 
 def make_user(email, role=User.Role.EMPLOYEE, **extra):
     return User.objects.create_user(
-        email, PASSWORD, first_name="Test", last_name=email.split("@")[0], role=role, **extra
+        email,
+        PASSWORD,
+        first_name="Test",
+        last_name=email.split("@")[0],
+        role=role,
+        **extra,
     )
 
 
@@ -72,7 +77,11 @@ class ListTests(UserApiTestCase):
 
 
 class CreateTests(UserApiTestCase):
-    payload = {"email": "New.User@primebank.test", "first_name": "New", "last_name": "User"}
+    payload = {
+        "email": "New.User@primebank.test",
+        "first_name": "New",
+        "last_name": "User",
+    }
 
     def test_employee_gets_403(self):
         self.client.force_authenticate(self.member)
@@ -93,7 +102,9 @@ class CreateTests(UserApiTestCase):
         self.assertTrue(notification.payload["password_generated"])
         self.assertTrue(
             AuditLog.objects.filter(
-                action=AuditLog.Action.USER_CREATED, entity_id=user.id, actor=self.manager
+                action=AuditLog.Action.USER_CREATED,
+                entity_id=user.id,
+                actor=self.manager,
             ).exists()
         )
 

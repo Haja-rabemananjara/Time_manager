@@ -1,4 +1,4 @@
-from typing import Any, cast
+from typing import cast
 
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -36,7 +36,7 @@ class LogoutView(APIView):
         refresh = data["refresh"]
 
         try:
-            token = RefreshToken(refresh) # pyright: ignore[reportArgumentType]
+            token = RefreshToken(refresh)  # pyright: ignore[reportArgumentType]
             token.blacklist()
         except TokenError:
             raise ValidationError("Invalid or expired token.")

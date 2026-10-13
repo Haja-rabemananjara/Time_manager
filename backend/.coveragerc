@@ -1,0 +1,11 @@
+[run]
+source =
+    apps
+    core
+    config
+omit =
+    */migrations/*
+    */tests/*
+    */tests.py
+    config/wsgi.py
+    config/asgi.py

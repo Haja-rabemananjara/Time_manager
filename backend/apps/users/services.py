@@ -49,7 +49,6 @@ def set_user_active(*, user, actor, is_active):
     return user
 
 
-
 @transaction.atomic
 def update_user(*, user, actor, **changes):
     is_active = changes.pop("is_active", None)

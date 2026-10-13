@@ -1,0 +1,9 @@
+line-length = 100
+extend-exclude = ["*/migrations/*"]
+
+[lint]
+select = ["E","F","I","RUF"]
+
+[lint.per-file-ignores]
+"*/models.py" = ["RUF012"]
+"*/settings/*.py" = ["F403","F405"]

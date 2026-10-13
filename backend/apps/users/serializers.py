@@ -31,7 +31,15 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["email", "first_name", "last_name", "phone", "role", "pole", "password"]
+        fields = [
+            "email",
+            "first_name",
+            "last_name",
+            "phone",
+            "role",
+            "pole",
+            "password",
+        ]
 
     def validate_email(self, value):
         value = value.lower()

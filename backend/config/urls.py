@@ -1,6 +1,7 @@
 """
 URL configuration for config project.
 """
+
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
