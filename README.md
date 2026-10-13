@@ -103,6 +103,89 @@ npm run dev
 
 ---
 
+## Docker
+
+### Prerequisites
+
+- Docker and Docker Compose v2+
+- A `.env` file at the project root (see `.env.example`)
+
+### Development (database only)
+
+Start PostgreSQL locally to code with `runserver` and `npm run dev`:
+
+```bash
+docker compose -f docker-compose.dev.yml up -d
+```
+
+Then in separate terminals:
+
+```bash
+cd backend && python manage.py runserver
+cd frontend && npm run dev
+```
+
+### Full stack
+
+Build and start all services (db, backend, frontend, mailhog, nginx):
+
+```bash
+docker compose up --build -d
+```
+
+The app is available at `http://localhost` (port 80).
+
+### Migrations
+
+```bash
+# Full stack
+docker compose exec backend python manage.py migrate
+
+# Dev (local runserver)
+python manage.py migrate
+```
+
+### Create superuser
+
+```bash
+# Full stack
+docker compose exec backend python manage.py createsuperuser
+
+# Dev
+python manage.py createsuperuser
+```
+
+### Useful commands
+
+```bash
+# View logs
+docker compose logs -f
+
+# View logs for a specific service
+docker compose logs -f backend
+
+# Stop all services
+docker compose down
+
+# Stop and remove volumes (resets database)
+docker compose down -v
+
+# Rebuild a single service
+docker compose build backend
+```
+
+### Services
+
+| Service  | Internal port | Description              |
+|----------|---------------|--------------------------|
+| nginx    | 80 (exposed)  | Reverse proxy            |
+| backend  | 8000          | Django + Gunicorn        |
+| frontend | 8080          | React (nginx-unprivileged) |
+| db       | 5432          | PostgreSQL 16            |
+| mailhog  | 8025 (exposed)| Email testing UI         |
+
+---
+
 ## Project Structure
 
 > _To be completed as the project grows._
