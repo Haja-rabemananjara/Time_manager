@@ -9,3 +9,4 @@ omit =
     */tests.py
     config/wsgi.py
     config/asgi.py
+    config/settings/prod.py

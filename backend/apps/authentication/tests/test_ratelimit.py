@@ -9,12 +9,10 @@ from rest_framework.test import APITestCase
 from apps.users.tests.factories import UserFactory
 
 
-@override_settings(
-    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
-)
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
 class LoginRateLimitTests(APITestCase):
     def setUp(self):
-        cache.clear()                       
+        cache.clear()
         self.url = reverse("auth-login")
         self.password = "TestPass123!"
         self.user = UserFactory(email="ratelimit@primebank.com", password=self.password)
