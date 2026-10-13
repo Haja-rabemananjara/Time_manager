@@ -19,3 +19,19 @@ Thumbs.db
 
 db.sqlite3
 node_modules
+
+
+# Python coverage
+
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Frontend coverage
+frontend/coverage/
+
+# Pytest
+
+.pytest_cache/.pytest_cache/
+.ruff_cache/
