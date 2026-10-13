@@ -1,5 +1,6 @@
 __pycache__/
 *.pyc
+*.py[cod]
 
 # Environment
 .env
@@ -19,3 +20,10 @@ Thumbs.db
 
 db.sqlite3
 node_modules
+
+# Tests & coverage
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.pytest_cache/
