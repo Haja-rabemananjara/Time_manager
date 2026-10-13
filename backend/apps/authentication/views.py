@@ -1,5 +1,7 @@
-from typing import Any, cast
+from typing import cast
 
+from django.utils.decorators import method_decorator
+from django_ratelimit.decorators import ratelimit
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -11,13 +13,35 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .serializers import LoginSerializer, LogoutSerializer
 
+def login_ratelimit_key(group, request):
+    """Rate limiting key : (IP + email). We block this specific pair,
+    not the entire IP or the email alone."""
+    ip = request.META.get("REMOTE_ADDR", "")
+    email = request.data.get("email", "")
+    return f"{ip}:{email}"
 
+
+@method_decorator(
+    ratelimit(key=login_ratelimit_key, rate="5/10m", method="POST", block=False),
+    name="post",
+)
 class LoginView(TokenObtainPairView):
     """
     POST email + password -> return a pair {access, refresh}.
+    Rate limited: 5 attempts / 10 min per (IP + email) -> 429.
     """
 
     serializer_class = LoginSerializer
+
+    def post(self, request, *args, **kwargs):
+        was_limited = getattr(request, "limited", False)
+        if was_limited:
+            return Response(
+                {"detail": "Too many login attempts. Try again later.",
+                 "code": "ratelimited"},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        return super().post(request, *args, **kwargs)
 
 
 class LogoutView(APIView):
