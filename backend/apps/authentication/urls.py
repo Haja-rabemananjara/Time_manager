@@ -1,7 +1,7 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from .views import LoginView, LogoutView, ChangePasswordView
+from .views import ChangePasswordView, LoginView, LogoutView
 
 urlpatterns = [
     path("login", LoginView.as_view(), name="auth-login"),

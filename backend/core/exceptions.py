@@ -3,12 +3,12 @@ from rest_framework.views import exception_handler
 
 def _extract_message(data):
     """
-    Returns a readable string from the DRF error payload, regardless of its format (detail, list, or field errors).
-    """
+    Returns a readable string from the DRF error payload,
+    regardless of its format (detail, list, or field errors)."""
     if isinstance(data, dict):
-        if "detail" in data:                 
+        if "detail" in data:
             return _extract_message(data["detail"])
-        for value in data.values():          
+        for value in data.values():
             return _extract_message(value)
         return "Error"
     if isinstance(data, (list, tuple)):
@@ -19,7 +19,7 @@ def _extract_message(data):
 def custom_exception_handler(exc, context):
     response = exception_handler(exc, context)
     if response is None:
-        return response                      
+        return response
     response.data = {
         "error": {
             "code": getattr(exc, "default_code", "error"),

@@ -70,8 +70,6 @@ class User(AbstractBaseUser, PermissionsMixin):
         return f"{self.first_name} {self.last_name} ({self.email})"
 
 
-
-
 class UserPreferences(models.Model):
     class Theme(models.TextChoices):
         LIGHT = "light", "Light"

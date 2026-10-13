@@ -1,6 +1,6 @@
 from decouple import Csv, config
 
-from .base import * 
+from .base import *
 
 DEBUG = False
 
@@ -18,7 +18,7 @@ DATABASES = {
     }
 }
 
-MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware") 
+MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},

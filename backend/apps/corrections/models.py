@@ -52,8 +52,7 @@ class CorrectionRequest(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(reviewer__isnull=True)
-                    | ~models.Q(reviewer=models.F("requester"))
+                    models.Q(reviewer__isnull=True) | ~models.Q(reviewer=models.F("requester"))
                 ),
                 name="correction_reviewer_not_requester",
             ),

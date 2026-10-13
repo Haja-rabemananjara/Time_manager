@@ -6,45 +6,90 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
-        ('clocks', '0002_initial'),
-        ('corrections', '0001_initial'),
+        ("clocks", "0002_initial"),
+        ("corrections", "0001_initial"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='correctionrequest',
-            name='requester',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='correction_requests', to=settings.AUTH_USER_MODEL),
+            model_name="correctionrequest",
+            name="requester",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name="correction_requests",
+                to=settings.AUTH_USER_MODEL,
+            ),
         ),
         migrations.AddField(
-            model_name='correctionrequest',
-            name='resulting_clock',
-            field=models.OneToOneField(blank=True, help_text="Pointage créé par l'approbation.", null=True, on_delete=django.db.models.deletion.PROTECT, related_name='resulting_from', to='clocks.clock'),
+            model_name="correctionrequest",
+            name="resulting_clock",
+            field=models.OneToOneField(
+                blank=True,
+                help_text="Pointage créé par l'approbation.",
+                null=True,
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name="resulting_from",
+                to="clocks.clock",
+            ),
         ),
         migrations.AddField(
-            model_name='correctionrequest',
-            name='reviewer',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='reviewed_corrections', to=settings.AUTH_USER_MODEL),
+            model_name="correctionrequest",
+            name="reviewer",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name="reviewed_corrections",
+                to=settings.AUTH_USER_MODEL,
+            ),
         ),
         migrations.AddConstraint(
-            model_name='correctionrequest',
-            constraint=models.CheckConstraint(condition=models.Q(('reviewer__isnull', True), models.Q(('reviewer', models.F('requester')), _negated=True), _connector='OR'), name='correction_reviewer_not_requester'),
+            model_name="correctionrequest",
+            constraint=models.CheckConstraint(
+                condition=models.Q(
+                    ("reviewer__isnull", True),
+                    models.Q(("reviewer", models.F("requester")), _negated=True),
+                    _connector="OR",
+                ),
+                name="correction_reviewer_not_requester",
+            ),
         ),
         migrations.AddConstraint(
-            model_name='correctionrequest',
-            constraint=models.CheckConstraint(condition=models.Q(('proposed_clock_out__gt', models.F('proposed_clock_in'))), name='correction_proposed_out_after_in'),
+            model_name="correctionrequest",
+            constraint=models.CheckConstraint(
+                condition=models.Q(
+                    ("proposed_clock_out__gt", models.F("proposed_clock_in"))
+                ),
+                name="correction_proposed_out_after_in",
+            ),
         ),
         migrations.AddConstraint(
-            model_name='correctionrequest',
-            constraint=models.CheckConstraint(condition=models.Q(models.Q(('decided_at__isnull', True), ('status', 'pending')), models.Q(models.Q(('status', 'pending'), _negated=True), ('decided_at__isnull', False)), _connector='OR'), name='correction_decided_at_matches_status'),
+            model_name="correctionrequest",
+            constraint=models.CheckConstraint(
+                condition=models.Q(
+                    models.Q(("decided_at__isnull", True), ("status", "pending")),
+                    models.Q(
+                        models.Q(("status", "pending"), _negated=True),
+                        ("decided_at__isnull", False),
+                    ),
+                    _connector="OR",
+                ),
+                name="correction_decided_at_matches_status",
+            ),
         ),
         migrations.AddConstraint(
-            model_name='correctionrequest',
-            constraint=models.CheckConstraint(condition=models.Q(('resulting_clock__isnull', True), ('status', 'approved'), _connector='OR'), name='correction_resulting_clock_only_if_approved'),
+            model_name="correctionrequest",
+            constraint=models.CheckConstraint(
+                condition=models.Q(
+                    ("resulting_clock__isnull", True),
+                    ("status", "approved"),
+                    _connector="OR",
+                ),
+                name="correction_resulting_clock_only_if_approved",
+            ),
         ),
     ]
