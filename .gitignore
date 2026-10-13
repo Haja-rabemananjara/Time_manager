@@ -1,37 +1,32 @@
+# Python
 __pycache__/
 *.pyc
+*.py[cod]
+db.sqlite3
 
 # Environment
 .env
 .env.local
 .env.*.local
-.env.venv/
-.venv
+.venv/
 
-# OS.
-DS_Store
+# OS
+.DS_Store
 Thumbs.db
 
 # IDE
 .vscode/
 .idea/
-*.swpdb.sqlite3
+*.swp
 
-db.sqlite3
+# Node
 node_modules
 
-
-# Python coverage
-
+# Tests & coverage
 .coverage
 .coverage.*
 coverage.xml
 htmlcov/
-
-# Frontend coverage
 frontend/coverage/
-
-# Pytest
-
-.pytest_cache/.pytest_cache/
+.pytest_cache/
 .ruff_cache/

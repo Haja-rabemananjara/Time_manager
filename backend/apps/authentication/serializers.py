@@ -1,9 +1,10 @@
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from django.contrib.auth.password_validation import validate_password
 
 
 class LoginSerializer(TokenObtainPairSerializer):
-    """Login email/password qui enrichit le jeton avec le rôle et l'email."""
+    """Login email/password which enrich the token with role and email."""
 
     @classmethod
     def get_token(cls, user):
@@ -15,3 +16,10 @@ class LoginSerializer(TokenObtainPairSerializer):
 
 class LogoutSerializer(serializers.Serializer):
     refresh = serializers.CharField()
+<<<<<<< HEAD
+=======
+    
+class ChangePasswordSerializer(serializers.Serializer):
+    old_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True, validators=[validate_password])
+>>>>>>> origin/develop
