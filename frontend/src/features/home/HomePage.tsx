@@ -1,0 +1,61 @@
+import { LogOutIcon } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+
+import primebankLogo from "@/assets/primebank-logo.webp";
+import { Button } from "@/components/ui/button";
+import { useNow } from "@/features/auth/hooks/use-now";
+import { clearTokens } from "@/features/auth/token-storage";
+
+/** Temporary landing page after login, until the dashboard exists. */
+export function HomePage() {
+  const navigate = useNavigate();
+  const now = useNow();
+  const hour = now.getHours();
+  const greeting = hour >= 18 || hour < 5 ? "Bonsoir" : "Bonjour";
+  const date = now.toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+
+  function logout() {
+    clearTokens();
+    navigate("/connexion", { replace: true });
+  }
+
+  return (
+    <div className="flex min-h-svh flex-col bg-background">
+      <header className="flex items-center justify-between border-b border-border bg-surface-alt px-6 py-4 sm:px-10">
+        <div className="flex items-center gap-3">
+          <img src={primebankLogo} alt="" className="size-10 rounded-xl" />
+          <div className="leading-tight">
+            <p className="text-sm font-semibold">PrimeBank</p>
+            <p className="text-xs text-muted-foreground">Time Manager</p>
+          </div>
+        </div>
+        <Button variant="outline" size="sm" onClick={logout}>
+          <LogOutIcon aria-hidden />
+          Se déconnecter
+        </Button>
+      </header>
+
+      <main className="flex flex-1 items-center justify-center px-6 py-12">
+        <div className="w-full max-w-md text-center">
+          <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            {date}
+          </p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight">
+            {greeting}, vous êtes connecté.
+          </h1>
+          <p className="mt-4 text-muted-foreground">
+            Votre tableau de bord arrive bientôt. Vous pourrez y pointer vos
+            arrivées et départs et suivre votre temps de travail.
+          </p>
+          <div className="mt-8 rounded-xl border border-border bg-primary-soft px-5 py-4 text-sm text-primary">
+            Page temporaire, en attendant le tableau de bord.
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
