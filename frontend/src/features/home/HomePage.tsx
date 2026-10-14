@@ -1,53 +1,106 @@
-import { ArrowRightIcon, ClockIcon } from "lucide-react";
-import { Link } from "react-router-dom";
+import {
+  AlarmClockIcon,
+  CalendarClockIcon,
+  GaugeIcon,
+  TimerIcon,
+} from "lucide-react";
+import { useMemo } from "react";
 
+import { useMe } from "@/features/account/hooks/use-me";
 import { useNow } from "@/features/auth/hooks/use-now";
-import { getCurrentUser } from "@/features/auth/token-storage";
+import { ClockCard } from "@/features/dashboard/components/ClockCard";
+import { RecentHistory } from "@/features/dashboard/components/RecentHistory";
+import { StatTile } from "@/features/dashboard/components/StatTile";
+import { WeekHoursChart } from "@/features/dashboard/components/WeekHoursChart";
+import { getEmployeeDashboard } from "@/features/dashboard/dashboard-data";
+import { formatMinutes, isoWeek } from "@/features/dashboard/format";
 
-/** Temporary home page inside the app layout, until the dashboard exists. */
+/** Employee dashboard: today's clock, key figures, the week and recent history. */
 export function HomePage() {
-  const user = getCurrentUser();
-  const canManage = user?.role === "manager" || user?.role === "admin";
-  const now = useNow();
+  const now = useNow(10_000);
+  const { state } = useMe();
+  const today = now.toDateString();
+  // Recomputed once a day, not every time the clock ticks.
+  const data = useMemo(() => getEmployeeDashboard(new Date(today)), [today]);
+
   const hour = now.getHours();
   const greeting = hour >= 18 || hour < 5 ? "Bonsoir" : "Bonjour";
+  const firstName = state.status === "ready" ? state.me.first_name : "";
   const date = now.toLocaleDateString("fr-FR", {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
   });
+  const week = isoWeek(now);
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <header className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight">{greeting}</h1>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight">
+          {firstName ? `${greeting}, ${firstName}` : greeting}
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground first-letter:uppercase">
-          {date}
+          {date} · Semaine {week}
         </p>
       </header>
 
-      <section className="rounded-xl border border-border bg-card p-8 text-center shadow-soft">
-        <span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-primary-soft text-primary">
-          <ClockIcon className="size-5" aria-hidden />
-        </span>
-        <h2 className="mt-4 text-base font-semibold">
-          Votre tableau de bord arrive bientôt
-        </h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          Vous pourrez y pointer vos arrivées et départs et suivre votre temps
-          de travail de la semaine.
-        </p>
-        {canManage && (
-          <Link
-            to="/manager"
-            className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-          >
-            Accéder à l'espace manager
-            <ArrowRightIcon className="size-4" aria-hidden />
-          </Link>
-        )}
-      </section>
+      <ClockCard
+        now={now}
+        clockedInAt={data.clockedInAt}
+        breakLabel={data.breakLabel}
+        todayMinutes={data.todayMinutes}
+      />
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <StatTile
+          label="Heures cette semaine"
+          value={formatMinutes(data.weekMinutes)}
+          icon={TimerIcon}
+        />
+        <StatTile
+          label="Ponctualité"
+          value={
+            data.punctualityRate === null ? "--" : `${data.punctualityRate} %`
+          }
+          hint="Arrivées à l'heure ce mois"
+          icon={GaugeIcon}
+        />
+        <StatTile
+          label="Retards"
+          value={String(data.lateCount)}
+          hint="Ce mois"
+          icon={AlarmClockIcon}
+        />
+        <StatTile
+          label="Heures supplémentaires"
+          value={formatMinutes(data.overtimeMinutes)}
+          hint="Ce mois"
+          icon={CalendarClockIcon}
+        />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-5">
+        <section className="rounded-xl border border-border bg-card p-6 shadow-soft lg:col-span-3">
+          <h2 className="text-base font-semibold">Mes heures</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Semaine {week}, du lundi au vendredi
+          </p>
+          <div className="mt-6">
+            <WeekHoursChart week={data.week} now={now} />
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-border bg-card p-6 shadow-soft lg:col-span-2">
+          <h2 className="text-base font-semibold">Historique récent</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Vos derniers pointages
+          </p>
+          <div className="mt-2">
+            <RecentHistory events={data.history} now={now} />
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
