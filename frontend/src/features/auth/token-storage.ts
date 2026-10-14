@@ -35,9 +35,3 @@ export function clearTokens() {
     storage.removeItem(REFRESH_KEY);
   }
 }
-
-export function getRefreshToken(): string | null {
-  return (
-    sessionStorage.getItem(REFRESH_KEY) ?? localStorage.getItem(REFRESH_KEY)
-  );
-}
