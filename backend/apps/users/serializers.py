@@ -60,6 +60,10 @@ class UserUpdateSerializer(serializers.ModelSerializer):
         fields = ["first_name", "last_name", "phone", "pole", "role", "is_active"]
 
     def validate(self, attrs):
+        if self.instance.deleted_at is not None:
+            raise serializers.ValidationError(
+                "Ce compte est anonymisé et ne peut plus être modifié."
+            )
         actor = self.context["request"].user
         reserved = []
         if actor.role != User.Role.ADMIN:

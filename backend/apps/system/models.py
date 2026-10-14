@@ -18,6 +18,10 @@ class SystemSettings(models.Model):
     default_first_reminder_min = models.PositiveSmallIntegerField(default=30)
     default_second_reminder_min = models.PositiveSmallIntegerField(default=15)
     default_clock_out_reminder_min = models.PositiveSmallIntegerField(default=15)
+    anonymize_after_years = models.PositiveSmallIntegerField(
+        default=5,
+        help_text="Années de conservation d'un compte désactivé avant anonymisation.",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

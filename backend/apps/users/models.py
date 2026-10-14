@@ -52,6 +52,11 @@ class User(AbstractBaseUser, PermissionsMixin):
         blank=True,
         help_text="Photo de profil : 2 Mo max, JPG/PNG/WebP, redimensionnée en 256 px.",
     )
+    deactivated_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Date de désactivation. Point de départ du délai avant anonymisation.",
+    )
     deleted_at = models.DateTimeField(
         null=True,
         blank=True,
