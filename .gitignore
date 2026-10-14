@@ -30,3 +30,9 @@ htmlcov/
 frontend/coverage/
 .pytest_cache/
 .ruff_cache/
+
+# Schema yml
+schema.yml
+venv/
+.venv/
+.env
