@@ -18,7 +18,12 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "lcov", "html"],
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/components/ui/**", "src/main.tsx", "src/test/**", "src/**/*.d.ts"],
+      exclude: [
+        "src/components/ui/**",
+        "src/main.tsx",
+        "src/test/**",
+        "src/**/*.d.ts",
+      ],
       thresholds: { lines: 80 },
     },
   },
