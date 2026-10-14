@@ -1,14 +1,18 @@
-import { LogOutIcon } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { ArrowRightIcon, LogOutIcon } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import primebankLogo from "@/assets/primebank-logo.webp";
 import { Button } from "@/components/ui/button";
+import { useLogout } from "@/features/auth/hooks/use-logout";
 import { useNow } from "@/features/auth/hooks/use-now";
-import { clearTokens } from "@/features/auth/token-storage";
+import { ROLE_LABELS } from "@/features/auth/jwt";
+import { getCurrentUser } from "@/features/auth/token-storage";
 
 /** Temporary landing page after login, until the dashboard exists. */
 export function HomePage() {
-  const navigate = useNavigate();
+  const { logout, isPending } = useLogout();
+  const user = getCurrentUser();
+  const canManage = user?.role === "manager" || user?.role === "admin";
   const now = useNow();
   const hour = now.getHours();
   const greeting = hour >= 18 || hour < 5 ? "Bonsoir" : "Bonjour";
@@ -17,11 +21,6 @@ export function HomePage() {
     day: "numeric",
     month: "long",
   });
-
-  function logout() {
-    clearTokens();
-    navigate("/connexion", { replace: true });
-  }
 
   return (
     <div className="flex min-h-svh flex-col bg-background">
@@ -33,10 +32,25 @@ export function HomePage() {
             <p className="text-xs text-muted-foreground">Time Manager</p>
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={logout}>
-          <LogOutIcon aria-hidden />
-          Se déconnecter
-        </Button>
+        <div className="flex items-center gap-4">
+          {user && (
+            <div className="hidden text-right leading-tight sm:block">
+              <p className="text-sm font-medium">{user.email}</p>
+              <p className="text-xs text-muted-foreground">
+                {ROLE_LABELS[user.role]}
+              </p>
+            </div>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={logout}
+            disabled={isPending}
+          >
+            <LogOutIcon aria-hidden />
+            {isPending ? "Déconnexion…" : "Se déconnecter"}
+          </Button>
+        </div>
       </header>
 
       <main className="flex flex-1 items-center justify-center px-6 py-12">
@@ -54,6 +68,15 @@ export function HomePage() {
           <div className="mt-8 rounded-xl border border-border bg-primary-soft px-5 py-4 text-sm text-primary">
             Page temporaire, en attendant le tableau de bord.
           </div>
+          {canManage && (
+            <Link
+              to="/manager"
+              className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+            >
+              Accéder à l'espace manager
+              <ArrowRightIcon className="size-4" aria-hidden />
+            </Link>
+          )}
         </div>
       </main>
     </div>
