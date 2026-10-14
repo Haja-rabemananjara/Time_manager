@@ -53,7 +53,9 @@ describe("UsersPage", () => {
     expect(await screen.findByText("Marie Dupont")).toBeInTheDocument();
     expect(screen.getByText("Conformité")).toBeInTheDocument();
     expect(screen.getByText("Actif")).toBeInTheDocument();
-    expect(mockedFetch).toHaveBeenCalledWith("/v1/users/?page=1");
+    expect(mockedFetch).toHaveBeenCalledWith(
+      "/v1/users/?page=1&ordering=last_name",
+    );
   });
 
   it("shows an error with a retry button", async () => {

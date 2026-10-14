@@ -35,10 +35,19 @@ import {
 import { ROLE_LABELS } from "@/features/auth/jwt";
 import { getCurrentUser } from "@/features/auth/token-storage";
 
+import { SortableHead } from "./components/SortableHead";
 import { UserFormDialog } from "./components/UserFormDialog";
 import { useUserActions } from "./hooks/use-user-actions";
 import { useUsers } from "./hooks/use-users";
 import type { UserFormValues } from "./schemas";
+import {
+  DEFAULT_SORT,
+  nextSort,
+  sortUsers,
+  toOrdering,
+  type Sort,
+  type SortKey,
+} from "./sorting";
 import {
   PAGE_SIZE,
   POLE_LABELS,
@@ -53,7 +62,8 @@ export function UsersPage() {
   const isAdmin = actor?.role === "admin";
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const { state, reload } = useUsers(page);
+  const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
+  const { state, reload } = useUsers(page, toOrdering(sort));
   const actions = useUserActions();
 
   const [formOpen, setFormOpen] = useState(false);
@@ -63,11 +73,18 @@ export function UsersPage() {
   const users = useMemo(() => {
     if (state.status !== "ready") return [];
     const query = search.trim().toLowerCase();
-    if (!query) return state.page.results;
-    return state.page.results.filter((user) =>
-      `${fullName(user)} ${user.email}`.toLowerCase().includes(query),
-    );
-  }, [state, search]);
+    const matching = query
+      ? state.page.results.filter((user) =>
+          `${fullName(user)} ${user.email}`.toLowerCase().includes(query),
+        )
+      : state.page.results;
+    return sortUsers(matching, sort);
+  }, [state, search, sort]);
+
+  function changeSort(column: SortKey) {
+    setSort((current) => nextSort(current, column));
+    setPage(1);
+  }
 
   const pageCount =
     state.status === "ready"
@@ -214,10 +231,33 @@ export function UsersPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="pl-4">Nom</TableHead>
-                <TableHead className="hidden md:table-cell">Rôle</TableHead>
-                <TableHead className="hidden lg:table-cell">Pôle</TableHead>
-                <TableHead>Statut</TableHead>
+                <SortableHead
+                  label="Nom"
+                  column="last_name"
+                  sort={sort}
+                  onSort={changeSort}
+                  className="pl-4"
+                />
+                <SortableHead
+                  label="Rôle"
+                  column="role"
+                  sort={sort}
+                  onSort={changeSort}
+                  className="hidden md:table-cell"
+                />
+                <SortableHead
+                  label="Département"
+                  column="pole"
+                  sort={sort}
+                  onSort={changeSort}
+                  className="hidden lg:table-cell"
+                />
+                <SortableHead
+                  label="Statut"
+                  column="is_active"
+                  sort={sort}
+                  onSort={changeSort}
+                />
                 <TableHead className="w-12 pr-4">
                   <span className="sr-only">Actions</span>
                 </TableHead>

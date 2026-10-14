@@ -152,7 +152,7 @@ export function UserFormDialog({
           {field("phone", "Téléphone (facultatif)", { type: "tel" })}
 
           <div className="space-y-1.5">
-            <Label htmlFor="user-pole">Pôle</Label>
+            <Label htmlFor="user-pole">Département</Label>
             <Controller
               control={control}
               name="pole"

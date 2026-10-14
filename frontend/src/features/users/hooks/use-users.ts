@@ -9,14 +9,17 @@ type State =
   | { status: "error" }
   | { status: "ready"; page: Page<User> };
 
-/** Loads one page of users (GET /api/v1/users/?page=n). */
-export function useUsers(page: number) {
+/**
+ * Loads one page of users (GET /api/v1/users/?page=n&ordering=field).
+ * `ordering` follows the DRF convention: "last_name" or "-last_name".
+ */
+export function useUsers(page: number, ordering = "last_name") {
   const [state, setState] = useState<State>({ status: "loading" });
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    apiFetch(`/v1/users/?page=${page}`)
+    apiFetch(`/v1/users/?page=${page}&ordering=${encodeURIComponent(ordering)}`)
       .then(async (response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = (await response.json()) as Page<User>;
@@ -28,7 +31,7 @@ export function useUsers(page: number) {
     return () => {
       cancelled = true;
     };
-  }, [page, version]);
+  }, [page, ordering, version]);
 
   const reload = useCallback(() => {
     setState({ status: "loading" });
