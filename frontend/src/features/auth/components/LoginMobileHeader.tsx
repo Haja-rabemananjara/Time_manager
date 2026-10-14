@@ -1,6 +1,8 @@
 import { cn } from "cn";
 import primebankLogo from "@/assets/primebank-logo.webp";
 
+import { LiquidOrb } from "@/components/shared/LiquidOrb";
+
 import { useNow } from "../hooks/use-now";
 import { useWeather } from "../hooks/use-weather";
 import { describeDay } from "../day-progress";
@@ -31,11 +33,13 @@ export function LoginMobileHeader() {
   return (
     <header
       className={cn(
-        "bg-[radial-gradient(120%_90%_at_15%_0%,hsl(var(--brand-deep-2))_0%,transparent_65%)] px-6 pt-6 pb-12 text-background transition-colors duration-300 sm:px-10",
+        "relative overflow-hidden bg-[radial-gradient(120%_90%_at_15%_0%,hsl(var(--brand-deep-2))_0%,transparent_65%)] px-6 pt-6 pb-16 text-background transition-colors duration-300 [clip-path:ellipse(140%_100%_at_50%_0%)] sm:px-10",
         skyBackground(weather),
       )}
     >
-      <div className="mx-auto max-w-sm">
+      <LiquidOrb className="-right-16 -bottom-20 size-48" />
+      <LiquidOrb variant="glass" className="-top-10 right-28 size-24" />
+      <div className="relative mx-auto max-w-sm">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img src={primebankLogo} alt="" className="size-18 rounded-2xl" />
