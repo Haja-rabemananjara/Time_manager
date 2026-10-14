@@ -8,12 +8,13 @@ import {
 
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireAuth } from "@/features/auth/RequireAuth";
-import { getAccessToken, saveTokens } from "@/features/auth/token-storage";
+import { getCurrentUser, saveTokens } from "@/features/auth/token-storage";
 import { HomePage } from "@/features/home/HomePage";
+import { ManagerPage } from "@/features/manager/ManagerPage";
 
 function LoginRoute() {
   const navigate = useNavigate();
-  if (getAccessToken()) return <Navigate to="/accueil" replace />;
+  if (getCurrentUser()) return <Navigate to="/accueil" replace />;
   return (
     <LoginPage
       onLoggedIn={(tokens, remember) => {
@@ -34,6 +35,14 @@ function App() {
           element={
             <RequireAuth>
               <HomePage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/manager"
+          element={
+            <RequireAuth roles={["manager", "admin"]}>
+              <ManagerPage />
             </RequireAuth>
           }
         />
