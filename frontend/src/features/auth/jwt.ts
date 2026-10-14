@@ -4,6 +4,8 @@ export type TokenClaims = {
   email: string;
   role: Role;
   exp: number;
+  /** Id of the user in the database (SimpleJWT default claim). */
+  user_id?: string;
 };
 
 const ROLES: readonly Role[] = ["employee", "manager", "admin"];
