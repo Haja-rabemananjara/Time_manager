@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
@@ -22,6 +23,16 @@ const me = {
   date_joined: "2026-10-01T08:00:00Z",
 };
 
+const renderPage = () =>
+  render(
+    <MemoryRouter initialEntries={["/profil"]}>
+      <Routes>
+        <Route path="/profil" element={<AccountPage />} />
+        <Route path="/connexion" element={<p>Page de connexion</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
@@ -30,7 +41,7 @@ describe("AccountPage", () => {
 
   it("shows the profile of the signed-in user", async () => {
     mockedFetch.mockResolvedValue(json(me));
-    render(<AccountPage />);
+    renderPage();
     expect(await screen.findByText("Lauren Ambassa")).toBeInTheDocument();
     expect(screen.getByText("Manager")).toBeInTheDocument();
     expect(screen.getByText("Technique")).toBeInTheDocument();
@@ -40,7 +51,7 @@ describe("AccountPage", () => {
     mockedFetch
       .mockResolvedValueOnce(json(me))
       .mockResolvedValueOnce(json({ ...me, phone: "0601020304" }));
-    render(<AccountPage />);
+    renderPage();
     await userEvent.type(
       await screen.findByLabelText(/Téléphone/),
       "0601020304",
@@ -56,7 +67,7 @@ describe("AccountPage", () => {
 
   it("checks that the new passwords match", async () => {
     mockedFetch.mockResolvedValue(json(me));
-    render(<AccountPage />);
+    renderPage();
     await userEvent.type(
       await screen.findByLabelText("Mot de passe actuel"),
       "ancien",
@@ -83,7 +94,7 @@ describe("AccountPage", () => {
       .mockResolvedValueOnce(
         json({ old_password: "Current password is incorrect." }, 400),
       );
-    render(<AccountPage />);
+    renderPage();
     await userEvent.type(
       await screen.findByLabelText("Mot de passe actuel"),
       "faux",
@@ -102,5 +113,28 @@ describe("AccountPage", () => {
     expect(
       await screen.findByText("Mot de passe actuel incorrect."),
     ).toBeInTheDocument();
+  });
+
+  it("deletes the account only after the e-mail is typed", async () => {
+    mockedFetch
+      .mockResolvedValueOnce(json(me))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Supprimer mon compte" }),
+    );
+    const confirm = screen.getByRole("button", {
+      name: "Supprimer définitivement",
+    });
+    expect(confirm).toBeDisabled();
+    await userEvent.type(
+      screen.getByLabelText("lauren@primebank.fr"),
+      "lauren@primebank.fr",
+    );
+    await userEvent.click(confirm);
+    expect(mockedFetch).toHaveBeenLastCalledWith("/v1/users/me/", {
+      method: "DELETE",
+    });
+    expect(await screen.findByText("Page de connexion")).toBeInTheDocument();
   });
 });

@@ -16,6 +16,7 @@ import {
   type User,
 } from "@/features/users/types";
 
+import { DeleteAccountSection } from "./components/DeleteAccountSection";
 import { useChangePassword } from "./hooks/use-change-password";
 import { useMe } from "./hooks/use-me";
 import {
@@ -179,7 +180,7 @@ function PasswordForm() {
   );
 }
 
-/** "Mon profil": personal details and password (issue #45). */
+/** "Mon profil": personal details, password and account deletion (issue #45). */
 export function AccountPage() {
   const { state, reload, updateMe } = useMe();
 
@@ -228,7 +229,7 @@ export function AccountPage() {
                 <dd className="font-medium">{ROLE_LABELS[state.me.role]}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Pôle</dt>
+                <dt className="text-muted-foreground">Département</dt>
                 <dd className="font-medium">
                   {state.me.pole ? POLE_LABELS[state.me.pole] : "Aucun"}
                 </dd>
@@ -265,6 +266,8 @@ export function AccountPage() {
               </p>
               <PasswordForm />
             </section>
+
+            <DeleteAccountSection email={state.me.email} />
           </div>
         </div>
       )}
