@@ -1,0 +1,231 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ROLE_LABELS, type Role } from "@/features/auth/jwt";
+
+import { ApiError } from "../hooks/use-user-actions";
+import { userFormSchema, type UserFormValues } from "../schemas";
+import { POLE_LABELS, type Pole, type User } from "../types";
+
+const NO_POLE = "none";
+
+type UserFormDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** User to edit; leave empty to create one. */
+  user?: User | null;
+  /** Role of the person filling the form: only admins choose roles. */
+  actorRole: Role;
+  onSubmit: (values: UserFormValues) => Promise<unknown>;
+  isPending: boolean;
+};
+
+function defaultsFor(user?: User | null): UserFormValues {
+  return {
+    first_name: user?.first_name ?? "",
+    last_name: user?.last_name ?? "",
+    email: user?.email ?? "",
+    phone: user?.phone ?? "",
+    role: user?.role ?? "employee",
+    pole: user?.pole ?? "",
+  };
+}
+
+export function UserFormDialog({
+  open,
+  onOpenChange,
+  user,
+  actorRole,
+  onSubmit,
+  isPending,
+}: UserFormDialogProps) {
+  const isEdit = Boolean(user);
+  const [formError, setFormError] = useState<string | null>(null);
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors },
+  } = useForm<UserFormValues>({
+    resolver: zodResolver(userFormSchema),
+    defaultValues: defaultsFor(user),
+  });
+
+  useEffect(() => {
+    if (open) reset(defaultsFor(user));
+  }, [open, user, reset]);
+
+  function changeOpen(next: boolean) {
+    if (!next) setFormError(null);
+    onOpenChange(next);
+  }
+
+  async function submit(values: UserFormValues) {
+    setFormError(null);
+    try {
+      await onSubmit(values);
+      changeOpen(false);
+    } catch (error) {
+      if (error instanceof ApiError) {
+        for (const [field, message] of Object.entries(error.fields)) {
+          setError(field as keyof UserFormValues, { message });
+        }
+        setFormError(error.message);
+      } else {
+        setFormError("Le serveur n'a pas pu enregistrer. Réessayez.");
+      }
+    }
+  }
+
+  const field = (
+    name: keyof UserFormValues,
+    label: string,
+    props: React.ComponentProps<typeof Input> = {},
+  ) => (
+    <div className="space-y-1.5">
+      <Label htmlFor={`user-${name}`}>{label}</Label>
+      <Input
+        id={`user-${name}`}
+        aria-invalid={Boolean(errors[name])}
+        aria-describedby={errors[name] ? `user-${name}-error` : undefined}
+        {...props}
+        {...register(name)}
+      />
+      {errors[name] && (
+        <p id={`user-${name}-error`} className="text-xs text-danger">
+          {errors[name]?.message}
+        </p>
+      )}
+    </div>
+  );
+
+  return (
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>
+            {isEdit ? "Modifier l'utilisateur" : "Ajouter un utilisateur"}
+          </DialogTitle>
+          <DialogDescription>
+            {isEdit
+              ? "Les changements s'appliquent dès l'enregistrement."
+              : "Un e-mail d'invitation lui permettra de choisir son mot de passe."}
+          </DialogDescription>
+        </DialogHeader>
+
+        <form
+          id="user-form"
+          onSubmit={handleSubmit(submit)}
+          noValidate
+          className="grid gap-4 sm:grid-cols-2"
+        >
+          {field("first_name", "Prénom", { autoComplete: "off" })}
+          {field("last_name", "Nom", { autoComplete: "off" })}
+          <div className="sm:col-span-2">
+            {field("email", "Adresse e-mail", {
+              type: "email",
+              disabled: isEdit,
+              autoComplete: "off",
+            })}
+          </div>
+          {field("phone", "Téléphone (facultatif)", { type: "tel" })}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="user-pole">Pôle</Label>
+            <Controller
+              control={control}
+              name="pole"
+              render={({ field: pole }) => (
+                <Select
+                  value={pole.value || NO_POLE}
+                  onValueChange={(value) =>
+                    pole.onChange(value === NO_POLE ? "" : (value as Pole))
+                  }
+                >
+                  <SelectTrigger id="user-pole" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_POLE}>Aucun</SelectItem>
+                    {Object.entries(POLE_LABELS).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          </div>
+
+          {actorRole === "admin" && (
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="user-role">Rôle</Label>
+              <Controller
+                control={control}
+                name="role"
+                render={({ field: role }) => (
+                  <Select value={role.value} onValueChange={role.onChange}>
+                    <SelectTrigger id="user-role" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(Object.keys(ROLE_LABELS) as Role[]).map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {ROLE_LABELS[value]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </div>
+          )}
+        </form>
+
+        {formError && (
+          <p
+            role="alert"
+            className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger"
+          >
+            {formError}
+          </p>
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => changeOpen(false)}>
+            Annuler
+          </Button>
+          <Button type="submit" form="user-form" disabled={isPending}>
+            {isPending
+              ? "Enregistrement…"
+              : isEdit
+                ? "Enregistrer"
+                : "Ajouter l'utilisateur"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
