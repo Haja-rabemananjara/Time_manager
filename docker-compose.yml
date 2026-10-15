@@ -26,11 +26,14 @@ services:
       context: ./backend
       target: runner
     restart: unless-stopped
+    command: sh -c "python manage.py migrate --noinput && gunicorn config.wsgi:application --config gunicorn.conf.py"
     env_file: .env
     environment:
       POSTGRES_HOST: db
       EMAIL_HOST: mailhog
       EMAIL_PORT: 1025
+    volumes:
+      - media_data:/app/media
     depends_on:
       db:
         condition: service_healthy
@@ -54,9 +57,11 @@ services:
       - "80:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - media_data:/var/www/media:ro
     depends_on:
       - frontend
       - backend
 
 volumes:
   pg_data:
+  media_data:
