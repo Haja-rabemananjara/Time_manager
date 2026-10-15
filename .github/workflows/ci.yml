@@ -84,8 +84,8 @@ jobs:
       - run: pip install -r requirements/dev.txt
       - name: pytest (100 %)
         run: pytest --cov --cov-report=xml --cov-report=term-missing --cov-fail-under=100
-          - name: Validate OpenAPI schema
-        working-directory: backend
+
+      - name: Validate OpenAPI schema
         run: python manage.py spectacular --file schema.yml --validate --fail-on-warn
 
       - name: Upload OpenAPI schema
@@ -93,13 +93,13 @@ jobs:
         with:
           name: openapi-schema
           path: backend/schema.yml
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: backend-coverage
           path: backend/coverage.xml
           retention-days: 14
-
   frontend-lint:
     runs-on: ubuntu-latest
     defaults:
