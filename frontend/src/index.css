@@ -48,6 +48,12 @@
   /* Couleurs de marque (panneaux sombres, dégradé, éclats dorés). */
   --brand-deep: 153 40% 21%;
   /* Panel green by weather: the sky darkens, the panel follows. */
+  /* App sidebar: light and quiet, green only for the active page */
+  --sidebar: 0 0% 100%;
+  --sidebar-foreground: 150 6% 36%;
+  --sidebar-foreground-strong: 152 25% 10%;
+  --sidebar-hover: 120 10% 95%;
+  --sidebar-border: 108 9% 90%;
   --sky-clear: 150 38% 26%;
   --sky-cloudy: 155 38% 17%;
   --sky-rain: 157 40% 14%;
@@ -168,6 +174,11 @@
   --color-info-soft: hsl(var(--info-soft));
 
   --color-brand-deep: hsl(var(--brand-deep));
+  --color-sidebar: hsl(var(--sidebar));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-foreground-strong: hsl(var(--sidebar-foreground-strong));
+  --color-sidebar-hover: hsl(var(--sidebar-hover));
+  --color-sidebar-border: hsl(var(--sidebar-border));
   --color-sky-clear: hsl(var(--sky-clear));
   --color-sky-cloudy: hsl(var(--sky-cloudy));
   --color-sky-rain: hsl(var(--sky-rain));
@@ -189,6 +200,51 @@
     0 2px 4px -1px rgb(0 0 0 / 0.04), 0 4px 12px -2px rgb(0 0 0 / 0.06);
   --shadow-hover:
     0 4px 8px -2px rgb(0 0 0 / 0.08), 0 12px 24px -4px rgb(0 0 0 / 0.12);
+}
+
+/* Liquid spheres from the logo (components/shared/LiquidOrb.tsx) */
+.orb-liquid {
+  background:
+    radial-gradient(
+      circle at 32% 26%,
+      hsl(var(--brand-mint) / 0.95) 0%,
+      transparent 22%
+    ),
+    radial-gradient(
+      circle at 70% 78%,
+      hsl(var(--brand-gold) / 0.35) 0%,
+      transparent 18%
+    ),
+    radial-gradient(
+      circle at 40% 35%,
+      hsl(var(--primary)) 0%,
+      hsl(var(--brand-deep-2)) 45%,
+      hsl(var(--sky-night)) 100%
+    );
+  box-shadow:
+    inset -18px -26px 60px hsl(var(--sky-night) / 0.7),
+    inset 10px 12px 30px hsl(var(--brand-mint) / 0.25),
+    0 30px 80px -20px hsl(var(--sky-night) / 0.6);
+}
+
+.orb-glass {
+  background: radial-gradient(
+    circle at 30% 25%,
+    hsl(var(--background) / 0.28),
+    hsl(var(--background) / 0.04) 60%
+  );
+  border: 1px solid hsl(var(--background) / 0.18);
+  backdrop-filter: blur(6px);
+}
+
+@keyframes orb-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-12px, 16px, 0);
+  }
 }
 
 @layer base {

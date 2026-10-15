@@ -6,11 +6,14 @@ import {
   useNavigate,
 } from "react-router-dom";
 
+import { AccountPage } from "@/features/account/AccountPage";
+import { AppLayout } from "@/components/shared/AppLayout";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { getCurrentUser, saveTokens } from "@/features/auth/token-storage";
 import { HomePage } from "@/features/home/HomePage";
 import { ManagerPage } from "@/features/manager/ManagerPage";
+import { UsersPage } from "@/features/users/UsersPage";
 
 function LoginRoute() {
   const navigate = useNavigate();
@@ -31,21 +34,31 @@ function App() {
       <Routes>
         <Route path="/connexion" element={<LoginRoute />} />
         <Route
-          path="/accueil"
           element={
             <RequireAuth>
-              <HomePage />
+              <AppLayout />
             </RequireAuth>
           }
-        />
-        <Route
-          path="/manager"
-          element={
-            <RequireAuth roles={["manager", "admin"]}>
-              <ManagerPage />
-            </RequireAuth>
-          }
-        />
+        >
+          <Route path="/accueil" element={<HomePage />} />
+          <Route
+            path="/manager"
+            element={
+              <RequireAuth roles={["manager", "admin"]}>
+                <ManagerPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/utilisateurs"
+            element={
+              <RequireAuth roles={["manager", "admin"]}>
+                <UsersPage />
+              </RequireAuth>
+            }
+          />
+          <Route path="/profil" element={<AccountPage />} />
+        </Route>
         <Route path="*" element={<Navigate to="/accueil" replace />} />
       </Routes>
     </BrowserRouter>
