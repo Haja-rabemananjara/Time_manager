@@ -116,4 +116,18 @@ describe("App routes", () => {
       await screen.findByRole("heading", { level: 1 }),
     ).toBeInTheDocument();
   });
+
+  it("keeps a manager out of the users page", async () => {
+    sessionStorage.setItem("tm.access", fakeToken("manager"));
+    openAt("/utilisateurs");
+    expect(await screen.findByText(/^(Bonjour|Bonsoir)/)).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/accueil");
+  });
+
+  it("keeps an admin out of the team page", async () => {
+    sessionStorage.setItem("tm.access", fakeToken("admin"));
+    openAt("/manager");
+    expect(await screen.findByText(/^(Bonjour|Bonsoir)/)).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/accueil");
+  });
 });
