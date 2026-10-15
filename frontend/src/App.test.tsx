@@ -1,0 +1,119 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+import App from "./App";
+import { fakeToken } from "./test/fake-token";
+
+const me = {
+  id: "u1",
+  email: "lauren@primebank.fr",
+  first_name: "Lauren",
+  last_name: "Ambassa",
+  phone: "",
+  role: "manager",
+  pole: "",
+  is_active: true,
+  avatar: null,
+  date_joined: "2026-10-01T08:00:00Z",
+};
+
+/** Fake backend: login, current user and weather. */
+function fakeBackend(url: string) {
+  if (url.includes("/auth/login")) {
+    return new Response(
+      JSON.stringify({ access: fakeToken("manager"), refresh: "refresh" }),
+    );
+  }
+  if (url.includes("/users/me/")) return new Response(JSON.stringify(me));
+  if (url.includes("open-meteo")) {
+    return new Response(
+      JSON.stringify({
+        current: { temperature_2m: 18, weather_code: 1, is_day: 1 },
+      }),
+    );
+  }
+  return new Response(null, { status: 404 });
+}
+
+function openAt(path: string) {
+  window.history.pushState({}, "", path);
+  return render(<App />);
+}
+
+describe("App routes", () => {
+  beforeAll(() => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockReturnValue({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
+    );
+  });
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) =>
+        Promise.resolve(fakeBackend(String(input))),
+      ),
+    );
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("sends a visitor to the login page", async () => {
+    openAt("/accueil");
+    expect(
+      await screen.findByRole("heading", { name: "Connexion" }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the dashboard after a successful login", async () => {
+    openAt("/connexion");
+    await userEvent.type(
+      screen.getByLabelText("Adresse e-mail"),
+      "lauren@primebank.fr",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Mot de passe"),
+      "un-mot-de-passe",
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Se connecter/ }));
+    expect(
+      await screen.findByText(
+        /^(Bonjour|Bonsoir), Lauren$/,
+        {},
+        { timeout: 3000 },
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("skips the login page when already signed in", async () => {
+    sessionStorage.setItem("tm.access", fakeToken("manager"));
+    openAt("/connexion");
+    expect(
+      await screen.findByRole("link", { name: /Tableau de bord/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("lets a manager open the team space", async () => {
+    sessionStorage.setItem("tm.access", fakeToken("manager"));
+    openAt("/manager");
+    expect(
+      await screen.findByRole("heading", { level: 1 }),
+    ).toBeInTheDocument();
+  });
+});
