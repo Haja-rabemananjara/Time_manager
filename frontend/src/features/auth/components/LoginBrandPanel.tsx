@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import primebankLogo from "@/assets/primebank-logo.webp";
+import primebankLogo from "@/assets/primebank-logo-white.png";
 
 import { LiquidOrb } from "@/components/shared/LiquidOrb";
 
@@ -45,12 +45,11 @@ export function LoginBrandPanel() {
         <LiquidOrb drift className="top-[44%] right-[10%] size-14" />
 
         <div className="relative flex w-full max-w-md flex-col gap-12">
-          <div className="flex items-center gap-4">
-            <img src={primebankLogo} alt="" className="size-20 rounded-2xl" />
-            <div className="leading-tight">
-              <p className="text-xl font-semibold">PrimeBank</p>
-              <p className="text-sm text-background/70">Time Manager</p>
-            </div>
+          <div>
+            <img src={primebankLogo} alt="PrimeBank" className="h-12 w-auto" />
+            <p className="mt-2 pl-0.5 text-sm text-background/70">
+              Time Manager
+            </p>
           </div>
 
           <div>

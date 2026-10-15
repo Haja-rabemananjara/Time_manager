@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -27,12 +27,15 @@ describe("HomePage", () => {
     expect(await screen.findByText(/, Lauren$/)).toBeInTheDocument();
   });
 
-  it("shows an empty dashboard while clocking is not available", () => {
+  it("shows an empty dashboard while clocking is not available", async () => {
     mockedFetch.mockResolvedValue(new Response(null, { status: 500 }));
     renderPage();
+    // findBy waits inside act(), so the failed /users/me/ request settles
+    // before the test ends (no "not wrapped in act" warning).
     expect(
-      screen.getByText("Vous n'avez pas encore pointé aujourd'hui"),
+      await screen.findByText("Vous n'avez pas encore pointé aujourd'hui"),
     ).toBeInTheDocument();
+    await waitFor(() => expect(mockedFetch).toHaveBeenCalled());
     expect(
       screen.getByRole("button", { name: "Pointer mon arrivée" }),
     ).toBeDisabled();
