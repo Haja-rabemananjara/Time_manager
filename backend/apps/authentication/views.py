@@ -2,6 +2,7 @@ from typing import cast
 
 from django.utils.decorators import method_decorator
 from django_ratelimit.decorators import ratelimit
+from drf_spectacular.utils import OpenApiExample, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -35,6 +36,24 @@ class LoginView(TokenObtainPairView):
 
     serializer_class = LoginSerializer
 
+    @extend_schema(
+        tags=["Auth"],
+        summary="Connexion (email + mot de passe)",
+        description=(
+            "Retourne une paire de tokens JWT {access, refresh}. "
+            "Limité à 5 tentatives par 10 minutes pour chaque couple (IP + email) : "
+            "au-delà, la réponse est 429."
+        ),
+        auth=[],
+        responses={200: LoginSerializer, 400: None, 401: None, 429: None},
+        examples=[
+            OpenApiExample(
+                "Connexion",
+                value={"email": "chaymae@trinity.com", "password": "MotDePasse123!"},
+                request_only=True,
+            )
+        ],
+    )
     def post(self, request, *args, **kwargs):
         was_limited = getattr(request, "limited", False)
         if was_limited:
@@ -54,6 +73,20 @@ class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
     serializer_class = LogoutSerializer
 
+    @extend_schema(
+        tags=["Auth"],
+        summary="Déconnexion",
+        description="Invalide (blacklist) le refresh token fourni. L'utilisateur est déconnecté.",
+        request=LogoutSerializer,
+        responses={205: None, 400: None, 401: None},
+        examples=[
+            OpenApiExample(
+                "Déconnexion",
+                value={"refresh": "<refresh_token>"},
+                request_only=True,
+            )
+        ],
+    )
     def post(self, request):
         serializer = self.serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -75,6 +108,23 @@ class ChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]
     serializer_class = ChangePasswordSerializer
 
+    @extend_schema(
+        tags=["Auth"],
+        summary="Changer mon mot de passe",
+        description="Change le mot de passe. L'ancien est requis pour valider.",
+        request=ChangePasswordSerializer,
+        responses={204: None, 400: None, 401: None},
+        examples=[
+            OpenApiExample(
+                "Changement de mot de passe",
+                value={
+                    "old_password": "AncienMotDePasse123!",
+                    "new_password": "NouveauMotDePasse456!",
+                },
+                request_only=True,
+            )
+        ],
+    )
     def post(self, request):
         serializer = self.serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)

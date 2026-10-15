@@ -6,6 +6,8 @@ Employees clock in/out and track their hours. Managers supervise teams through K
 
 ---
 
+[![.github/workflows/ci.yml](https://github.com/EpitechMscProPromo2028/T-DEV-700-PAR-7-1-time_manager-73/actions/workflows/ci.yml/badge.svg)](https://github.com/EpitechMscProPromo2028/T-DEV-700-PAR-7-1-time_manager-73/actions/workflows/ci.yml)
+
 ## Architecture
 
 **Monolithic modular** : a single Django backend exposing a REST API, consumed by an independent React SPA, orchestrated by Docker Compose.
