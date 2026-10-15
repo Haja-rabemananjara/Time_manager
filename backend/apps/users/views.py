@@ -1,4 +1,5 @@
 from django.db.models import Q
+from drf_spectacular.utils import OpenApiExample, extend_schema, extend_schema_view
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
@@ -16,6 +17,60 @@ from core.pagination import StandardPagination
 from core.permissions import IsAdmin, IsManager
 
 
+@extend_schema_view(
+    list=extend_schema(
+        tags=["Users"],
+        summary="Lister les utilisateurs",
+        description=(
+            "Admin : tous les utilisateurs. Manager : lui-même et les membres actifs "
+            "de ses équipes. Employé : lui-même uniquement."
+        ),
+        responses={200: UserSerializer(many=True), 401: None},
+    ),
+    retrieve=extend_schema(
+        tags=["Users"],
+        summary="Détail d'un utilisateur",
+        responses={200: UserSerializer, 401: None, 404: None},
+    ),
+    create=extend_schema(
+        tags=["Users"],
+        summary="Créer un utilisateur (manager)",
+        description="Réservé aux managers : les utilisateurs non identifiés sont enregistrés par un manager.",
+        request=UserCreateSerializer,
+        responses={201: UserSerializer, 400: None, 401: None, 403: None},
+        examples=[
+            OpenApiExample(
+                "Nouvel employé",
+                value={
+                    "first_name": "Chaymae",
+                    "last_name": "Oisti",
+                    "email": "chaymae@trinity.com",
+                    "phone_number": "0601020304",
+                },
+                request_only=True,
+            )
+        ],
+    ),
+    partial_update=extend_schema(
+        tags=["Users"],
+        summary="Modifier un utilisateur",
+        request=UserUpdateSerializer,
+        responses={200: UserSerializer, 400: None, 401: None, 403: None, 404: None},
+        examples=[
+            OpenApiExample(
+                "Changer le téléphone",
+                value={"phone_number": "0611223344"},
+                request_only=True,
+            )
+        ],
+    ),
+    destroy=extend_schema(
+        tags=["Users"],
+        summary="Désactiver un utilisateur (admin)",
+        description="Réservé aux admins. Suppression logique : le compte est désactivé, pas effacé.",
+        responses={204: None, 401: None, 403: None, 404: None},
+    ),
+)
 class UserViewSet(viewsets.ModelViewSet):
     pagination_class = StandardPagination
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
@@ -75,6 +130,33 @@ class UserViewSet(viewsets.ModelViewSet):
         services.set_user_active(user=user, actor=request.user, is_active=False)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @extend_schema(
+        methods=["GET"],
+        tags=["Users"],
+        summary="Mon profil",
+        responses={200: UserSerializer, 401: None},
+    )
+    @extend_schema(
+        methods=["PATCH"],
+        tags=["Users"],
+        summary="Modifier mon profil",
+        request=MeUpdateSerializer,
+        responses={200: UserSerializer, 400: None, 401: None},
+        examples=[
+            OpenApiExample(
+                "Changer mon téléphone",
+                value={"phone_number": "0611223344"},
+                request_only=True,
+            )
+        ],
+    )
+    @extend_schema(
+        methods=["DELETE"],
+        tags=["Users"],
+        summary="Supprimer mon compte",
+        description="Suppression logique : le compte est désactivé.",
+        responses={204: None, 401: None},
+    )
     @action(detail=False, methods=["get", "patch", "delete"])
     def me(self, request):
         user = request.user

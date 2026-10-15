@@ -9,6 +9,7 @@ db.sqlite3
 .env.local
 .env.*.local
 .venv/
+venv/
 
 # OS
 .DS_Store
@@ -31,8 +32,5 @@ frontend/coverage/
 .pytest_cache/
 .ruff_cache/
 
-# Schema yml
+# Generated OpenAPI schema
 schema.yml
-venv/
-.venv/
-.env
