@@ -42,16 +42,9 @@ jobs:
         with:
           context: backend
           tags: trinity-backend:ci
-          outputs: type=docker,dest=${{ runner.temp }}/backend-image.tar
+          load: true
           cache-from: type=gha,scope=backend
           cache-to: type=gha,scope=backend,mode=max
-      - run: gzip -c "$RUNNER_TEMP/backend-image.tar" > backend-image.tar.gz
-      - uses: actions/upload-artifact@v4
-        with:
-          name: backend-image
-          path: backend-image.tar.gz
-          retention-days: 7
-          if-no-files-found: error
 
   backend-test:
     name: "Backend Test"
@@ -90,18 +83,7 @@ jobs:
         run: pytest --cov --cov-report=xml --cov-report=term-missing --cov-fail-under=100
       - name: Validate OpenAPI schema
         run: python manage.py spectacular --file schema.yml --validate --fail-on-warn
-      - name: Upload OpenAPI schema
-        uses: actions/upload-artifact@v4
-        with:
-          name: openapi-schema
-          path: backend/schema.yml
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: backend-coverage
-          path: backend/coverage.xml
-          retention-days: 14
+
   frontend-lint:
     name: "Frontend Quality"
     runs-on: self-hosted
@@ -133,26 +115,6 @@ jobs:
           load: true
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,scope=frontend,mode=max
-      - name: Build du stage builder (pour extraire dist)
-        uses: docker/build-push-action@v6
-        with:
-          context: frontend
-          target: builder
-          tags: trinity-frontend:build
-          load: true
-          cache-from: type=gha,scope=frontend
-      - name: Extraire dist
-        run: |
-          id=$(docker create trinity-frontend:build)
-          docker cp "$id":/app/dist ./dist
-          docker rm "$id"
-          tar -czf frontend-dist.tar.gz dist
-      - uses: actions/upload-artifact@v4
-        with:
-          name: frontend-dist
-          path: frontend-dist.tar.gz
-          retention-days: 7
-          if-no-files-found: error
 
   frontend-test:
     name: "Frontend Test"
@@ -171,9 +133,3 @@ jobs:
       - run: npm ci
       - name: vitest (80 %)
         run: npx vitest run --coverage
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: frontend-coverage
-          path: frontend/coverage
-          retention-days: 14

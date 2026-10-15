@@ -35,10 +35,7 @@ from core.permissions import IsAdmin, IsManager
     create=extend_schema(
         tags=["Users"],
         summary="Créer un utilisateur (manager)",
-        description=(
-            "Réservé aux managers : les utilisateurs non identifiés "
-            "sont enregistrés par un manager."
-        ),
+        description="Réservé aux managers : ils enregistrent les nouveaux utilisateurs.",
         request=UserCreateSerializer,
         responses={201: UserSerializer, 400: None, 401: None, 403: None},
         examples=[
@@ -70,10 +67,7 @@ from core.permissions import IsAdmin, IsManager
     destroy=extend_schema(
         tags=["Users"],
         summary="Désactiver un utilisateur (admin)",
-        description=(
-            "Réservé aux admins. Suppression logique : "
-            "le compte est désactivé, pas effacé."
-        ),
+        description="Réservé aux admins. Désactivation logique, le compte n'est pas effacé.",
         responses={204: None, 401: None, 403: None, 404: None},
     ),
 )
