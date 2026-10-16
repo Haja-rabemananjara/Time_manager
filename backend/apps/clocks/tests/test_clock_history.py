@@ -20,7 +20,7 @@ def _clock(user, y, mo, d, h1, m1, h2=None, m2=None, **kwargs):
     Times are built in Europe/Paris then stored (Django converts to UTC).
     """
     clock_in = datetime(y, mo, d, h1, m1, tzinfo=PARIS)
-    clock_out = datetime(y, mo, d, h2, m2, tzinfo=PARIS) if h2 is not None else None # pyright: ignore[reportArgumentType]
+    clock_out = datetime(y, mo, d, h2, m2, tzinfo=PARIS) if h2 is not None else None  # pyright: ignore[reportArgumentType]
     return Clock.objects.create(
         user=user,
         clock_in=clock_in,
@@ -67,7 +67,14 @@ class ClockSummaryTests(APITestCase):
 
     def test_summary_ignores_incomplete_clock(self):
         _clock(
-            self.user, 2026, 10, 12, 9, 0, 17, 0,
+            self.user,
+            2026,
+            10,
+            12,
+            9,
+            0,
+            17,
+            0,
             status=Clock.Status.INCOMPLETE,
         )
         response = self.client.get(
@@ -79,14 +86,43 @@ class ClockSummaryTests(APITestCase):
         self.client.force_authenticate(None)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-    
+
     def test_summary_rejects_inverted_range(self):
         response = self.client.get(
             self.url,
-            {"date_from": "2026-10-13T00:00:00+02:00",
-             "date_to": "2026-10-12T00:00:00+02:00"},
+            {"date_from": "2026-10-13T00:00:00+02:00", "date_to": "2026-10-12T00:00:00+02:00"},
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_summary_splits_hours_across_midnight(self):
+        Clock.objects.create(
+            user=self.user,
+            clock_in=datetime(2026, 10, 12, 22, 0, tzinfo=PARIS),
+            clock_out=datetime(2026, 10, 13, 2, 0, tzinfo=PARIS),
+            work_mode="office",
+        )
+        response = self.client.get(
+            self.url,
+            {"date_from": "2026-10-12T00:00:00+02:00", "date_to": "2026-10-14T00:00:00+02:00"},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["total_hours"], 4.0)
+        by_day = {str(d["date"]): d["hours"] for d in response.data["days"]}
+        self.assertEqual(by_day["2026-10-12"], 2.0)
+        self.assertEqual(by_day["2026-10-13"], 2.0)
+
+    def test_summary_handles_dst_end_night(self):
+        Clock.objects.create(
+            user=self.user,
+            clock_in=datetime(2026, 10, 25, 0, 0, tzinfo=PARIS),
+            clock_out=datetime(2026, 10, 25, 6, 0, tzinfo=PARIS),
+            work_mode="office",
+        )
+        response = self.client.get(
+            self.url,
+            {"date_from": "2026-10-25T00:00:00+02:00", "date_to": "2026-10-26T00:00:00+01:00"},
+        )
+        self.assertEqual(response.data["total_hours"], 7.0)
 
 
 class ClockHistoryTests(APITestCase):
@@ -117,7 +153,7 @@ class ClockReviewTests(APITestCase):
         self.client.force_authenticate(self.user)
 
     def test_review_lists_only_needs_review(self):
-        _clock(self.user, 2026, 10, 12, 9, 0, 17, 0) 
+        _clock(self.user, 2026, 10, 12, 9, 0, 17, 0)
         _clock(self.user, 2026, 10, 13, 9, 0, needs_review=True)
 
         response = self.client.get(self.url)

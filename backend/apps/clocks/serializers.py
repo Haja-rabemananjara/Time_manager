@@ -32,7 +32,7 @@ class ClockRangeQuerySerializer(serializers.Serializer):
 
     date_from = serializers.DateTimeField(required=False)
     date_to = serializers.DateTimeField(required=False)
-    
+
     def validate(self, attrs):
         start = attrs.get("date_from")
         end = attrs.get("date_to")
