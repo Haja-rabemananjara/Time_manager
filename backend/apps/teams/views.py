@@ -1,12 +1,26 @@
 from django.db.models import Count, Q
-from drf_spectacular.utils import OpenApiExample, extend_schema, extend_schema_view
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import (
+    OpenApiExample,
+    OpenApiParameter,
+    extend_schema,
+    extend_schema_view,
+)
 from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.teams import services
 from apps.teams.models import Team
-from apps.teams.serializers import TeamSerializer, TeamWriteSerializer
+from apps.teams.serializers import (
+    AddMemberSerializer,
+    TeamMemberSerializer,
+    TeamSerializer,
+    TeamWriteSerializer,
+)
 from apps.users.models import User
 from core.pagination import StandardPagination
 from core.permissions import IsAdmin, IsManager
@@ -89,7 +103,7 @@ class TeamViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ("create", "destroy"):
             return [IsAdmin()]
-        if self.action == "partial_update":
+        if self.action in ("partial_update", "add_member", "remove_member"):
             return [IsManager()]
         return [IsAuthenticated()]
 
@@ -125,4 +139,56 @@ class TeamViewSet(viewsets.ModelViewSet):
                 {"detail": "Retirez d'abord les membres actifs de cette équipe."},
                 status=status.HTTP_409_CONFLICT,
             )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def _managed_team(self, pk):
+        team = get_object_or_404(Team, pk=pk)
+        user = self.request.user
+        if user.role != User.Role.ADMIN and team.manager_id != user.id:
+            raise PermissionDenied("Vous ne gérez pas cette équipe.")
+        return team
+
+    @extend_schema(
+        tags=["Teams"],
+        summary="Ajouter un membre à une équipe",
+        description="Admin, ou manager de l'équipe (403 pour une autre équipe).",
+        request=AddMemberSerializer,
+        responses={
+            201: TeamMemberSerializer,
+            400: None,
+            401: None,
+            403: None,
+            404: None,
+            409: None,
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="members")
+    def add_member(self, request, pk=None):
+        team = self._managed_team(pk)
+        serializer = AddMemberSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            membership = services.add_member(
+                team=team, user=serializer.validated_data["user"], actor=request.user
+            )
+        except services.AlreadyMemberError:
+            return Response(
+                {"detail": "Cet utilisateur est déjà membre de l'équipe."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(TeamMemberSerializer(membership).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        tags=["Teams"],
+        summary="Retirer un membre d'une équipe",
+        description="Le membre garde son historique : sa date de sortie est renseignée.",
+        parameters=[OpenApiParameter("user_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
+        request=None,
+        responses={204: None, 401: None, 403: None, 404: None},
+    )
+    @action(detail=True, methods=["delete"], url_path=r"members/(?P<user_id>[^/.]+)")
+    def remove_member(self, request, pk=None, user_id=None):
+        team = self._managed_team(pk)
+        membership = get_object_or_404(team.memberships, user_id=user_id, left_at__isnull=True)
+        services.remove_member(membership=membership, actor=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
