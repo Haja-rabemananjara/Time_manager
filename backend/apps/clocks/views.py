@@ -1,12 +1,27 @@
+from datetime import timedelta
 from typing import cast
 
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiExample, extend_schema
 from rest_framework import status
+from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .serializers import ClockInSerializer, ClockSerializer
+from core.pagination import StandardPagination
+
+from .selectors import (
+    get_clock_history,
+    get_review_clocks,
+    get_summary,
+)
+from .serializers import (
+    ClockInSerializer,
+    ClockRangeQuerySerializer,
+    ClockSerializer,
+    ClockSummarySerializer,
+)
 from .services import clock_in, clock_out
 
 
@@ -62,3 +77,82 @@ class ClockOutView(APIView):
     def post(self, request):
         clock = clock_out(user=request.user)
         return Response(ClockSerializer(clock).data, status=status.HTTP_200_OK)
+
+
+def _resolve_range(request, default_days: int):
+    """Reads ?from=&to= (validated) and falls back to a default window.
+
+    Defaults to [now - default_days, now] when the client omits them.
+    """
+    query = ClockRangeQuerySerializer(data=request.query_params)
+    query.is_valid(raise_exception=True)
+    data = query.validated_data
+    end = data.get("date_to") or timezone.now() # type: ignore
+    start = data.get("date_from") or (end - timedelta(days=default_days)) # type: ignore
+    return start, end
+
+
+class ClockHistoryView(ListAPIView):
+    """GET /clocks/me -> the authenticated user's clocks, paginated."""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = ClockSerializer
+    pagination_class = StandardPagination
+
+    @extend_schema(
+        tags=["Clocks"],
+        summary="Mon historique de pointages",
+        description=(
+            "Liste paginée des pointages de l'utilisateur connecté, du plus "
+            "récent au plus ancien. Filtrable par période via ?from=&to= "
+            "(ISO 8601). Sans bornes : les 30 derniers jours."
+        ),
+        parameters=[ClockRangeQuerySerializer],
+        responses={200: ClockSerializer(many=True), 401: None},
+    )
+    def get_queryset(self):  # pyright: ignore[reportIncompatibleMethodOverride]
+        start, end = _resolve_range(self.request, default_days=30)
+        return get_clock_history(self.request.user, start, end)
+
+
+class ClockSummaryView(APIView):
+    """GET /clocks/me/summary -> worked hours per day + total."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Clocks"],
+        summary="Mon résumé d'heures",
+        description=(
+            "Heures travaillées par jour (heure locale) et total sur la "
+            "période ?from=&to=. Seuls les pointages terminés comptent ; "
+            "un pointage ouvert ou incomplet vaut zéro. Sans bornes : "
+            "les 7 derniers jours."
+        ),
+        parameters=[ClockRangeQuerySerializer],
+        responses={200: ClockSummarySerializer, 401: None},
+    )
+    def get(self, request):
+        start, end = _resolve_range(request, default_days=7)
+        summary = get_summary(request.user, start, end)
+        return Response(ClockSummarySerializer(summary).data)
+
+
+class ClockReviewView(ListAPIView):
+    """GET /clocks/me/review -> clocks the user must regularise."""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = ClockSerializer
+    pagination_class = StandardPagination
+
+    @extend_schema(
+        tags=["Clocks"],
+        summary="Mes pointages à régulariser",
+        description=(
+            "Pointages signalés needs_review (oubli de dépointage détecté). "
+            "Alimente la bannière 'action requise' au retour de l'employé."
+        ),
+        responses={200: ClockSerializer(many=True), 401: None},
+    )
+    def get_queryset(self):  # pyright: ignore[reportIncompatibleMethodOverride]
+        return get_review_clocks(self.request.user)
