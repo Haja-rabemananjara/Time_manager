@@ -111,6 +111,19 @@ class ClockSummaryTests(APITestCase):
         self.assertEqual(by_day["2026-10-12"], 2.0)
         self.assertEqual(by_day["2026-10-13"], 2.0)
 
+    def test_summary_handles_dst_end_night(self):
+        Clock.objects.create(
+            user=self.user,
+            clock_in=datetime(2026, 10, 25, 0, 0, tzinfo=PARIS),
+            clock_out=datetime(2026, 10, 25, 6, 0, tzinfo=PARIS),
+            work_mode="office",
+        )
+        response = self.client.get(
+            self.url,
+            {"date_from": "2026-10-25T00:00:00+02:00", "date_to": "2026-10-26T00:00:00+01:00"},
+        )
+        self.assertEqual(response.data["total_hours"], 7.0)
+
 
 class ClockHistoryTests(APITestCase):
     def setUp(self):

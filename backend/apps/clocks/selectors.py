@@ -72,7 +72,7 @@ def _split_by_local_day(local_in: datetime, local_out: datetime) -> list[tuple[d
         day = cursor.date()
         next_midnight = datetime.combine(day + timedelta(days=1), time.min, tzinfo=cursor.tzinfo)
         slice_end = min(next_midnight, local_out)
-        hours = (slice_end - cursor).total_seconds() / 3600
+        hours = (slice_end.timestamp() - cursor.timestamp()) / 3600
         slices.append((day, hours))
         cursor = slice_end
     return slices

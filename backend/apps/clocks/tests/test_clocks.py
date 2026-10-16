@@ -49,6 +49,21 @@ class ClockInTests(APITestCase):
         response = self.client.post(self.url, {"work_mode": "office"}, format="json")
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
+    def test_five_rapid_clock_ins_create_single_clock(self):
+        self.client.force_authenticate(self.user)
+        responses = [
+            self.client.post(self.url, {"work_mode": "office"}, format="json") for _ in range(5)
+        ]
+
+        self.assertEqual(responses[0].status_code, status.HTTP_201_CREATED)
+        for r in responses[1:]:
+            self.assertEqual(r.status_code, status.HTTP_200_OK)
+            self.assertEqual(r.data["id"], responses[0].data["id"])
+
+        from apps.clocks.models import Clock
+
+        self.assertEqual(Clock.objects.filter(user=self.user).count(), 1)
+
 
 class ClockOutTests(APITestCase):
     def setUp(self):
