@@ -94,6 +94,23 @@ class ClockSummaryTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_summary_splits_hours_across_midnight(self):
+        Clock.objects.create(
+            user=self.user,
+            clock_in=datetime(2026, 10, 12, 22, 0, tzinfo=PARIS),
+            clock_out=datetime(2026, 10, 13, 2, 0, tzinfo=PARIS),
+            work_mode="office",
+        )
+        response = self.client.get(
+            self.url,
+            {"date_from": "2026-10-12T00:00:00+02:00", "date_to": "2026-10-14T00:00:00+02:00"},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["total_hours"], 4.0)
+        by_day = {str(d["date"]): d["hours"] for d in response.data["days"]}
+        self.assertEqual(by_day["2026-10-12"], 2.0)
+        self.assertEqual(by_day["2026-10-13"], 2.0)
+
 
 class ClockHistoryTests(APITestCase):
     def setUp(self):
