@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from apps.teams.models import Team
+from apps.teams.models import Team, TeamMembership
 from apps.users.models import User
 
 
@@ -46,3 +46,19 @@ class TeamWriteSerializer(serializers.ModelSerializer):
                 {"manager_id": "Seul un administrateur peut changer le manager d'une équipe."}
             )
         return attrs
+
+
+class TeamMemberSerializer(serializers.ModelSerializer):
+    user = TeamManagerSerializer(read_only=True)
+
+    class Meta:
+        model = TeamMembership
+        fields = ["id", "user", "joined_at", "left_at"]
+        read_only_fields = fields
+
+
+class AddMemberSerializer(serializers.Serializer):
+    user_id = serializers.PrimaryKeyRelatedField(
+        source="user",
+        queryset=User.objects.filter(is_active=True),
+    )
