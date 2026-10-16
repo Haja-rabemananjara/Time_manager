@@ -87,8 +87,8 @@ def _resolve_range(request, default_days: int):
     query = ClockRangeQuerySerializer(data=request.query_params)
     query.is_valid(raise_exception=True)
     data = query.validated_data
-    end = data.get("date_to") or timezone.now() # type: ignore
-    start = data.get("date_from") or (end - timedelta(days=default_days)) # type: ignore
+    end = data.get("date_to") or timezone.now()  # type: ignore
+    start = data.get("date_from") or (end - timedelta(days=default_days))  # type: ignore
     return start, end
 
 

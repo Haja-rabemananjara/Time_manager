@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from django.db.models import QuerySet
@@ -58,18 +58,37 @@ def _completed_clocks(user, start: datetime, end: datetime) -> QuerySet[Clock]:
     )
 
 
+def _split_by_local_day(local_in: datetime, local_out: datetime) -> list[tuple[date, float]]:
+    """Split a worked interval into (local_day, hours) slices at midnight.
+
+    A clock from 22:00 to 02:00 local produces two slices: 2h on day J
+    (22:00 -> midnight) and 2h on day J+1 (midnight -> 02:00). Both ends
+    are already in local time, so every midnight boundary is the real
+    local midnight, not a UTC one.
+    """
+    slices: list[tuple[date, float]] = []
+    cursor = local_in
+    while cursor < local_out:
+        day = cursor.date()
+        next_midnight = datetime.combine(day + timedelta(days=1), time.min, tzinfo=cursor.tzinfo)
+        slice_end = min(next_midnight, local_out)
+        hours = (slice_end - cursor).total_seconds() / 3600
+        slices.append((day, hours))
+        cursor = slice_end
+    return slices
+
+
 def get_daily_hours(user, start: datetime, end: datetime) -> list[dict]:
     """Worked hours per LOCAL day over [start, end].
-
-    Returns [{"date": date, "hours": float}, ...], sorted by date,
-    only for days that have at least one completed clock.
+    An interval crossing midnight is split across the days it spans, so
+    a night shift is counted on each calendar day it actually covers.
     """
     totals: dict[date, float] = {}
     for clock in _completed_clocks(user, start, end):
         local_in = clock.clock_in.astimezone(LOCAL_TZ)
-        day = local_in.date()
-        hours = (clock.clock_out - clock.clock_in).total_seconds() / 3600  # pyright: ignore[reportOptionalOperand]
-        totals[day] = totals.get(day, 0.0) + hours
+        local_out = clock.clock_out.astimezone(LOCAL_TZ)  # pyright: ignore[reportOptionalMemberAccess]
+        for day, hours in _split_by_local_day(local_in, local_out):
+            totals[day] = totals.get(day, 0.0) + hours
 
     return [{"date": day, "hours": round(totals[day], 2)} for day in sorted(totals)]
 
