@@ -1,0 +1,229 @@
+# pyright: reportAttributeAccessIssue=false, reportIncompatibleVariableOverride=false, reportPrivateImportUsage=false
+
+import datetime
+
+from django.test import override_settings
+from rest_framework import status
+from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import AccessToken
+
+from apps.audit.models import AuditLog
+from apps.clocks.models import Clock
+from apps.notifications.models import Notification
+from apps.teams.models import Team, TeamMembership
+from apps.users.models import User
+
+URL = "/api/v1/users/"
+ME = "/api/v1/users/me/"
+PASSWORD = "Un-mot-de-passe-solide-42"
+
+
+def make_user(email, role=User.Role.EMPLOYEE, **extra):
+    return User.objects.create_user(
+        email,
+        PASSWORD,
+        first_name="Test",
+        last_name=email.split("@")[0],
+        role=role,
+        **extra,
+    )
+
+
+def detail(user):
+    return f"{URL}{user.id}/"
+
+
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+class UserApiTestCase(APITestCase):
+    def setUp(self):
+        self.admin = make_user("admin@primebank.test", User.Role.ADMIN)
+        self.manager = make_user("manager@primebank.test", User.Role.MANAGER)
+        self.member = make_user("member@primebank.test")
+        self.outsider = make_user("outsider@primebank.test")
+        self.inactive = make_user("inactive@primebank.test", is_active=False)
+        team = Team.objects.create(name="Support", manager=self.manager)
+        today = datetime.date.today()
+        TeamMembership.objects.create(team=team, user=self.member, joined_at=today)
+        TeamMembership.objects.create(team=team, user=self.inactive, joined_at=today)
+
+    def emails(self, response):
+        return {row["email"] for row in response.data["results"]}
+
+
+class ListTests(UserApiTestCase):
+    def test_anonymous_gets_401(self):
+        self.assertEqual(self.client.get(URL).status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_employee_sees_only_self(self):
+        self.client.force_authenticate(self.member)
+        response = self.client.get(URL)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(self.emails(response), {self.member.email})
+
+    def test_manager_sees_self_and_active_team_members(self):
+        self.client.force_authenticate(self.manager)
+        response = self.client.get(URL)
+        self.assertEqual(self.emails(response), {self.manager.email, self.member.email})
+
+    def test_admin_sees_everyone(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get(URL)
+        self.assertEqual(response.data["count"], 5)
+
+    def test_password_is_never_returned(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get(detail(self.member))
+        self.assertNotIn("password", response.data)
+
+
+class CreateTests(UserApiTestCase):
+    payload = {
+        "email": "New.User@primebank.test",
+        "first_name": "New",
+        "last_name": "User",
+    }
+
+    def test_employee_gets_403(self):
+        self.client.force_authenticate(self.member)
+        response = self.client.post(URL, self.payload)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_manager_creates_employee_and_invitation(self):
+        self.client.force_authenticate(self.manager)
+        response = self.client.post(URL, self.payload)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertNotIn("password", response.data)
+        user = User.objects.get(email="new.user@primebank.test")
+        self.assertEqual(user.role, User.Role.EMPLOYEE)
+        self.assertTrue(user.has_usable_password())
+        self.assertTrue(hasattr(user, "preferences"))
+        notification = Notification.objects.get(user=user)
+        self.assertEqual(notification.type, Notification.Type.ACCOUNT_CREATED)
+        self.assertTrue(notification.payload["password_generated"])
+        self.assertTrue(
+            AuditLog.objects.filter(
+                action=AuditLog.Action.USER_CREATED,
+                entity_id=user.id,
+                actor=self.manager,
+            ).exists()
+        )
+
+    def test_manager_cannot_create_manager(self):
+        self.client.force_authenticate(self.manager)
+        response = self.client.post(URL, {**self.payload, "role": "manager"})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_admin_creates_manager_with_password(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(URL, {**self.payload, "role": "manager", "password": PASSWORD})
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        user = User.objects.get(pk=response.data["id"])
+        self.assertTrue(user.check_password(PASSWORD))
+        self.assertFalse(Notification.objects.get(user=user).payload["password_generated"])
+
+    def test_weak_password_is_rejected(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(URL, {**self.payload, "password": "123"})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_duplicate_email_is_rejected_whatever_the_case(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(URL, {**self.payload, "email": "MEMBER@primebank.test"})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class UpdateTests(UserApiTestCase):
+    def test_employee_updates_self(self):
+        self.client.force_authenticate(self.member)
+        response = self.client.patch(detail(self.member), {"phone": "0601020304"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["phone"], "0601020304")
+
+    def test_employee_cannot_reach_someone_else(self):
+        self.client.force_authenticate(self.member)
+        response = self.client.patch(detail(self.outsider), {"phone": "0601020304"})
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_employee_cannot_change_own_role(self):
+        self.client.force_authenticate(self.member)
+        response = self.client.patch(detail(self.member), {"role": "admin"})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.role, User.Role.EMPLOYEE)
+
+    def test_manager_updates_team_member(self):
+        self.client.force_authenticate(self.manager)
+        response = self.client.patch(detail(self.member), {"pole": "technical"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["pole"], "technical")
+
+    def test_manager_cannot_reach_outsider(self):
+        self.client.force_authenticate(self.manager)
+        response = self.client.patch(detail(self.outsider), {"pole": "technical"})
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_admin_changes_role_and_it_is_audited(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.patch(detail(self.member), {"role": "manager"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(
+            AuditLog.objects.filter(
+                action=AuditLog.Action.ROLE_CHANGED, entity_id=self.member.id
+            ).exists()
+        )
+
+    def test_put_is_not_allowed(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.put(detail(self.member), {})
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+
+class DeactivateTests(UserApiTestCase):
+    def test_manager_gets_403(self):
+        self.client.force_authenticate(self.manager)
+        response = self.client.delete(detail(self.member))
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_admin_deactivates_without_deleting(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.delete(detail(self.member))
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.member.refresh_from_db()
+        self.assertFalse(self.member.is_active)
+        self.assertEqual(self.member.email, "member@primebank.test")
+
+    def test_admin_reactivates(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.patch(detail(self.inactive), {"is_active": True})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.inactive.refresh_from_db()
+        self.assertTrue(self.inactive.is_active)
+
+
+class MeTests(UserApiTestCase):
+    def test_anonymous_gets_401(self):
+        self.assertEqual(self.client.get(ME).status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_get_me(self):
+        self.client.force_authenticate(self.member)
+        response = self.client.get(ME)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["email"], self.member.email)
+
+    def test_patch_me_ignores_role(self):
+        self.client.force_authenticate(self.member)
+        response = self.client.patch(ME, {"first_name": "Nouveau", "role": "admin"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["first_name"], "Nouveau")
+        self.assertEqual(response.data["role"], "employee")
+
+    def test_delete_me_deactivates_and_keeps_clocks(self):
+        Clock.objects.create(user=self.member, work_mode="remote")
+        token = AccessToken.for_user(self.member)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        self.assertEqual(self.client.get(ME).status_code, status.HTTP_200_OK)
+        self.assertEqual(self.client.delete(ME).status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(self.client.get(ME).status_code, status.HTTP_401_UNAUTHORIZED)
+        self.member.refresh_from_db()
+        self.assertFalse(self.member.is_active)
+        self.assertEqual(self.member.clocks.count(), 1)

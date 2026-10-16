@@ -1,7 +1,7 @@
 """Gunicorn configuration for Time Manager.
 
 Each value can be overridden via environment variable without rebuilding the image.
-Default sizing: 2 × CPU + 1 workers, 4 threads each.
+Default sizing: 2 x CPU + 1 workers, 4 threads each.
 """
 
 import multiprocessing

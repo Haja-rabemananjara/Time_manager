@@ -6,39 +6,64 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
-        ('clocks', '0001_initial'),
+        ("clocks", "0001_initial"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='clock',
-            name='user',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='clocks', to=settings.AUTH_USER_MODEL),
+            model_name="clock",
+            name="user",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name="clocks",
+                to=settings.AUTH_USER_MODEL,
+            ),
         ),
         migrations.AddField(
-            model_name='clock',
-            name='kiosk',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='clocks', to='clocks.kiosk'),
+            model_name="clock",
+            name="kiosk",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name="clocks",
+                to="clocks.kiosk",
+            ),
         ),
         migrations.AddIndex(
-            model_name='clock',
-            index=models.Index(fields=['user', 'clock_in'], name='clock_user_clock_in_idx'),
+            model_name="clock",
+            index=models.Index(
+                fields=["user", "clock_in"], name="clock_user_clock_in_idx"
+            ),
         ),
         migrations.AddConstraint(
-            model_name='clock',
-            constraint=models.UniqueConstraint(condition=models.Q(('clock_out__isnull', True), ('status', 'active')), fields=('user',), name='clock_one_open_per_user'),
+            model_name="clock",
+            constraint=models.UniqueConstraint(
+                condition=models.Q(("clock_out__isnull", True), ("status", "active")),
+                fields=("user",),
+                name="clock_one_open_per_user",
+            ),
         ),
         migrations.AddConstraint(
-            model_name='clock',
-            constraint=models.CheckConstraint(condition=models.Q(('clock_out__gt', models.F('clock_in'))), name='clock_out_after_in'),
+            model_name="clock",
+            constraint=models.CheckConstraint(
+                condition=models.Q(("clock_out__gt", models.F("clock_in"))),
+                name="clock_out_after_in",
+            ),
         ),
         migrations.AddConstraint(
-            model_name='clock',
-            constraint=models.CheckConstraint(condition=models.Q(models.Q(('source', 'qr'), _negated=True), ('kiosk__isnull', False), _connector='OR'), name='clock_qr_requires_kiosk'),
+            model_name="clock",
+            constraint=models.CheckConstraint(
+                condition=models.Q(
+                    models.Q(("source", "qr"), _negated=True),
+                    ("kiosk__isnull", False),
+                    _connector="OR",
+                ),
+                name="clock_qr_requires_kiosk",
+            ),
         ),
     ]

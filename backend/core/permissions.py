@@ -7,7 +7,10 @@ class IsManager(BasePermission):
     """Allow access to managers and admins."""
 
     def has_permission(self, request: Request, view: APIView) -> bool:  # type: ignore[override]
-        return request.user.is_authenticated and request.user.role in ("manager", "admin")
+        return request.user.is_authenticated and request.user.role in (
+            "manager",
+            "admin",
+        )
 
 
 class IsAdmin(BasePermission):

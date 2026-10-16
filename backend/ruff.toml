@@ -1,0 +1,11 @@
+line-length = 100
+extend-exclude = ["**/migrations/**"]
+
+[lint]
+select = ["E", "F", "I", "RUF"]
+# RUF012 : faux positif sur les attributs de classe lus par Django/DRF
+# (Meta.ordering, Meta.constraints, serializer fields, http_method_names...)
+ignore = ["RUF012"]
+
+[lint.per-file-ignores]
+"**/settings/*.py" = ["F403", "F405"]

@@ -4,33 +4,73 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
-    dependencies = [
-    ]
+    dependencies = []
 
     operations = [
         migrations.CreateModel(
-            name='SystemSettings',
+            name="SystemSettings",
             fields=[
-                ('id', models.PositiveSmallIntegerField(default=1, editable=False, primary_key=True, serialize=False)),
-                ('clock_window_before_min', models.PositiveSmallIntegerField(default=30)),
-                ('clock_window_after_min', models.PositiveSmallIntegerField(default=120)),
-                ('incomplete_after_hours', models.PositiveSmallIntegerField(default=14)),
-                ('long_shift_warning_min', models.PositiveSmallIntegerField(default=570)),
-                ('punctuality_tolerance_min', models.PositiveSmallIntegerField(default=10)),
-                ('remote_notice_hours', models.PositiveSmallIntegerField(default=24)),
-                ('remote_max_days_per_week', models.PositiveSmallIntegerField(blank=True, help_text='Vide = pas de limite.', null=True)),
-                ('remote_requires_approval', models.BooleanField(default=False)),
-                ('default_first_reminder_min', models.PositiveSmallIntegerField(default=30)),
-                ('default_second_reminder_min', models.PositiveSmallIntegerField(default=15)),
-                ('default_clock_out_reminder_min', models.PositiveSmallIntegerField(default=15)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
+                (
+                    "id",
+                    models.PositiveSmallIntegerField(
+                        default=1, editable=False, primary_key=True, serialize=False
+                    ),
+                ),
+                (
+                    "clock_window_before_min",
+                    models.PositiveSmallIntegerField(default=30),
+                ),
+                (
+                    "clock_window_after_min",
+                    models.PositiveSmallIntegerField(default=120),
+                ),
+                (
+                    "incomplete_after_hours",
+                    models.PositiveSmallIntegerField(default=14),
+                ),
+                (
+                    "long_shift_warning_min",
+                    models.PositiveSmallIntegerField(default=570),
+                ),
+                (
+                    "punctuality_tolerance_min",
+                    models.PositiveSmallIntegerField(default=10),
+                ),
+                ("remote_notice_hours", models.PositiveSmallIntegerField(default=24)),
+                (
+                    "remote_max_days_per_week",
+                    models.PositiveSmallIntegerField(
+                        blank=True, help_text="Vide = pas de limite.", null=True
+                    ),
+                ),
+                ("remote_requires_approval", models.BooleanField(default=False)),
+                (
+                    "default_first_reminder_min",
+                    models.PositiveSmallIntegerField(default=30),
+                ),
+                (
+                    "default_second_reminder_min",
+                    models.PositiveSmallIntegerField(default=15),
+                ),
+                (
+                    "default_clock_out_reminder_min",
+                    models.PositiveSmallIntegerField(default=15),
+                ),
+                ("updated_at", models.DateTimeField(auto_now=True)),
             ],
             options={
-                'verbose_name_plural': 'system settings',
-                'constraints': [models.CheckConstraint(condition=models.Q(('id', 1)), name='systemsettings_singleton'), models.CheckConstraint(condition=models.Q(('remote_max_days_per_week__lte', 5)), name='systemsettings_remote_max_days_range')],
+                "verbose_name_plural": "system settings",
+                "constraints": [
+                    models.CheckConstraint(
+                        condition=models.Q(("id", 1)), name="systemsettings_singleton"
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("remote_max_days_per_week__lte", 5)),
+                        name="systemsettings_remote_max_days_range",
+                    ),
+                ],
             },
         ),
     ]

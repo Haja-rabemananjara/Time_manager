@@ -1,0 +1,84 @@
+from django.contrib.auth.password_validation import validate_password
+from rest_framework import serializers
+
+from apps.users.models import User
+
+
+class UserSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = [
+            "id",
+            "email",
+            "first_name",
+            "last_name",
+            "phone",
+            "role",
+            "pole",
+            "is_active",
+            "avatar",
+            "date_joined",
+        ]
+        read_only_fields = fields
+
+
+class UserCreateSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(
+        write_only=True,
+        required=False,
+        validators=[validate_password],
+    )
+
+    class Meta:
+        model = User
+        fields = [
+            "email",
+            "first_name",
+            "last_name",
+            "phone",
+            "role",
+            "pole",
+            "password",
+        ]
+
+    def validate_email(self, value):
+        value = value.lower()
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("Un compte existe déjà avec cet email.")
+        return value
+
+    def validate_role(self, value):
+        actor = self.context["request"].user
+        if value != User.Role.EMPLOYEE and actor.role != User.Role.ADMIN:
+            raise serializers.ValidationError("Seul un administrateur peut attribuer ce rôle.")
+        return value
+
+
+class UserUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name", "phone", "pole", "role", "is_active"]
+
+    def validate(self, attrs):
+        if self.instance.deleted_at is not None:
+            raise serializers.ValidationError(
+                "Ce compte est anonymisé et ne peut plus être modifié."
+            )
+        actor = self.context["request"].user
+        reserved = []
+        if actor.role != User.Role.ADMIN:
+            reserved += ["role", "is_active"]
+        if actor.role == User.Role.EMPLOYEE:
+            reserved += ["pole"]
+        for field in reserved:
+            if field in attrs and attrs[field] != getattr(self.instance, field):
+                raise serializers.ValidationError(
+                    {field: "Vous n'avez pas le droit de modifier ce champ."}
+                )
+        return attrs
+
+
+class MeUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name", "phone"]

@@ -1,0 +1,127 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Role } from "@/features/auth/jwt";
+import { fakeToken } from "@/test/fake-token";
+
+import { AppLayout } from "./AppLayout";
+import { initialsFromEmail, titleForPath } from "./nav-config";
+
+function renderLayout(role?: Role, path = "/accueil") {
+  if (role) {
+    sessionStorage.setItem(
+      "tm.access",
+      fakeToken(role, "marie.dupont@primebank.fr"),
+    );
+  }
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/connexion" element={<p>Page de connexion</p>} />
+        <Route element={<AppLayout />}>
+          <Route path="/accueil" element={<p>Contenu accueil</p>} />
+          <Route path="/manager" element={<p>Contenu équipe</p>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("AppLayout", () => {
+  beforeAll(() => {
+    // jsdom has no matchMedia; the toast container (sonner) needs it.
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockReturnValue({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
+    );
+  });
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+
+  it("sends a visitor without token to the login page", () => {
+    renderLayout();
+    expect(screen.getByText("Page de connexion")).toBeInTheDocument();
+  });
+
+  it("shows the page, its title and the user", () => {
+    renderLayout("employee");
+    expect(screen.getByText("Contenu accueil")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", {
+      name: "Navigation principale",
+    });
+    expect(
+      within(nav).getByRole("link", { name: "Tableau de bord" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      screen.getAllByText("marie.dupont@primebank.fr").length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("hides the management section from employees", () => {
+    renderLayout("employee");
+    expect(screen.queryByText("Mon équipe")).not.toBeInTheDocument();
+  });
+
+  it("shows the team page, not the users page, to managers", () => {
+    renderLayout("manager", "/manager");
+    const nav = screen.getByRole("navigation", {
+      name: "Navigation principale",
+    });
+    expect(
+      within(nav).getByRole("link", { name: "Mon équipe" }),
+    ).toBeInTheDocument();
+    expect(
+      within(nav).queryByRole("link", { name: "Utilisateurs" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the users page, not the team page, to admins", () => {
+    renderLayout("admin");
+    const nav = screen.getByRole("navigation", {
+      name: "Navigation principale",
+    });
+    expect(
+      within(nav).getByRole("link", { name: "Utilisateurs" }),
+    ).toBeInTheDocument();
+    expect(
+      within(nav).queryByRole("link", { name: "Mon équipe" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("announces pages that are not ready yet", () => {
+    renderLayout("employee");
+    const item = screen.getByText("Mes pointages").closest("[aria-disabled]");
+    expect(item).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("opens the account menu with a logout action", async () => {
+    renderLayout("admin");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Menu du compte" }),
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: /Se déconnecter/ }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("nav helpers", () => {
+  it("builds initials from an email", () => {
+    expect(initialsFromEmail("marie.dupont@primebank.fr")).toBe("MD");
+    expect(initialsFromEmail("admin@admin.com")).toBe("AD");
+  });
+
+  it("finds the title of a page", () => {
+    expect(titleForPath("/manager")).toBe("Mon équipe");
+    expect(titleForPath("/inconnu")).toBe("PrimeBank");
+  });
+});
