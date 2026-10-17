@@ -13,6 +13,7 @@ from core.pagination import StandardPagination
 
 from .selectors import (
     get_clock_history,
+    get_open_clock,
     get_review_clocks,
     get_summary,
 )
@@ -156,3 +157,23 @@ class ClockReviewView(ListAPIView):
     )
     def get_queryset(self):  # pyright: ignore[reportIncompatibleMethodOverride]
         return get_review_clocks(self.request.user)
+
+
+class ClockCurrentView(APIView):
+    """GET /clocks/me/current -> the open clock, or null."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Clocks"],
+        summary="Mon pointage en cours",
+        description=(
+            "Renvoie le pointage ouvert de l'utilisateur connecté, "
+            "ou null s'il n'a pas de pointage en cours."
+        ),
+        responses={200: ClockSerializer, 401: None},
+    )
+    def get(self, request):
+        clock = get_open_clock(request.user)
+        data = ClockSerializer(clock).data if clock else None
+        return Response(data)
