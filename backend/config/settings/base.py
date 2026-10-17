@@ -128,7 +128,7 @@ SPECTACULAR_SETTINGS = {
     "TITLE": "Time Manager PrimeBank API",
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
-    'SCHEMA_PATH_PREFIX': r'/api/v1',
+    "SCHEMA_PATH_PREFIX": r"/api/v1",
 }
 
 AUTH_USER_MODEL = "users.User"

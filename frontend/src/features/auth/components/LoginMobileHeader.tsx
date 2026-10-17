@@ -1,5 +1,7 @@
 import { cn } from "cn";
-import primebankLogo from "@/assets/primebank-logo.webp";
+import primebankLogo from "@/assets/primebank-logo-white.png";
+
+import { LiquidOrb } from "@/components/shared/LiquidOrb";
 
 import { useNow } from "../hooks/use-now";
 import { useWeather } from "../hooks/use-weather";
@@ -31,18 +33,19 @@ export function LoginMobileHeader() {
   return (
     <header
       className={cn(
-        "bg-[radial-gradient(120%_90%_at_15%_0%,hsl(var(--brand-deep-2))_0%,transparent_65%)] px-6 pt-6 pb-12 text-background transition-colors duration-300 sm:px-10",
+        "relative overflow-hidden bg-[radial-gradient(120%_90%_at_15%_0%,hsl(var(--brand-deep-2))_0%,transparent_65%)] px-6 pt-6 pb-16 text-background transition-colors duration-300 [clip-path:ellipse(140%_100%_at_50%_0%)] sm:px-10",
         skyBackground(weather),
       )}
     >
-      <div className="mx-auto max-w-sm">
+      <LiquidOrb className="-right-16 -bottom-20 size-48" />
+      <LiquidOrb variant="glass" className="-top-10 right-28 size-24" />
+      <div className="relative mx-auto max-w-sm">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <img src={primebankLogo} alt="" className="size-18 rounded-2xl" />
-            <div className="leading-tight">
-              <p className="text-lg font-semibold">PrimeBank</p>
-              <p className="text-xs text-background/70">Time Manager</p>
-            </div>
+          <div>
+            <img src={primebankLogo} alt="PrimeBank" className="h-9 w-auto" />
+            <p className="mt-1.5 pl-0.5 text-xs text-background/70">
+              Time Manager
+            </p>
           </div>
           {weather && WeatherIcon && (
             <p className="flex items-center gap-1.5 text-xs text-background/70">

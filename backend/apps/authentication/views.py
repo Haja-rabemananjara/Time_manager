@@ -111,13 +111,16 @@ class ChangePasswordView(APIView):
     @extend_schema(
         tags=["Auth"],
         summary="Changer mon mot de passe",
-        description="Change le mot de passe de l'utilisateur connecté. L'ancien mot de passe est exigé.",
+        description="Change le mot de passe. L'ancien est requis pour valider.",
         request=ChangePasswordSerializer,
         responses={204: None, 400: None, 401: None},
         examples=[
             OpenApiExample(
                 "Changement de mot de passe",
-                value={"old_password": "AncienMotDePasse123!", "new_password": "NouveauMotDePasse456!"},
+                value={
+                    "old_password": "AncienMotDePasse123!",
+                    "new_password": "NouveauMotDePasse456!",
+                },
                 request_only=True,
             )
         ],

@@ -6,6 +6,8 @@ import {
   useNavigate,
 } from "react-router-dom";
 
+import { AccountPage } from "@/features/account/AccountPage";
+import { AppLayout } from "@/components/shared/AppLayout";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { getCurrentUser, saveTokens } from "@/features/auth/token-storage";
@@ -13,6 +15,7 @@ import { HomePage } from "@/features/home/HomePage";
 import { ManagerPage } from "@/features/manager/ManagerPage";
 import TeamFormPage from "@/features/teams/pages/TeamFormPage";
 import TeamsListPage from "@/features/teams/pages/TeamsListPage";
+import { UsersPage } from "@/features/users/UsersPage";
 
 function LoginRoute() {
   const navigate = useNavigate();
@@ -27,7 +30,6 @@ function LoginRoute() {
   );
 }
 
-const TEAM_ROLES = ["manager", "admin"] as const;
 
 function App() {
   return (
@@ -35,45 +37,55 @@ function App() {
       <Routes>
         <Route path="/connexion" element={<LoginRoute />} />
         <Route
-          path="/accueil"
           element={
             <RequireAuth>
-              <HomePage />
+              <AppLayout />
             </RequireAuth>
           }
-        />
-        <Route
-          path="/manager"
-          element={
-            <RequireAuth roles={["manager", "admin"]}>
-              <ManagerPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/equipes"
-          element={
-            <RequireAuth roles={[...TEAM_ROLES]}>
-              <TeamsListPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/equipes/nouvelle"
-          element={
-            <RequireAuth roles={[...TEAM_ROLES]}>
-              <TeamFormPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/equipes/:id/modifier"
-          element={
-            <RequireAuth roles={[...TEAM_ROLES]}>
-              <TeamFormPage />
-            </RequireAuth>
-          }
-        />
+        >
+          <Route path="/accueil" element={<HomePage />} />
+          <Route
+            path="/manager"
+            element={
+              <RequireAuth roles={["manager"]}>
+                <ManagerPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/equipes"
+            element={
+              <RequireAuth roles={["manager", "admin"]}>
+                <TeamsListPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/equipes/nouvelle"
+            element={
+              <RequireAuth roles={["manager", "admin"]}>
+                <TeamFormPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/equipes/:id/modifier"
+            element={
+              <RequireAuth roles={["manager", "admin"]}>
+                <TeamFormPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/utilisateurs"
+            element={
+              <RequireAuth roles={["admin"]}>
+                <UsersPage />
+              </RequireAuth>
+            }
+          />
+          <Route path="/profil" element={<AccountPage />} />
+        </Route>
         <Route path="*" element={<Navigate to="/accueil" replace />} />
       </Routes>
     </BrowserRouter>
@@ -81,3 +93,4 @@ function App() {
 }
 
 export default App;
+        

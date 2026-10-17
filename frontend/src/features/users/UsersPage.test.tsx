@@ -1,0 +1,234 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { apiFetch } from "@/lib/api-client";
+import { fakeToken } from "@/test/fake-token";
+
+import { UsersPage } from "./UsersPage";
+import type { User } from "./types";
+
+vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
+const mockedFetch = vi.mocked(apiFetch);
+
+const marie: User = {
+  id: "u1",
+  email: "marie.dupont@primebank.fr",
+  first_name: "Marie",
+  last_name: "Dupont",
+  phone: "",
+  role: "employee",
+  pole: "compliance",
+  is_active: true,
+  avatar: null,
+  date_joined: "2026-10-01T08:00:00Z",
+};
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status });
+
+function renderPage() {
+  render(
+    <MemoryRouter>
+      <UsersPage />
+    </MemoryRouter>,
+  );
+}
+
+describe("UsersPage", () => {
+  beforeEach(() => {
+    sessionStorage.setItem("tm.access", fakeToken("admin"));
+  });
+  afterEach(() => {
+    mockedFetch.mockReset();
+    sessionStorage.clear();
+  });
+
+  it("lists the users returned by the API", async () => {
+    mockedFetch.mockResolvedValue(
+      json({ count: 1, next: null, previous: null, results: [marie] }),
+    );
+    renderPage();
+    expect(await screen.findByText("Marie Dupont")).toBeInTheDocument();
+    expect(screen.getByText("Conformité")).toBeInTheDocument();
+    expect(screen.getByText("Actif")).toBeInTheDocument();
+    expect(mockedFetch).toHaveBeenCalledWith(
+      "/v1/users/?page=1&ordering=last_name",
+    );
+  });
+
+  it("shows an error with a retry button", async () => {
+    mockedFetch.mockResolvedValueOnce(json({}, 500));
+    renderPage();
+    expect(
+      await screen.findByText("La liste n'a pas pu être chargée."),
+    ).toBeInTheDocument();
+    mockedFetch.mockResolvedValueOnce(
+      json({ count: 1, next: null, previous: null, results: [marie] }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /Réessayer/ }));
+    expect(await screen.findByText("Marie Dupont")).toBeInTheDocument();
+  });
+
+  it("filters the list with the search field", async () => {
+    mockedFetch.mockResolvedValue(
+      json({ count: 1, next: null, previous: null, results: [marie] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    await userEvent.type(
+      screen.getByRole("searchbox", { name: /Rechercher/ }),
+      "inconnu",
+    );
+    expect(screen.getByText("Aucun résultat")).toBeInTheDocument();
+  });
+
+  it("creates a user and reloads the list", async () => {
+    mockedFetch
+      .mockResolvedValueOnce(
+        json({ count: 0, next: null, previous: null, results: [] }),
+      )
+      .mockResolvedValueOnce(json(marie, 201))
+      .mockResolvedValueOnce(
+        json({ count: 1, next: null, previous: null, results: [marie] }),
+      );
+    renderPage();
+    await screen.findByText("Aucun utilisateur pour l'instant");
+    await userEvent.click(
+      screen.getAllByRole("button", { name: /Ajouter un utilisateur/ })[0],
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText("Prénom"), "Marie");
+    await userEvent.type(within(dialog).getByLabelText("Nom"), "Dupont");
+    await userEvent.type(
+      within(dialog).getByLabelText("Adresse e-mail"),
+      "marie.dupont@primebank.fr",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Ajouter l'utilisateur" }),
+    );
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenCalledWith(
+        "/v1/users/",
+        expect.objectContaining({ method: "POST" }),
+      ),
+    );
+    expect(await screen.findByText("Marie Dupont")).toBeInTheDocument();
+  });
+
+  it("asks for confirmation before deactivating", async () => {
+    mockedFetch.mockResolvedValue(
+      json({ count: 1, next: null, previous: null, results: [marie] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Actions pour Marie Dupont" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Désactiver/ }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Désactiver Marie Dupont ?" }),
+    ).toBeInTheDocument();
+  });
+
+  it("deactivates a user once confirmed", async () => {
+    mockedFetch.mockImplementation(async (_path, init) =>
+      init?.method === "DELETE"
+        ? new Response(null, { status: 204 })
+        : json({ count: 1, next: null, previous: null, results: [marie] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Actions pour Marie Dupont" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Désactiver/ }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Désactiver" }),
+    );
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenCalledWith("/v1/users/u1/", {
+        method: "DELETE",
+        body: undefined,
+      }),
+    );
+  });
+
+  it("edits a user without changing the e-mail", async () => {
+    mockedFetch.mockImplementation(async (_path, init) =>
+      init?.method === "PATCH"
+        ? json({ ...marie, phone: "0601020304" })
+        : json({ count: 1, next: null, previous: null, results: [marie] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Actions pour Marie Dupont" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Modifier/ }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Adresse e-mail")).toBeDisabled();
+    await userEvent.type(
+      within(dialog).getByLabelText(/Téléphone/),
+      "0601020304",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: /Enregistrer/ }),
+    );
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenCalledWith(
+        "/v1/users/u1/",
+        expect.objectContaining({ method: "PATCH" }),
+      ),
+    );
+    const body = JSON.parse(
+      mockedFetch.mock.calls.find(([, init]) => init?.method === "PATCH")![1]!
+        .body as string,
+    );
+    expect(body).not.toHaveProperty("email");
+  });
+
+  it("asks the API to sort when a column header is clicked", async () => {
+    mockedFetch.mockImplementation(async () =>
+      json({ count: 1, next: null, previous: null, results: [marie] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    await userEvent.click(screen.getByRole("button", { name: /Nom/ }));
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenLastCalledWith(
+        "/v1/users/?page=1&ordering=-last_name",
+      ),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Statut/ }),
+    );
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenLastCalledWith(
+        "/v1/users/?page=1&ordering=is_active",
+      ),
+    );
+  });
+
+  it("moves to the next page", async () => {
+    mockedFetch.mockImplementation(async () =>
+      json({ count: 30, next: "page=2", previous: null, results: [marie] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    await userEvent.click(screen.getByRole("button", { name: /suivante/i }));
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenLastCalledWith(
+        "/v1/users/?page=2&ordering=last_name",
+      ),
+    );
+  });
+});
