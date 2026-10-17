@@ -164,3 +164,40 @@ class ClockReviewTests(APITestCase):
         self.client.force_authenticate(None)
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class ClockCurrentTests(APITestCase):
+    def setUp(self):
+        self.url = reverse("clock-me-current")
+        self.user = UserFactory()
+        self.client.force_authenticate(self.user)
+
+    def test_current_returns_open_clock_when_clocked_in(self):
+        _clock(self.user, 2026, 10, 12, 9, 0)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIsNotNone(response.data)
+        self.assertIsNone(response.data["clock_out"])
+        self.assertEqual(response.data["status"], "active")
+
+    def test_current_returns_null_when_not_clocked_in(self):
+        _clock(self.user, 2026, 10, 12, 9, 0, 17, 0)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIsNone(response.data)
+
+    def test_current_is_null_with_no_clocks_at_all(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIsNone(response.data)
+
+    def test_current_ignores_other_users_open_clock(self):
+        _clock(UserFactory(), 2026, 10, 12, 9, 0)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIsNone(response.data)
+
+    def test_current_unauthenticated_returns_401(self):
+        self.client.force_authenticate(None)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)

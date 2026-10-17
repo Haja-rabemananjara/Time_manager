@@ -14,6 +14,7 @@ import { StatTile } from "@/features/dashboard/components/StatTile";
 import { WeekHoursChart } from "@/features/dashboard/components/WeekHoursChart";
 import { getEmployeeDashboard } from "@/features/dashboard/dashboard-data";
 import { formatMinutes, isoWeek } from "@/features/dashboard/format";
+import { useClock } from "../dashboard/hooks/use-clock";
 
 /** Employee dashboard: today's clock, key figures, the week and recent history. */
 export function HomePage() {
@@ -33,6 +34,8 @@ export function HomePage() {
     year: "numeric",
   });
   const week = isoWeek(now);
+  const { state: clockState, pending, clockIn, clockOut } = useClock();
+  const openClock = clockState.status === "ready" ? clockState.openClock : null;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -47,9 +50,13 @@ export function HomePage() {
 
       <ClockCard
         now={now}
-        clockedInAt={data.clockedInAt}
-        breakLabel={data.breakLabel}
+        clockedInAt={openClock?.clock_in ?? null}
         todayMinutes={data.todayMinutes}
+        sessionMode={openClock?.work_mode ?? null}
+        pending={pending}
+        unavailable={clockState.status !== "ready"}
+        onClockIn={clockIn}
+        onClockOut={clockOut}
       />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">

@@ -103,3 +103,20 @@ def get_summary(user, start, end):
         "total_hours": total,
         "days": daily,
     }
+
+
+def get_open_clock(user) -> Clock | None:
+    """The user's currently open clock, or None if not clocked in.
+
+    'Open' = active status with no clock_out, the exact condition of the
+    partial unique index, so there is at most one.
+    """
+    return (
+        Clock.objects.filter(
+            user=user,
+            status=Clock.Status.ACTIVE,
+            clock_out__isnull=True,
+        )
+        .order_by("-clock_in")
+        .first()
+    )
