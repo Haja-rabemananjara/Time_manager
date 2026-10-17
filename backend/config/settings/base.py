@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.audit",
     "apps.system",
+    "apps.absences",
 ]
 
 MIDDLEWARE = [
@@ -129,6 +130,10 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
+    "ENUM_NAME_OVERRIDES": {
+        "ScheduleTypeEnum": "apps.schedules.models.Schedule.Type",
+        "AbsenceTypeEnum": "apps.absences.models.Absence.Type",
+    },
 }
 
 AUTH_USER_MODEL = "users.User"
