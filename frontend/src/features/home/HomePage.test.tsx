@@ -30,8 +30,6 @@ describe("HomePage", () => {
   it("shows an empty dashboard while clocking is not available", async () => {
     mockedFetch.mockResolvedValue(new Response(null, { status: 500 }));
     renderPage();
-    // findBy waits inside act(), so the failed /users/me/ request settles
-    // before the test ends (no "not wrapped in act" warning).
     expect(
       await screen.findByText("Vous n'avez pas encore pointé aujourd'hui"),
     ).toBeInTheDocument();
