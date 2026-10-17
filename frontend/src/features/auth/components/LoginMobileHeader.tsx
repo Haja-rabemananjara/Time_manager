@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import primebankLogo from "@/assets/primebank-logo.webp";
+import primebankLogo from "@/assets/primebank-logo-white.png";
 
 import { LiquidOrb } from "@/components/shared/LiquidOrb";
 
@@ -41,12 +41,11 @@ export function LoginMobileHeader() {
       <LiquidOrb variant="glass" className="-top-10 right-28 size-24" />
       <div className="relative mx-auto max-w-sm">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <img src={primebankLogo} alt="" className="size-18 rounded-2xl" />
-            <div className="leading-tight">
-              <p className="text-lg font-semibold">PrimeBank</p>
-              <p className="text-xs text-background/70">Time Manager</p>
-            </div>
+          <div>
+            <img src={primebankLogo} alt="PrimeBank" className="h-9 w-auto" />
+            <p className="mt-1.5 pl-0.5 text-xs text-background/70">
+              Time Manager
+            </p>
           </div>
           {weather && WeatherIcon && (
             <p className="flex items-center gap-1.5 text-xs text-background/70">

@@ -44,7 +44,7 @@ function App() {
           <Route
             path="/manager"
             element={
-              <RequireAuth roles={["manager", "admin"]}>
+              <RequireAuth roles={["manager"]}>
                 <ManagerPage />
               </RequireAuth>
             }
@@ -52,7 +52,7 @@ function App() {
           <Route
             path="/utilisateurs"
             element={
-              <RequireAuth roles={["manager", "admin"]}>
+              <RequireAuth roles={["admin"]}>
                 <UsersPage />
               </RequireAuth>
             }
