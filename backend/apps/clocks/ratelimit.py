@@ -25,7 +25,12 @@ class ClockRateLimitMixin:
             )
             seconds = max(usage["time_left"], 1)
             return Response(
-                {"detail": f"Trop de pointages, réessayez dans {seconds} secondes"},
+                {
+                    "error": {
+                        "code": "throttled",
+                        "message": f"Trop de pointages, réessayez dans {seconds} secondes",
+                    }
+                },
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
                 headers={"Retry-After": str(seconds)},
             )
