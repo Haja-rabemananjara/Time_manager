@@ -30,8 +30,10 @@ class ClockRateLimitTests(APITestCase):
         response = self.post_clock_in()
 
         self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+        self.assertEqual(response.data["error"]["code"], "throttled")
         self.assertRegex(
-            response.data["detail"], r"^Trop de pointages, réessayez dans \d+ secondes$"
+            response.data["error"]["message"],
+            r"^Trop de pointages, réessayez dans \d+ secondes$",
         )
         self.assertGreater(int(response["Retry-After"]), 0)
 
