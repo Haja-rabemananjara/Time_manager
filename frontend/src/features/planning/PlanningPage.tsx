@@ -403,7 +403,10 @@ export function PlanningPage() {
         aria-hidden
         className="pointer-events-none absolute -top-16 -left-10 -z-10 h-56 w-[28rem] rounded-full bg-brand-mint/25 blur-3xl"
       />
-      <LiquidOrb className="top-1 right-[36%] -z-10 hidden size-20 opacity-60 lg:block" />
+      <LiquidOrb
+        drift
+        className="top-1 right-[36%] -z-10 hidden size-20 opacity-60 lg:block"
+      />
 
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
