@@ -18,7 +18,9 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
-
+  },
+  {
+    // shadcn files export helpers next to components: allowed in this folder only.
     files: ["src/components/ui/**/*.{ts,tsx}"],
     rules: { "react-refresh/only-export-components": "off" },
   },
