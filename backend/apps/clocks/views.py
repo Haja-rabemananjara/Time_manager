@@ -11,8 +11,10 @@ from rest_framework.views import APIView
 
 from core.pagination import StandardPagination
 
+from .ratelimit import ClockRateLimitMixin, clock_ratelimit
 from .selectors import (
     get_clock_history,
+    get_open_clock,
     get_review_clocks,
     get_summary,
 )
@@ -25,7 +27,8 @@ from .serializers import (
 from .services import clock_in, clock_out
 
 
-class ClockInView(APIView):
+@clock_ratelimit
+class ClockInView(ClockRateLimitMixin, APIView):
     """POST work_mode -> open a clock for the authenticated user."""
 
     permission_classes = [IsAuthenticated]
@@ -59,7 +62,8 @@ class ClockInView(APIView):
         return Response(ClockSerializer(clock).data, status=http_status)
 
 
-class ClockOutView(APIView):
+@clock_ratelimit
+class ClockOutView(ClockRateLimitMixin, APIView):
     """POST -> close the authenticated user's open clock."""
 
     permission_classes = [IsAuthenticated]
@@ -156,3 +160,23 @@ class ClockReviewView(ListAPIView):
     )
     def get_queryset(self):  # pyright: ignore[reportIncompatibleMethodOverride]
         return get_review_clocks(self.request.user)
+
+
+class ClockCurrentView(APIView):
+    """GET /clocks/me/current -> the open clock, or null."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Clocks"],
+        summary="Mon pointage en cours",
+        description=(
+            "Renvoie le pointage ouvert de l'utilisateur connecté, "
+            "ou null s'il n'a pas de pointage en cours."
+        ),
+        responses={200: ClockSerializer, 401: None},
+    )
+    def get(self, request):
+        clock = get_open_clock(request.user)
+        data = ClockSerializer(clock).data if clock else None
+        return Response(data)
