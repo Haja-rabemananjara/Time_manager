@@ -132,9 +132,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
     await screen.findAllByText("Rien de prévu");
-    expect(
-      screen.queryByRole("button", { name: "Cette semaine" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Aujourd'hui" })).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: "Semaine suivante" }));
     expect(await screen.findByText("Semaine 44")).toBeInTheDocument();
@@ -142,13 +140,25 @@ describe("PlanningPage", () => {
       calledPaths().some((path) => path.includes("date_from=2026-10-26")),
     ).toBe(true);
 
-    await user.click(screen.getByRole("button", { name: "Cette semaine" }));
+    await user.click(screen.getByRole("button", { name: "Aujourd'hui" }));
     expect(await screen.findByText("Semaine 43")).toBeInTheDocument();
 
     await user.click(
       screen.getByRole("button", { name: "Semaine précédente" }),
     );
     expect(await screen.findByText("Semaine 42")).toBeInTheDocument();
+  });
+
+  it("jumps to the week of a date picked in the calendar", async () => {
+    signIn("employee", "u2");
+    backend({});
+    const user = userEvent.setup();
+    render(<PlanningPage />);
+    await screen.findAllByText("Rien de prévu");
+
+    await user.click(screen.getByRole("button", { name: "Aller à une date" }));
+    await user.click(await screen.findByRole("button", { name: /30 octobre/ }));
+    expect(await screen.findByText("Semaine 44")).toBeInTheDocument();
   });
 
   it("offers to retry when the planning cannot be loaded", async () => {

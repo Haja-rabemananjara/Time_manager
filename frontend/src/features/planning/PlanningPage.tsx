@@ -7,11 +7,18 @@ import {
   UsersRoundIcon,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+import { fr } from "react-day-picker/locale";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNow } from "@/features/auth/hooks/use-now";
@@ -35,6 +42,13 @@ import {
 } from "./week";
 
 type View = "me" | "team";
+
+/**
+ * ui/tabs styles the active tab with data-active, but Radix sets
+ * data-state="active": without this, no tab looks selected.
+ */
+const TAB =
+  "px-3 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm";
 
 function Loading() {
   return (
@@ -99,6 +113,7 @@ export function PlanningPage() {
   const [target, setTarget] = useState<SlotTarget | null>(null);
   const [toDelete, setToDelete] = useState<Schedule | null>(null);
   const [isPending, setIsPending] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const showTeam = canPlan && view === "team";
   const days = useMemo(() => weekDays(monday), [monday]);
@@ -251,8 +266,10 @@ export function PlanningPage() {
         {canPlan && (
           <Tabs value={view} onValueChange={(value) => setView(value as View)}>
             <TabsList aria-label="Vue du planning">
-              <TabsTrigger value="me">Ma semaine</TabsTrigger>
-              <TabsTrigger value="team">
+              <TabsTrigger value="me" className={TAB}>
+                Ma semaine
+              </TabsTrigger>
+              <TabsTrigger value="team" className={TAB}>
                 {role === "admin" ? "Collaborateurs" : "Mon équipe"}
               </TabsTrigger>
             </TabsList>
@@ -262,9 +279,17 @@ export function PlanningPage() {
 
       <section className="rounded-xl border border-border bg-card shadow-soft">
         <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
-          <div className="flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isCurrentWeek}
+            onClick={() => setMonday(startOfWeek(new Date()))}
+          >
+            Aujourd'hui
+          </Button>
+          <div className="flex items-center">
             <Button
-              variant="outline"
+              variant="ghost"
               size="icon"
               aria-label="Semaine précédente"
               onClick={() => setMonday((value) => addDays(value, -7))}
@@ -272,13 +297,39 @@ export function PlanningPage() {
               <ChevronLeftIcon aria-hidden />
             </Button>
             <Button
-              variant="outline"
+              variant="ghost"
               size="icon"
               aria-label="Semaine suivante"
               onClick={() => setMonday((value) => addDays(value, 7))}
             >
               <ChevronRightIcon aria-hidden />
             </Button>
+            <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Aller à une date"
+                >
+                  <CalendarDaysIcon aria-hidden />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  locale={fr}
+                  weekStartsOn={1}
+                  showWeekNumber
+                  selected={monday}
+                  defaultMonth={monday}
+                  onSelect={(day) => {
+                    if (!day) return;
+                    setMonday(startOfWeek(day));
+                    setPickerOpen(false);
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
           </div>
           <div className="min-w-0">
             <h2 className="text-base font-semibold" aria-live="polite">
@@ -288,16 +339,6 @@ export function PlanningPage() {
               {weekRangeLabel(monday)}
             </p>
           </div>
-          {!isCurrentWeek && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setMonday(startOfWeek(new Date()))}
-            >
-              <CalendarDaysIcon aria-hidden />
-              Cette semaine
-            </Button>
-          )}
 
           {showTeam ? (
             <div className="relative w-full sm:ml-auto sm:w-64">
