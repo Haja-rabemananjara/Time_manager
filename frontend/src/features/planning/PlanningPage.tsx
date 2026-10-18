@@ -2,6 +2,7 @@ import {
   CalendarDaysIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  PlusIcon,
   RefreshCwIcon,
   SearchIcon,
   UsersRoundIcon,
@@ -21,20 +22,26 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useMediaQuery } from "@/features/auth/hooks/use-media-query";
 import { useNow } from "@/features/auth/hooks/use-now";
 import { getCurrentUser } from "@/features/auth/token-storage";
 import { formatMinutes, isoWeek, toDateKey } from "@/features/dashboard/format";
+import { cn } from "@/lib/utils";
 
 import { createSlot, deleteSlot, updateSlot } from "./api";
+import { DayPickerStrip, DayView } from "./components/DayView";
 import { PersonalWeek } from "./components/PersonalWeek";
+import { SlotDetail } from "./components/SlotDetail";
 import { SlotDialog, type SlotTarget } from "./components/SlotDialog";
 import { TeamWeek } from "./components/TeamWeek";
 import { useTeam } from "./hooks/use-team";
 import { useWeekPlanning } from "./hooks/use-week-planning";
+import { KIND_STYLES } from "./kinds";
+import { KIND_LABELS, slotKind, type SlotKind } from "./labels";
 import type { SlotFormValues } from "./schemas";
 import { personName, type Person, type Schedule } from "./types";
 import {
+  absenceOn,
   addDays,
   plannedMinutes,
   startOfWeek,
@@ -43,16 +50,47 @@ import {
 } from "./week";
 
 type View = "me" | "team";
+type Mode = "week" | "day";
 
-/**
- * ui/tabs styles the active tab with data-active, but Radix sets
- * data-state="active": without this, no tab looks selected.
- */
-const TAB =
-  "px-3 text-white/80 hover:text-white data-[state=active]:bg-white data-[state=active]:text-brand-deep data-[state=active]:shadow-sm";
+/** Primary actions and selected states use the near-black green of the logo. */
+const INK = "bg-ink text-background hover:bg-ink/90";
 
-/** Icon buttons on the green band. */
-const HERO_ICON = "text-white hover:bg-white/15 hover:text-white";
+function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="inline-flex rounded-lg border border-border bg-muted/60 p-0.5"
+    >
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={value === option.value}
+          onClick={() => onChange(option.value)}
+          className={cn(
+            "rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            value === option.value
+              ? "bg-card text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function Loading() {
   return (
@@ -83,19 +121,11 @@ function Failed({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function Empty({
-  icon,
-  title,
-  text,
-}: {
-  icon: ReactNode;
-  title: string;
-  text: string;
-}) {
+function Empty({ title, text }: { title: string; text: string }) {
   return (
     <div className="flex flex-col items-center px-6 py-14 text-center">
       <span className="flex size-10 items-center justify-center rounded-full bg-primary-soft text-primary">
-        {icon}
+        <UsersRoundIcon className="size-5" aria-hidden />
       </span>
       <p className="mt-3 font-medium">{title}</p>
       <p className="mt-1 max-w-sm text-sm text-muted-foreground">{text}</p>
@@ -109,22 +139,28 @@ export function PlanningPage() {
   const role = viewer?.role ?? "employee";
   const viewerId = viewer?.user_id;
   const canPlan = role === "manager" || role === "admin";
+  const wide = useMediaQuery("(min-width: 1024px)");
 
   const now = useNow(60_000);
   const [monday, setMonday] = useState(() => startOfWeek(new Date()));
   const [view, setView] = useState<View>("me");
+  const [mode, setMode] = useState<Mode>("week");
+  const [pickedDay, setPickedDay] = useState<number | null>(null);
   const [search, setSearch] = useState("");
+  const [hidden, setHidden] = useState<Set<SlotKind>>(new Set());
   const [target, setTarget] = useState<SlotTarget | null>(null);
+  const [selected, setSelected] = useState<Schedule | null>(null);
   const [toDelete, setToDelete] = useState<Schedule | null>(null);
-  const [isPending, setIsPending] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [isPending, setIsPending] = useState(false);
 
   const showTeam = canPlan && view === "team";
   const days = useMemo(() => weekDays(monday), [monday]);
+  const todayIndex = days.findIndex((day) => toDateKey(day) === toDateKey(now));
+  const dayIndex = pickedDay ?? Math.max(todayIndex, 0);
   // "me": only the viewer's slots. "team": everyone the viewer may see.
   const week = useWeekPlanning(monday, showTeam ? undefined : viewerId);
   const team = useTeam(showTeam, viewerId);
-
   const isCurrentWeek = toDateKey(monday) === toDateKey(startOfWeek(now));
   const chipViewer = { id: viewerId, role };
 
@@ -137,34 +173,104 @@ export function PlanningPage() {
     );
   }, [team.state, search]);
 
-  function openCreate(person: Person, day: Date) {
-    setTarget({ kind: "create", person, date: toDateKey(day) });
-  }
+  // Slots of the people on screen, then without the types switched off.
+  const shownSlots = useMemo(() => {
+    if (week.state.status !== "ready") return [];
+    if (!showTeam) return week.state.slots;
+    const ids = new Set(people.map((person) => person.id));
+    return week.state.slots.filter((slot) => ids.has(slot.user.id));
+  }, [week.state, showTeam, people]);
+  const visibleSlots = shownSlots.filter((slot) => !hidden.has(slotKind(slot)));
+  const absences = week.state.status === "ready" ? week.state.absences : [];
+  const kindCounts = { office: 0, remote: 0, training: 0, leave: 0, sick: 0 };
+  for (const slot of shownSlots) kindCounts[slotKind(slot)] += 1;
 
-  function openCreateForMe(day: Date) {
-    if (!viewerId || !viewer) return;
-    setTarget({
-      kind: "create",
-      person: {
-        id: viewerId,
-        email: viewer.email,
-        first_name: "",
-        last_name: "",
-      },
-      date: toDateKey(day),
+  // The viewer as a "person", for the day view of their own week.
+  const me: Person[] = viewerId
+    ? [
+        {
+          id: viewerId,
+          email: viewer?.email ?? "",
+          first_name: shownSlots[0]?.user.first_name ?? "Moi",
+          last_name: shownSlots[0]?.user.last_name ?? "",
+          role,
+        },
+      ]
+    : [];
+  const dayPeople = showTeam ? people : me;
+
+  const remoteDays = new Set(
+    shownSlots
+      .filter((slot) => slotKind(slot) === "remote")
+      .map((slot) => `${slot.user.id}|${slot.date}`),
+  ).size;
+  const leaveDays =
+    dayPeople.reduce(
+      (sum, person) =>
+        sum + days.filter((day) => absenceOn(absences, day, person.id)).length,
+      0,
+    ) + shownSlots.filter((slot) => slot.type === "leave").length;
+  const workDays = new Set(
+    shownSlots.filter((slot) => slot.type === "work").map((slot) => slot.date),
+  ).size;
+  const stats = [
+    {
+      label: "Heures planifiées",
+      value: formatMinutes(plannedMinutes(shownSlots)),
+    },
+    showTeam
+      ? { label: "Membres affichés", value: String(people.length) }
+      : { label: "Jours travaillés", value: String(workDays) },
+    { label: "Télétravail", value: `${remoteDays} j` },
+    { label: "Congés et absences", value: `${leaveDays} j` },
+  ];
+
+  function toggleKind(kind: SlotKind) {
+    setHidden((current) => {
+      const next = new Set(current);
+      if (next.has(kind)) next.delete(kind);
+      else next.add(kind);
+      return next;
     });
   }
 
-  async function saveSlot(values: SlotFormValues) {
+  function changeView(next: View) {
+    setView(next);
+    setSelected(null);
+  }
+
+  function goTo(nextMonday: Date) {
+    setMonday(nextMonday);
+    setSelected(null);
+  }
+
+  /** Wide screens show the detail panel; elsewhere a planner goes straight to the editor. */
+  function openSlot(slot: Schedule) {
+    const editable = role === "admin" || (canPlan && slot.user.id !== viewerId);
+    if (!wide && editable) {
+      setTarget({ kind: "edit", slot });
+      return;
+    }
+    setSelected((current) => (current?.id === slot.id ? null : slot));
+  }
+
+  function openCreate(person: Person | null, day: Date) {
+    setTarget({ kind: "create", person, date: toDateKey(day) });
+  }
+
+  async function saveSlot(values: SlotFormValues, personId?: string) {
     if (!target) return;
     setIsPending(true);
     try {
       if (target.kind === "edit") {
         await updateSlot(target.slot.id, values);
         toast.success("Le créneau a été modifié.");
+        setSelected(null);
       } else {
-        await createSlot({ ...values, user_id: target.person.id });
-        const name = personName(target.person);
+        const id = personId ?? target.person?.id ?? viewerId ?? "";
+        await createSlot({ ...values, user_id: id });
+        const person = target.person ?? people.find((entry) => entry.id === id);
+        const name = person ? personName(person) : "";
         toast.success(
           name ? `Créneau ajouté pour ${name}.` : "Créneau ajouté.",
         );
@@ -182,6 +288,7 @@ export function PlanningPage() {
       await deleteSlot(toDelete.id);
       toast.success("Le créneau a été supprimé.");
       setTarget(null);
+      setSelected(null);
       week.reload();
     } catch {
       toast.error("Le créneau n'a pas pu être supprimé. Réessayez.");
@@ -190,6 +297,26 @@ export function PlanningPage() {
       setToDelete(null);
     }
   }
+
+  const dayStrip = (
+    <DayPickerStrip
+      days={days}
+      value={dayIndex}
+      todayIndex={todayIndex}
+      onChange={setPickedDay}
+    />
+  );
+  const dayView = (
+    <DayView
+      day={days[dayIndex]}
+      people={dayPeople}
+      slots={visibleSlots}
+      absences={absences}
+      viewer={chipViewer}
+      onSelect={showTeam || role === "admin" ? openSlot : undefined}
+      onAdd={showTeam ? openCreate : undefined}
+    />
+  );
 
   let body: ReactNode;
   if (
@@ -209,206 +336,296 @@ export function PlanningPage() {
         }}
       />
     );
-  } else if (week.state.status === "ready" && showTeam) {
-    body =
-      people.length === 0 ? (
-        <Empty
-          icon={<UsersRoundIcon className="size-5" aria-hidden />}
-          title={search ? "Aucun résultat" : "Personne à planifier"}
-          text={
-            search
-              ? "Essayez un autre nom ou une autre adresse e-mail."
-              : "Les membres de vos équipes apparaîtront ici dès qu'ils y seront ajoutés."
-          }
-        />
-      ) : (
-        <TeamWeek
-          days={days}
-          today={now}
-          people={people}
-          slots={week.state.slots}
-          absences={week.state.absences}
-          viewer={chipViewer}
-          onAdd={openCreate}
-          onEdit={(slot) => setTarget({ kind: "edit", slot })}
-        />
-      );
-  } else if (week.state.status === "ready") {
+  } else if (showTeam && people.length === 0) {
+    body = search ? (
+      <Empty
+        title="Aucun résultat"
+        text="Essayez un autre nom ou une autre adresse e-mail."
+      />
+    ) : (
+      <Empty
+        title="Personne à planifier"
+        text="Les membres de vos équipes apparaîtront ici dès qu'ils y seront ajoutés."
+      />
+    );
+  } else if (mode === "day") {
+    body = (
+      <div className="pt-4">
+        <div className="px-4">{dayStrip}</div>
+        {dayView}
+      </div>
+    );
+  } else if (showTeam) {
+    body = (
+      <>
+        <div className="hidden md:block">
+          <TeamWeek
+            days={days}
+            today={now}
+            people={people}
+            slots={visibleSlots}
+            absences={absences}
+            viewer={chipViewer}
+            selectedId={selected?.id}
+            onAdd={openCreate}
+            onSelect={openSlot}
+          />
+        </div>
+        {/* Phones: one day at a time, like a mobile app. */}
+        <div className="pt-4 md:hidden">
+          <div className="px-4">{dayStrip}</div>
+          {dayView}
+        </div>
+      </>
+    );
+  } else {
     // Only an admin may plan himself: a manager cannot (backend rule).
     const editable = role === "admin";
     body = (
       <PersonalWeek
         days={days}
         today={now}
-        slots={week.state.slots}
-        absences={week.state.absences}
+        slots={visibleSlots}
+        absences={absences}
         viewer={chipViewer}
-        onAdd={editable ? openCreateForMe : undefined}
-        onEdit={
-          editable ? (slot) => setTarget({ kind: "edit", slot }) : undefined
-        }
+        onAdd={editable ? (day) => openCreate(me[0] ?? null, day) : undefined}
+        onEdit={editable ? openSlot : undefined}
       />
     );
   }
 
-  const loadedSlots = week.state.status === "ready" ? week.state.slots : [];
-  // In the team view, count the people shown, not the viewer's own slots.
-  const shownIds = new Set(people.map((person) => person.id));
-  const weekSlots = showTeam
-    ? loadedSlots.filter((slot) => shownIds.has(slot.user.id))
-    : loadedSlots;
-  const workDays = new Set(
-    weekSlots.filter((slot) => slot.type === "work").map((slot) => slot.date),
-  ).size;
-  const stats = [
-    showTeam
-      ? `${people.length} personne${people.length > 1 ? "s" : ""}`
-      : `${workDays} jour${workDays > 1 ? "s" : ""} travaillé${workDays > 1 ? "s" : ""}`,
-    `${formatMinutes(plannedMinutes(weekSlots))} prévues`,
-  ];
+  const panelOpen = wide && selected !== null;
 
   return (
-    <div className="mx-auto max-w-6xl">
-      {/* Deep green band with the logo's liquid spheres, like the login page. */}
-      <section className="relative isolate overflow-hidden rounded-2xl bg-linear-to-br from-brand-deep via-brand-deep to-brand-deep-2 px-5 pt-6 pb-16 text-white shadow-soft sm:px-8">
-        <LiquidOrb className="-right-16 -bottom-24 size-72 opacity-90" />
-        <LiquidOrb variant="glass" className="top-4 right-[30%] size-24" />
-        <LiquidOrb drift className="top-[38%] right-[18%] size-10" />
+    <div className="relative isolate mx-auto max-w-6xl max-lg:overflow-x-clip">
+      {/* One sphere of the logo and a mint glow behind the title. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-16 -left-10 -z-10 h-56 w-[28rem] rounded-full bg-brand-mint/25 blur-3xl"
+      />
+      <LiquidOrb className="top-1 right-[36%] -z-10 hidden size-20 opacity-60 lg:block" />
 
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">Planning</h1>
-            <p className="mt-1 text-sm text-white/75">
-              {canPlan
-                ? "Votre semaine et celle des personnes que vous planifiez."
-                : "Vos horaires prévus pour la semaine."}
-            </p>
-          </div>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs text-muted-foreground">PrimeBank / Planning</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">
+            {showTeam ? "Planning d'équipe" : "Mon planning"}
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           {canPlan && (
-            <Tabs
+            <Segmented
+              label="Vue du planning"
               value={view}
-              onValueChange={(value) => setView(value as View)}
+              onChange={changeView}
+              options={[
+                { value: "me", label: "Mon planning" },
+                {
+                  value: "team",
+                  label: role === "admin" ? "Collaborateurs" : "Mon équipe",
+                },
+              ]}
+            />
+          )}
+          {showTeam && (
+            <Button
+              className={INK}
+              onClick={() => openCreate(null, days[dayIndex])}
             >
-              <TabsList
-                aria-label="Vue du planning"
-                className="bg-white/10 text-white/80 backdrop-blur"
+              <PlusIcon aria-hidden />
+              Nouveau créneau
+            </Button>
+          )}
+        </div>
+      </header>
+
+      <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Semaine précédente"
+            className="bg-card"
+            onClick={() => goTo(addDays(monday, -7))}
+          >
+            <ChevronLeftIcon aria-hidden />
+          </Button>
+          <Button
+            variant="outline"
+            disabled={isCurrentWeek}
+            className="bg-card"
+            onClick={() => goTo(startOfWeek(new Date()))}
+          >
+            Aujourd'hui
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Semaine suivante"
+            className="bg-card"
+            onClick={() => goTo(addDays(monday, 7))}
+          >
+            <ChevronRightIcon aria-hidden />
+          </Button>
+        </div>
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 className="text-lg font-semibold" aria-live="polite">
+            {weekRangeLabel(monday)}
+          </h2>
+          <span className="text-sm text-muted-foreground">
+            Semaine {isoWeek(monday)}
+          </span>
+          <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Aller à une date"
+                className="size-8 self-center"
               >
-                <TabsTrigger value="me" className={TAB}>
-                  Ma semaine
-                </TabsTrigger>
-                <TabsTrigger value="team" className={TAB}>
-                  {role === "admin" ? "Collaborateurs" : "Mon équipe"}
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          )}
+                <CalendarDaysIcon aria-hidden />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="single"
+                locale={fr}
+                weekStartsOn={1}
+                showWeekNumber
+                selected={monday}
+                defaultMonth={monday}
+                onSelect={(day) => {
+                  if (!day) return;
+                  goTo(startOfWeek(day));
+                  setPickerOpen(false);
+                }}
+              />
+            </PopoverContent>
+          </Popover>
         </div>
+        <div className="sm:ml-auto">
+          <Segmented
+            label="Affichage"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "day", label: "Jour" },
+              { value: "week", label: "Semaine" },
+            ]}
+          />
+        </div>
+      </div>
 
-        <div className="relative mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
-          <div className="flex items-center gap-1">
-            <Button
-              size="sm"
-              disabled={isCurrentWeek}
-              onClick={() => setMonday(startOfWeek(new Date()))}
-              className="mr-1 border border-white/20 bg-white/10 text-white backdrop-blur hover:bg-white/20 disabled:opacity-50"
+      {week.state.status === "ready" && (
+        <dl
+          aria-label="Résumé de la semaine"
+          className="mt-5 grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card shadow-soft lg:grid-cols-4"
+        >
+          {stats.map((stat, index) => (
+            <div
+              key={stat.label}
+              className={cn(
+                "px-5 py-4",
+                index > 0 && "border-l border-border",
+                index === 2 && "border-l-0 lg:border-l",
+                index > 1 && "border-t border-border lg:border-t-0",
+              )}
             >
-              Aujourd'hui
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Semaine précédente"
-              className={HERO_ICON}
-              onClick={() => setMonday((value) => addDays(value, -7))}
-            >
-              <ChevronLeftIcon aria-hidden />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Semaine suivante"
-              className={HERO_ICON}
-              onClick={() => setMonday((value) => addDays(value, 7))}
-            >
-              <ChevronRightIcon aria-hidden />
-            </Button>
-            <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Aller à une date"
-                  className={HERO_ICON}
-                >
-                  <CalendarDaysIcon aria-hidden />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  locale={fr}
-                  weekStartsOn={1}
-                  showWeekNumber
-                  selected={monday}
-                  defaultMonth={monday}
-                  onSelect={(day) => {
-                    if (!day) return;
-                    setMonday(startOfWeek(day));
-                    setPickerOpen(false);
-                  }}
+              <dt className="text-xs text-muted-foreground">{stat.label}</dt>
+              <dd className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
+                {stat.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      <div
+        className={cn(
+          "mt-5 grid items-start gap-5",
+          panelOpen && "lg:grid-cols-[minmax(0,1fr)_19rem]",
+        )}
+      >
+        <section className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
+          <div className="flex flex-wrap items-center gap-3 border-b border-border p-3">
+            {showTeam && (
+              <div className="relative w-full sm:w-64">
+                <SearchIcon
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden
                 />
-              </PopoverContent>
-            </Popover>
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold" aria-live="polite">
-              Semaine {isoWeek(monday)}
-            </h2>
-            <p className="text-sm text-white/75">{weekRangeLabel(monday)}</p>
-          </div>
-          {week.state.status === "ready" && (
-            <ul
-              className="flex flex-wrap gap-2 sm:ml-auto"
-              aria-label="Résumé de la semaine"
+                <Input
+                  type="search"
+                  aria-label="Rechercher une personne"
+                  placeholder="Rechercher une personne"
+                  className="pl-9"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </div>
+            )}
+            <div
+              role="group"
+              aria-label="Filtrer par type"
+              className="flex flex-wrap gap-1.5 sm:ml-auto"
             >
-              {stats.map((stat) => (
-                <li
-                  key={stat}
-                  className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium tabular-nums backdrop-blur"
-                >
-                  {stat}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
-
-      {/* The calendar card overlaps the band, like a sheet laid on top. */}
-      <section className="relative -mt-10 mx-2 rounded-xl border border-border bg-card shadow-soft sm:mx-4">
-        {showTeam && (
-          <div className="border-b border-border p-3">
-            <div className="relative w-full sm:w-72">
-              <SearchIcon
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-              <Input
-                type="search"
-                aria-label="Rechercher une personne"
-                placeholder="Rechercher une personne"
-                className="pl-9"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
+              {(Object.keys(KIND_LABELS) as SlotKind[]).map((kind) => {
+                const shown = !hidden.has(kind);
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    aria-pressed={shown}
+                    onClick={() => toggleKind(kind)}
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                      shown
+                        ? "border-border bg-card text-foreground hover:bg-muted"
+                        : "border-dashed border-border text-muted-foreground line-through",
+                    )}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "size-2 rounded-full",
+                        KIND_STYLES[kind].dot,
+                        !shown && "opacity-40",
+                      )}
+                    />
+                    {KIND_LABELS[kind]}
+                    <span className="text-muted-foreground tabular-nums">
+                      {kindCounts[kind]}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
+          {body}
+        </section>
+
+        {panelOpen && selected && (
+          <div className="lg:sticky lg:top-6">
+            <SlotDetail
+              slot={selected}
+              people={showTeam ? people : me}
+              slots={week.state.status === "ready" ? week.state.slots : []}
+              absences={absences}
+              viewer={chipViewer}
+              canEdit={
+                role === "admin" || (canPlan && selected.user.id !== viewerId)
+              }
+              onEdit={(slot) => setTarget({ kind: "edit", slot })}
+              onDelete={setToDelete}
+              onClose={() => setSelected(null)}
+            />
+          </div>
         )}
-        {body}
-      </section>
+      </div>
 
       <SlotDialog
         target={target}
+        people={people}
         onOpenChange={(open) => !open && setTarget(null)}
         onSubmit={saveSlot}
         onDelete={setToDelete}
