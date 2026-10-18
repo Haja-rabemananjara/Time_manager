@@ -1,0 +1,385 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { Role } from "@/features/auth/jwt";
+import { apiFetch } from "@/lib/api-client";
+import { fakeToken } from "@/test/fake-token";
+
+import { PlanningPage } from "./PlanningPage";
+import type { Absence, Schedule } from "./types";
+
+vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
+const mockedFetch = vi.mocked(apiFetch);
+
+const ana = {
+  id: "u2",
+  email: "ana@primebank.fr",
+  first_name: "Ana",
+  last_name: "Bello",
+};
+const leo = {
+  id: "u3",
+  email: "leo@primebank.fr",
+  first_name: "Léo",
+  last_name: "Diallo",
+};
+
+const slot: Schedule = {
+  id: "s1",
+  user: ana,
+  date: "2026-10-19",
+  planned_start: "09:00:00",
+  planned_end: "17:00:00",
+  type: "work",
+  work_mode: "office",
+  remote_status: "",
+  created_by: "u1",
+  created_at: "",
+  updated_at: "",
+};
+
+const absence: Absence = {
+  id: "a1",
+  user: ana,
+  type: "paid_leave",
+  start_date: "2026-10-21",
+  end_date: "2026-10-21",
+};
+
+const page = (results: unknown[]) =>
+  new Response(JSON.stringify({ count: results.length, next: null, results }));
+
+type Backend = {
+  slots?: Schedule[];
+  absences?: Absence[];
+  people?: unknown[];
+  failSchedules?: boolean;
+  write?: (path: string, init?: RequestInit) => Response;
+};
+
+function backend({
+  slots = [],
+  absences = [],
+  people = [],
+  failSchedules = false,
+  write,
+}: Backend) {
+  mockedFetch.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (init?.method && init.method !== "GET") {
+      return write ? write(path, init) : new Response(null, { status: 204 });
+    }
+    if (path.startsWith("/v1/schedules/")) {
+      return failSchedules ? new Response(null, { status: 500 }) : page(slots);
+    }
+    if (path.startsWith("/v1/absences/")) return page(absences);
+    if (path.startsWith("/v1/users/")) return page(people);
+    return new Response(null, { status: 404 });
+  });
+}
+
+function signIn(role: Role, id = "u1") {
+  sessionStorage.setItem(
+    "tm.access",
+    fakeToken(role, "lauren@primebank.fr", { user_id: id }),
+  );
+}
+
+const calledPaths = () => mockedFetch.mock.calls.map(([path]) => path);
+
+describe("PlanningPage", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 9, 20, 10, 0)); // Tuesday 20 October 2026
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    mockedFetch.mockReset();
+    sessionStorage.clear();
+  });
+
+  it("shows an employee their own week, read only", async () => {
+    signIn("employee", "u2");
+    backend({ slots: [slot], absences: [absence] });
+    render(<PlanningPage />);
+
+    expect(await screen.findByText("09:00-17:00")).toBeInTheDocument();
+    expect(screen.getByText("Bureau")).toBeInTheDocument();
+    expect(screen.getByText("Congés payés")).toBeInTheDocument();
+    expect(screen.getByText("Semaine 43")).toBeInTheDocument();
+    expect(screen.getByText("19 au 25 octobre 2026")).toBeInTheDocument();
+    expect(screen.getByText("8 h")).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ajouter")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Modifier/ }),
+    ).not.toBeInTheDocument();
+    expect(calledPaths()).toContain(
+      "/v1/schedules/?date_from=2026-10-19&date_to=2026-10-25&user=u2&page=1&page_size=100",
+    );
+  });
+
+  it("moves from one week to another", async () => {
+    signIn("employee", "u2");
+    backend({});
+    const user = userEvent.setup();
+    render(<PlanningPage />);
+    await screen.findAllByText("Rien de prévu");
+    expect(
+      screen.queryByRole("button", { name: "Cette semaine" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Semaine suivante" }));
+    expect(await screen.findByText("Semaine 44")).toBeInTheDocument();
+    expect(
+      calledPaths().some((path) => path.includes("date_from=2026-10-26")),
+    ).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Cette semaine" }));
+    expect(await screen.findByText("Semaine 43")).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Semaine précédente" }),
+    );
+    expect(await screen.findByText("Semaine 42")).toBeInTheDocument();
+  });
+
+  it("offers to retry when the planning cannot be loaded", async () => {
+    signIn("employee", "u2");
+    backend({ failSchedules: true });
+    const user = userEvent.setup();
+    render(<PlanningPage />);
+
+    await user.click(await screen.findByRole("button", { name: "Réessayer" }));
+    expect(
+      mockedFetch.mock.calls.filter(([path]) =>
+        path.startsWith("/v1/schedules/"),
+      ),
+    ).toHaveLength(2);
+  });
+
+  it("lets a manager add a slot for a team member", async () => {
+    signIn("manager");
+    const writes: [string, RequestInit | undefined][] = [];
+    let answer = 409;
+    backend({
+      people: [{ ...ana, role: "employee", is_active: true }],
+      write: (path, init) => {
+        writes.push([path, init]);
+        return new Response(null, { status: answer });
+      },
+    });
+    const user = userEvent.setup();
+    render(<PlanningPage />);
+
+    await user.click(await screen.findByRole("tab", { name: "Mon équipe" }));
+    const grid = await screen.findByRole("table", {
+      name: "Planning de l'équipe",
+    });
+    expect(within(grid).getByText("Ana Bello")).toBeInTheDocument();
+
+    await user.click(
+      within(grid).getByRole("button", {
+        name: "Ajouter un créneau pour Ana Bello, mercredi 21 octobre",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText("Planning de Ana Bello."),
+    ).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Fin"), {
+      target: { value: "12:30" },
+    });
+
+    await user.click(within(dialog).getByRole("button", { name: "Ajouter" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Ce créneau chevauche",
+    );
+    expect(JSON.parse(String(writes[0][1]?.body))).toEqual({
+      date: "2026-10-21",
+      planned_start: "09:00",
+      planned_end: "12:30",
+      type: "work",
+      work_mode: "office",
+      user_id: "u2",
+    });
+
+    answer = 201;
+    await user.click(within(dialog).getByRole("button", { name: "Ajouter" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(writes).toHaveLength(2);
+  });
+
+  it("checks the times before sending anything", async () => {
+    signIn("manager");
+    backend({ people: [{ ...ana, role: "employee", is_active: true }] });
+    const user = userEvent.setup();
+    render(<PlanningPage />);
+
+    await user.click(await screen.findByRole("tab", { name: "Mon équipe" }));
+    const grid = await screen.findByRole("table");
+    await user.click(
+      within(grid).getByRole("button", {
+        name: "Ajouter un créneau pour Ana Bello, lundi 19 octobre",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Fin"), {
+      target: { value: "08:00" },
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Ajouter" }));
+    expect(
+      await within(dialog).findByText("La fin doit être après le début."),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Annuler" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(
+      mockedFetch.mock.calls.filter(([, init]) => init?.method === "POST"),
+    ).toHaveLength(0);
+  });
+
+  it("lets a manager edit and delete a slot", async () => {
+    signIn("manager");
+    const writes: string[] = [];
+    backend({
+      slots: [slot],
+      people: [{ ...ana, role: "employee", is_active: true }],
+      write: (path, init) => {
+        writes.push(`${init?.method} ${path}`);
+        return new Response(null, {
+          status: init?.method === "DELETE" ? 204 : 200,
+        });
+      },
+    });
+    const user = userEvent.setup();
+    render(<PlanningPage />);
+
+    await user.click(await screen.findByRole("tab", { name: "Mon équipe" }));
+    const grid = await screen.findByRole("table");
+    await user.click(
+      within(grid).getByRole("button", {
+        name: "Ana Bello, lundi 19 octobre, de 09:00 à 17:00, Bureau. Modifier",
+      }),
+    );
+    let dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Début")).toHaveValue("09:00");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Enregistrer" }),
+    );
+    await waitFor(() => expect(writes).toEqual(["PATCH /v1/schedules/s1/"]));
+
+    await user.click(
+      within(screen.getByRole("table")).getByRole("button", {
+        name: /de 09:00 à 17:00, Bureau/,
+      }),
+    );
+    dialog = await screen.findByRole("dialog");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Supprimer le créneau" }),
+    );
+    const confirm = await screen.findByRole("dialog", {
+      name: "Supprimer ce créneau ?",
+    });
+    expect(confirm).toHaveTextContent("lundi 19 octobre de Ana Bello");
+    await user.click(
+      within(confirm).getByRole("button", { name: "Supprimer" }),
+    );
+    await waitFor(() => expect(writes).toContain("DELETE /v1/schedules/s1/"));
+  });
+
+  it("filters the team and says when nobody matches", async () => {
+    signIn("manager");
+    backend({
+      people: [
+        { ...ana, role: "employee", is_active: true },
+        { ...leo, role: "employee", is_active: true },
+        { ...leo, id: "gone", role: "employee", is_active: false },
+        {
+          id: "u1",
+          email: "me@primebank.fr",
+          first_name: "Moi",
+          last_name: "M",
+          role: "manager",
+          is_active: true,
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    render(<PlanningPage />);
+
+    await user.click(await screen.findByRole("tab", { name: "Mon équipe" }));
+    const grid = await screen.findByRole("table");
+    expect(within(grid).getAllByRole("rowheader")).toHaveLength(2);
+
+    await user.type(screen.getByLabelText("Rechercher une personne"), "léo");
+    expect(
+      within(screen.getByRole("table")).getAllByRole("rowheader"),
+    ).toHaveLength(1);
+
+    await user.type(screen.getByLabelText("Rechercher une personne"), "zz");
+    expect(await screen.findByText("Aucun résultat")).toBeInTheDocument();
+  });
+
+  it("tells a manager without a team that nobody is there yet", async () => {
+    signIn("manager");
+    backend({});
+    const user = userEvent.setup();
+    render(<PlanningPage />);
+    await user.click(await screen.findByRole("tab", { name: "Mon équipe" }));
+    expect(await screen.findByText("Personne à planifier")).toBeInTheDocument();
+  });
+
+  it("hides a team member's sick leave reason from the manager", async () => {
+    signIn("manager");
+    backend({
+      slots: [{ ...slot, type: "sick" }],
+      people: [{ ...ana, role: "employee", is_active: true }],
+    });
+    const user = userEvent.setup();
+    render(<PlanningPage />);
+    await user.click(await screen.findByRole("tab", { name: "Mon équipe" }));
+    const grid = await screen.findByRole("table");
+    expect(within(grid).getByText("Absence")).toBeInTheDocument();
+    expect(within(grid).queryByText("Arrêt maladie")).not.toBeInTheDocument();
+  });
+
+  it("shows the day picker for phones and lets an admin plan himself", async () => {
+    signIn("admin");
+    backend({ people: [{ ...ana, role: "employee", is_active: true }] });
+    const user = userEvent.setup();
+    render(<PlanningPage />);
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Ajouter un créneau le lundi 19 octobre",
+      }),
+    );
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+
+    await user.click(screen.getByRole("tab", { name: "Collaborateurs" }));
+    const picker = await screen.findByRole("group", {
+      name: "Choisir le jour",
+    });
+    const tuesday = within(picker).getByRole("button", {
+      name: "mardi 20 octobre",
+    });
+    expect(tuesday).toHaveAttribute("aria-pressed", "true");
+    const friday = within(picker).getByRole("button", {
+      name: "vendredi 23 octobre",
+    });
+    await user.click(friday);
+    expect(friday).toHaveAttribute("aria-pressed", "true");
+  });
+});
