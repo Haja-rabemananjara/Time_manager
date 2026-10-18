@@ -37,13 +37,16 @@ import { shortTime } from "../week";
 
 /** What the dialog is opened for: a new slot on a day, or an existing slot. */
 export type SlotTarget =
-  | { kind: "create"; person: PlannedUser; date: string }
+  /** person is null when the slot is created from the "Nouveau créneau" button. */
+  | { kind: "create"; person: PlannedUser | null; date: string }
   | { kind: "edit"; slot: Schedule };
 
 type SlotDialogProps = {
   target: SlotTarget | null;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (values: SlotFormValues) => Promise<void>;
+  onSubmit: (values: SlotFormValues, personId?: string) => Promise<void>;
+  /** People to choose from when the target has no person yet. */
+  people?: PlannedUser[];
   onDelete: (slot: Schedule) => void;
   isPending: boolean;
 };
@@ -75,8 +78,10 @@ export function SlotDialog({
   onSubmit,
   onDelete,
   isPending,
+  people = [],
 }: SlotDialogProps) {
   const [formError, setFormError] = useState<string | null>(null);
+  const [pickedId, setPickedId] = useState("");
   const {
     register,
     control,
@@ -96,15 +101,22 @@ export function SlotDialog({
   const isEdit = target?.kind === "edit";
   const type = useWatch({ control, name: "type" });
 
+  const mustPick = target?.kind === "create" && !target.person;
+
   function close() {
     setFormError(null);
+    setPickedId("");
     onOpenChange(false);
   }
 
   async function submit(values: SlotFormValues) {
     setFormError(null);
+    if (mustPick && !pickedId) {
+      setFormError("Choisissez la personne à planifier.");
+      return;
+    }
     try {
-      await onSubmit(values);
+      await onSubmit(values, mustPick ? pickedId : undefined);
       close();
     } catch (error) {
       setFormError(
@@ -140,6 +152,24 @@ export function SlotDialog({
           noValidate
           className="grid grid-cols-2 gap-4"
         >
+          {mustPick && (
+            <div className="col-span-2 space-y-1.5">
+              <Label htmlFor="slot-person">Personne</Label>
+              <Select value={pickedId} onValueChange={setPickedId}>
+                <SelectTrigger id="slot-person" className="w-full">
+                  <SelectValue placeholder="Choisir une personne" />
+                </SelectTrigger>
+                <SelectContent>
+                  {people.map((entry) => (
+                    <SelectItem key={entry.id} value={entry.id}>
+                      {personName(entry)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           <div className="col-span-2 space-y-1.5">
             <Label htmlFor="slot-date">Date</Label>
             <Input
