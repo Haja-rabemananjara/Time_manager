@@ -102,7 +102,7 @@ export function TeamWeek({
                 aria-label={labels.long}
                 className={cn(
                   "border-l border-border px-3 py-2.5 text-xs",
-                  isToday ? "bg-primary-soft/60" : undefined,
+                  isToday ? "bg-primary/[0.04]" : undefined,
                 )}
               >
                 <span
@@ -115,8 +115,10 @@ export function TeamWeek({
                 </span>{" "}
                 <span
                   className={cn(
-                    "font-semibold tabular-nums",
-                    isToday ? "text-primary" : "text-foreground",
+                    "inline-flex size-6 items-center justify-center rounded-full font-semibold tabular-nums",
+                    isToday
+                      ? "bg-primary text-primary-foreground"
+                      : "text-foreground",
                   )}
                 >
                   {labels.number}
@@ -168,7 +170,7 @@ export function TeamWeek({
                   role="cell"
                   className={cn(
                     "group flex min-h-16 flex-col gap-1 border-l border-border p-1.5",
-                    toDateKey(day) === todayKey && "bg-primary-soft/30",
+                    toDateKey(day) === todayKey && "bg-primary/[0.03]",
                   )}
                 >
                   {absence && <AbsenceChip absence={absence} compact />}

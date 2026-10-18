@@ -47,7 +47,10 @@ export function PersonalWeek({
           <li
             key={day.toISOString()}
             aria-current={isToday ? "date" : undefined}
-            className="flex gap-4 p-3 md:min-h-56 md:flex-col md:gap-3"
+            className={cn(
+              "group flex gap-4 p-3 md:min-h-64 md:flex-col md:gap-3",
+              isToday && "bg-primary/[0.03]",
+            )}
           >
             <div className="w-14 shrink-0 md:w-auto">
               <p
@@ -60,8 +63,8 @@ export function PersonalWeek({
               </p>
               <p
                 className={cn(
-                  "text-lg leading-tight font-semibold tabular-nums",
-                  isToday && "text-primary",
+                  "mt-0.5 flex size-8 items-center justify-center rounded-full text-base font-semibold tabular-nums",
+                  isToday && "bg-primary text-primary-foreground",
                 )}
               >
                 {labels.number}
@@ -89,7 +92,7 @@ export function PersonalWeek({
                   type="button"
                   onClick={() => onAdd(day)}
                   aria-label={`Ajouter un créneau le ${labels.long}`}
-                  className="flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-border py-1.5 text-xs text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-border py-1.5 text-xs text-muted-foreground transition hover:border-border-strong hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:opacity-0 md:group-hover:opacity-100"
                 >
                   <PlusIcon className="size-3.5" aria-hidden />
                   Ajouter
