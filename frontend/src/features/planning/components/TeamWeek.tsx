@@ -1,11 +1,11 @@
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
-import { toDateKey } from "@/features/dashboard/format";
+import { formatMinutes, toDateKey } from "@/features/dashboard/format";
 import { cn } from "@/lib/utils";
 
 import { personName, type Absence, type Person, type Schedule } from "../types";
-import { absenceOn, dayLabels, slotsOn } from "../week";
+import { absenceOn, dayLabels, plannedMinutes, slotsOn } from "../week";
 import type { Viewer } from "../labels";
 import { AbsenceChip, SlotChip } from "./SlotChip";
 
@@ -46,6 +46,10 @@ function AddButton({
   );
 }
 
+function initials(person: Person) {
+  return `${person.first_name[0] ?? ""}${person.last_name[0] ?? ""}`.toUpperCase();
+}
+
 /** Everyone the viewer plans, one row per person: a grid on wide screens, one day at a time on a phone. */
 export function TeamWeek({
   days,
@@ -62,6 +66,13 @@ export function TeamWeek({
   const [picked, setPicked] = useState<number | null>(null);
   const dayIndex = picked ?? Math.max(todayIndex, 0);
   const pickedDay = days[dayIndex];
+  /** Number of people with at least one working slot that day. */
+  const plannedOn = (day: Date) =>
+    new Set(
+      slotsOn(slots, day)
+        .filter((slot) => slot.type === "work")
+        .map((slot) => slot.user.id),
+    ).size;
 
   return (
     <>
@@ -90,12 +101,29 @@ export function TeamWeek({
                 role="columnheader"
                 aria-label={labels.long}
                 className={cn(
-                  "border-l border-border p-3 text-xs font-medium",
-                  isToday ? "text-primary" : "text-muted-foreground",
+                  "border-l border-border px-3 py-2.5 text-xs",
+                  isToday ? "bg-primary-soft/60" : undefined,
                 )}
               >
-                <span className="uppercase">{labels.weekday}</span>{" "}
-                <span className="tabular-nums">{labels.number}</span>
+                <span
+                  className={cn(
+                    "font-medium uppercase",
+                    isToday ? "text-primary" : "text-muted-foreground",
+                  )}
+                >
+                  {labels.weekday}
+                </span>{" "}
+                <span
+                  className={cn(
+                    "font-semibold tabular-nums",
+                    isToday ? "text-primary" : "text-foreground",
+                  )}
+                >
+                  {labels.number}
+                </span>
+                <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                  {plannedOn(day)} prévu{plannedOn(day) > 1 ? "s" : ""}
+                </span>
               </div>
             );
           })}
@@ -107,13 +135,29 @@ export function TeamWeek({
             role="row"
             className="grid grid-cols-[9rem_repeat(7,minmax(0,1fr))] border-b border-border last:border-b-0 xl:grid-cols-[12rem_repeat(7,minmax(0,1fr))]"
           >
-            <div role="rowheader" className="min-w-0 p-3">
-              <p className="truncate text-sm font-medium">
-                {personName(person)}
-              </p>
-              <p className="truncate text-xs text-muted-foreground">
-                {person.email}
-              </p>
+            <div
+              role="rowheader"
+              className="flex min-w-0 items-center gap-2.5 p-3"
+            >
+              <span
+                aria-hidden
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[11px] font-semibold text-primary"
+              >
+                {initials(person)}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">
+                  {personName(person)}
+                </p>
+                <p className="truncate text-xs text-muted-foreground tabular-nums">
+                  {formatMinutes(
+                    plannedMinutes(
+                      slots.filter((s) => s.user.id === person.id),
+                    ),
+                  )}{" "}
+                  prévues
+                </p>
+              </div>
             </div>
             {days.map((day) => {
               const daySlots = slotsOn(slots, day, person.id);
@@ -124,7 +168,7 @@ export function TeamWeek({
                   role="cell"
                   className={cn(
                     "group flex min-h-16 flex-col gap-1 border-l border-border p-1.5",
-                    toDateKey(day) === todayKey && "bg-surface-alt",
+                    toDateKey(day) === todayKey && "bg-primary-soft/30",
                   )}
                 >
                   {absence && <AbsenceChip absence={absence} compact />}
