@@ -2,12 +2,15 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.generics import get_object_or_404
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.reports import selectors
+from apps.reports import kpis, selectors
 from apps.reports.serializers import (
     EmployeeReportSerializer,
+    GlobalReportParamsSerializer,
+    GlobalReportSerializer,
     ReportPeriodSerializer,
     TeamReportSerializer,
 )
@@ -68,3 +71,51 @@ class TeamReportView(APIView):
         report = selectors.team_hours(team, date_from, date_to)
         team_data = {"id": str(team.id), "name": team.name}
         return Response(TeamReportSerializer({"team": team_data, **report}).data)
+
+
+class GlobalReportView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Reports"],
+        summary="Rapport global : liste des KPI d'un employé ou d'une équipe",
+        description=(
+            "Sans target : ses propres KPI. user:<id> : soi-même, ou un membre de ses "
+            "équipes pour un manager (tout employé pour un admin). team:<id> : une équipe "
+            "qu'on gère (toute équipe pour un admin). Les KPI viennent de KPI_REGISTRY."
+        ),
+        parameters=[
+            *PERIOD_PARAMETERS,
+            OpenApiParameter(
+                "target",
+                OpenApiTypes.STR,
+                required=False,
+                description="team:<uuid> ou user:<uuid>. Par défaut : soi-même.",
+            ),
+        ],
+        responses={200: GlobalReportSerializer, 400: None, 403: None, 404: None},
+    )
+    def get(self, request):
+        params = GlobalReportParamsSerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        date_from, date_to = params.validated_data["from"], params.validated_data["to"]
+        kind, target_id = params.validated_data.get("target", ("user", request.user.id))
+
+        if kind == "team":
+            team = get_object_or_404(Team, pk=target_id)
+            if request.user.role != User.Role.ADMIN and team.manager_id != request.user.id:
+                raise PermissionDenied("Vous ne gérez pas cette équipe.")
+            users = selectors.team_members_during(team, date_from, date_to)
+        else:
+            employee = get_object_or_404(User, pk=target_id)
+            if employee != request.user and not can_plan(request.user, employee):
+                raise PermissionDenied("Cet employé n'est pas dans vos équipes.")
+            users = [employee]
+
+        report = {
+            "target": f"{kind}:{target_id}",
+            "date_from": date_from,
+            "date_to": date_to,
+            "kpis": kpis.global_report(users, date_from, date_to),
+        }
+        return Response(GlobalReportSerializer(report).data)
