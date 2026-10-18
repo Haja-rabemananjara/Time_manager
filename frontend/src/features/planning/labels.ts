@@ -16,3 +16,20 @@ export function slotLabel(slot: Schedule, viewer: Viewer): string {
     viewer.id !== slot.user.id;
   return hidden ? "Absence" : TYPE_LABELS[slot.type];
 }
+
+/** What a slot is about, for its colour and the filter pills. */
+export type SlotKind = "office" | "remote" | "training" | "leave" | "sick";
+
+export const KIND_LABELS: Record<SlotKind, string> = {
+  office: "Bureau",
+  remote: "Télétravail",
+  training: "Formation",
+  leave: "Congé",
+  sick: "Absence",
+};
+
+export function slotKind(slot: Schedule): SlotKind {
+  if (slot.type === "work")
+    return slot.work_mode === "remote" ? "remote" : "office";
+  return slot.type;
+}
