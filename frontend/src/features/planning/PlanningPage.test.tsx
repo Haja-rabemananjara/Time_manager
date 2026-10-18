@@ -115,7 +115,8 @@ describe("PlanningPage", () => {
     expect(screen.getByText("Congés payés")).toBeInTheDocument();
     expect(screen.getByText("Semaine 43")).toBeInTheDocument();
     expect(screen.getByText("19 au 25 octobre 2026")).toBeInTheDocument();
-    expect(screen.getByText("8 h")).toBeInTheDocument();
+    expect(screen.getByText("8 h prévues")).toBeInTheDocument();
+    expect(screen.getByText("1 jour travaillé")).toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     expect(screen.queryByText("Ajouter")).not.toBeInTheDocument();
     expect(

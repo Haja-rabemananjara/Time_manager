@@ -11,6 +11,7 @@ import { fr } from "react-day-picker/locale";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { LiquidOrb } from "@/components/shared/LiquidOrb";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
@@ -48,7 +49,10 @@ type View = "me" | "team";
  * data-state="active": without this, no tab looks selected.
  */
 const TAB =
-  "px-3 data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-sm";
+  "px-3 text-white/80 hover:text-white data-[state=active]:bg-white data-[state=active]:text-brand-deep data-[state=active]:shadow-sm";
+
+/** Icon buttons on the green band. */
+const HERO_ICON = "text-white hover:bg-white/15 hover:text-white";
 
 function Loading() {
   return (
@@ -187,11 +191,6 @@ export function PlanningPage() {
     }
   }
 
-  const myMinutes =
-    week.state.status === "ready" && !showTeam
-      ? plannedMinutes(week.state.slots)
-      : null;
-
   let body: ReactNode;
   if (
     week.state.status === "loading" ||
@@ -252,46 +251,74 @@ export function PlanningPage() {
     );
   }
 
+  const loadedSlots = week.state.status === "ready" ? week.state.slots : [];
+  // In the team view, count the people shown, not the viewer's own slots.
+  const shownIds = new Set(people.map((person) => person.id));
+  const weekSlots = showTeam
+    ? loadedSlots.filter((slot) => shownIds.has(slot.user.id))
+    : loadedSlots;
+  const workDays = new Set(
+    weekSlots.filter((slot) => slot.type === "work").map((slot) => slot.date),
+  ).size;
+  const stats = [
+    showTeam
+      ? `${people.length} personne${people.length > 1 ? "s" : ""}`
+      : `${workDays} jour${workDays > 1 ? "s" : ""} travaillé${workDays > 1 ? "s" : ""}`,
+    `${formatMinutes(plannedMinutes(weekSlots))} prévues`,
+  ];
+
   return (
     <div className="mx-auto max-w-6xl">
-      <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Planning</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {canPlan
-              ? "Votre semaine et celle des personnes que vous planifiez."
-              : "Vos horaires prévus pour la semaine."}
-          </p>
-        </div>
-        {canPlan && (
-          <Tabs value={view} onValueChange={(value) => setView(value as View)}>
-            <TabsList aria-label="Vue du planning">
-              <TabsTrigger value="me" className={TAB}>
-                Ma semaine
-              </TabsTrigger>
-              <TabsTrigger value="team" className={TAB}>
-                {role === "admin" ? "Collaborateurs" : "Mon équipe"}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        )}
-      </header>
+      {/* Deep green band with the logo's liquid spheres, like the login page. */}
+      <section className="relative isolate overflow-hidden rounded-2xl bg-linear-to-br from-brand-deep via-brand-deep to-brand-deep-2 px-5 pt-6 pb-16 text-white shadow-soft sm:px-8">
+        <LiquidOrb className="-right-16 -bottom-24 size-72 opacity-90" />
+        <LiquidOrb variant="glass" className="top-4 right-[30%] size-24" />
+        <LiquidOrb drift className="top-[38%] right-[18%] size-10" />
 
-      <section className="rounded-xl border border-border bg-card shadow-soft">
-        <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={isCurrentWeek}
-            onClick={() => setMonday(startOfWeek(new Date()))}
-          >
-            Aujourd'hui
-          </Button>
-          <div className="flex items-center">
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Planning</h1>
+            <p className="mt-1 text-sm text-white/75">
+              {canPlan
+                ? "Votre semaine et celle des personnes que vous planifiez."
+                : "Vos horaires prévus pour la semaine."}
+            </p>
+          </div>
+          {canPlan && (
+            <Tabs
+              value={view}
+              onValueChange={(value) => setView(value as View)}
+            >
+              <TabsList
+                aria-label="Vue du planning"
+                className="bg-white/10 text-white/80 backdrop-blur"
+              >
+                <TabsTrigger value="me" className={TAB}>
+                  Ma semaine
+                </TabsTrigger>
+                <TabsTrigger value="team" className={TAB}>
+                  {role === "admin" ? "Collaborateurs" : "Mon équipe"}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+        </div>
+
+        <div className="relative mt-6 flex flex-wrap items-center gap-x-4 gap-y-3">
+          <div className="flex items-center gap-1">
+            <Button
+              size="sm"
+              disabled={isCurrentWeek}
+              onClick={() => setMonday(startOfWeek(new Date()))}
+              className="mr-1 border border-white/20 bg-white/10 text-white backdrop-blur hover:bg-white/20 disabled:opacity-50"
+            >
+              Aujourd'hui
+            </Button>
             <Button
               variant="ghost"
               size="icon"
               aria-label="Semaine précédente"
+              className={HERO_ICON}
               onClick={() => setMonday((value) => addDays(value, -7))}
             >
               <ChevronLeftIcon aria-hidden />
@@ -300,6 +327,7 @@ export function PlanningPage() {
               variant="ghost"
               size="icon"
               aria-label="Semaine suivante"
+              className={HERO_ICON}
               onClick={() => setMonday((value) => addDays(value, 7))}
             >
               <ChevronRightIcon aria-hidden />
@@ -310,6 +338,7 @@ export function PlanningPage() {
                   variant="ghost"
                   size="icon"
                   aria-label="Aller à une date"
+                  className={HERO_ICON}
                 >
                   <CalendarDaysIcon aria-hidden />
                 </Button>
@@ -332,16 +361,34 @@ export function PlanningPage() {
             </Popover>
           </div>
           <div className="min-w-0">
-            <h2 className="text-base font-semibold" aria-live="polite">
+            <h2 className="text-lg font-semibold" aria-live="polite">
               Semaine {isoWeek(monday)}
             </h2>
-            <p className="text-sm text-muted-foreground">
-              {weekRangeLabel(monday)}
-            </p>
+            <p className="text-sm text-white/75">{weekRangeLabel(monday)}</p>
           </div>
+          {week.state.status === "ready" && (
+            <ul
+              className="flex flex-wrap gap-2 sm:ml-auto"
+              aria-label="Résumé de la semaine"
+            >
+              {stats.map((stat) => (
+                <li
+                  key={stat}
+                  className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium tabular-nums backdrop-blur"
+                >
+                  {stat}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
 
-          {showTeam ? (
-            <div className="relative w-full sm:ml-auto sm:w-64">
+      {/* The calendar card overlaps the band, like a sheet laid on top. */}
+      <section className="relative -mt-10 mx-2 rounded-xl border border-border bg-card shadow-soft sm:mx-4">
+        {showTeam && (
+          <div className="border-b border-border p-3">
+            <div className="relative w-full sm:w-72">
               <SearchIcon
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden
@@ -355,18 +402,8 @@ export function PlanningPage() {
                 onChange={(event) => setSearch(event.target.value)}
               />
             </div>
-          ) : (
-            myMinutes !== null && (
-              <p className="text-sm text-muted-foreground sm:ml-auto">
-                Travail prévu :{" "}
-                <span className="font-semibold text-foreground tabular-nums">
-                  {formatMinutes(myMinutes)}
-                </span>
-              </p>
-            )
-          )}
-        </div>
-
+          </div>
+        )}
         {body}
       </section>
 
