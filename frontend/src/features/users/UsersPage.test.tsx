@@ -231,4 +231,52 @@ describe("UsersPage", () => {
       ),
     );
   });
+  it("shows counters and filters the list by role", async () => {
+    const paul: User = {
+      ...marie,
+      id: "u2",
+      email: "paul.martin@primebank.fr",
+      first_name: "Paul",
+      last_name: "Martin",
+      role: "manager",
+      is_active: false,
+    };
+    mockedFetch.mockResolvedValue(
+      json({ count: 2, next: null, previous: null, results: [marie, paul] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+
+    expect(screen.getByText("Comptes désactivés")).toBeInTheDocument();
+    expect(
+      screen.getByText("2 utilisateurs affichés sur 2"),
+    ).toBeInTheDocument();
+
+    const filters = screen.getByRole("group", { name: "Filtrer par rôle" });
+    await userEvent.click(
+      within(filters).getByRole("button", { name: /Managers/ }),
+    );
+    expect(screen.queryByText("Marie Dupont")).not.toBeInTheDocument();
+    expect(screen.getByText("Paul Martin")).toBeInTheDocument();
+    expect(
+      within(filters).getByRole("button", { name: /Managers/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    await userEvent.click(
+      within(filters).getByRole("button", { name: /Admins/ }),
+    );
+    expect(screen.getByText("Aucun résultat")).toBeInTheDocument();
+  });
+
+  it("warns that counters only cover the loaded page", async () => {
+    mockedFetch.mockResolvedValue(
+      json({ count: 30, next: "page=2", previous: null, results: [marie] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    expect(screen.getAllByText("Sur cette page")).toHaveLength(3);
+    expect(
+      screen.getByText(/1 utilisateur affiché sur 30 · page 1 sur 2/),
+    ).toBeInTheDocument();
+  });
 });
