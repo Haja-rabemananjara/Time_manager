@@ -13,6 +13,7 @@ import { RequireAuth } from "@/features/auth/RequireAuth";
 import { getCurrentUser, saveTokens } from "@/features/auth/token-storage";
 import { HomePage } from "@/features/home/HomePage";
 import { ManagerPage } from "@/features/manager/ManagerPage";
+import { PlanningPage } from "@/features/planning/PlanningPage";
 import { UsersPage } from "@/features/users/UsersPage";
 
 function LoginRoute() {
@@ -41,6 +42,7 @@ function App() {
           }
         >
           <Route path="/accueil" element={<HomePage />} />
+          <Route path="/planning" element={<PlanningPage />} />
           <Route
             path="/manager"
             element={

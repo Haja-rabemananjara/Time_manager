@@ -1,0 +1,107 @@
+import { PlusIcon } from "lucide-react";
+
+import { toDateKey } from "@/features/dashboard/format";
+import { cn } from "@/lib/utils";
+
+import type { Absence, Schedule } from "../types";
+import { absenceOn, dayLabels, slotsOn } from "../week";
+import type { Viewer } from "../labels";
+import { AbsenceChip, SlotChip } from "./SlotChip";
+
+type PersonalWeekProps = {
+  days: Date[];
+  today: Date;
+  slots: Schedule[];
+  absences: Absence[];
+  viewer: Viewer;
+  /** Given only when the viewer may plan this person (an admin for himself). */
+  onAdd?: (day: Date) => void;
+  onEdit?: (slot: Schedule) => void;
+};
+
+/** One person's week: 7 columns on a wide screen, one row per day on a phone. */
+export function PersonalWeek({
+  days,
+  today,
+  slots,
+  absences,
+  viewer,
+  onAdd,
+  onEdit,
+}: PersonalWeekProps) {
+  const todayKey = toDateKey(today);
+
+  return (
+    <ol
+      aria-label="Semaine jour par jour"
+      className="grid divide-y divide-border md:grid-cols-7 md:divide-x md:divide-y-0"
+    >
+      {days.map((day) => {
+        const labels = dayLabels(day);
+        const isToday = toDateKey(day) === todayKey;
+        const daySlots = slotsOn(slots, day);
+        const absence = absenceOn(absences, day);
+        const isEmpty = daySlots.length === 0 && !absence;
+
+        return (
+          <li
+            key={day.toISOString()}
+            aria-current={isToday ? "date" : undefined}
+            className={cn(
+              "group flex gap-4 p-3 md:min-h-64 md:flex-col md:gap-3",
+              isToday && "bg-primary/[0.03]",
+            )}
+          >
+            <div className="w-14 shrink-0 md:w-auto">
+              <p
+                className={cn(
+                  "text-xs font-medium tracking-wide uppercase",
+                  isToday ? "text-primary" : "text-muted-foreground",
+                )}
+              >
+                {labels.weekday}
+              </p>
+              <p
+                className={cn(
+                  "mt-0.5 flex size-8 items-center justify-center rounded-full text-base font-semibold tabular-nums",
+                  isToday && "bg-primary text-primary-foreground",
+                )}
+              >
+                {labels.number}
+                {isToday && <span className="sr-only"> (aujourd'hui)</span>}
+              </p>
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-2">
+              {absence && <AbsenceChip absence={absence} />}
+              {daySlots.map((slot) => (
+                <SlotChip
+                  key={slot.id}
+                  slot={slot}
+                  viewer={viewer}
+                  onSelect={onEdit}
+                />
+              ))}
+              {isEmpty && !onAdd && (
+                <p className="py-2 text-xs text-muted-foreground md:py-0">
+                  Rien de prévu
+                </p>
+              )}
+              {onAdd && (
+                <button
+                  type="button"
+                  onClick={() => onAdd(day)}
+                  aria-label={`Ajouter un créneau le ${labels.long}`}
+                  className="flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-border py-1.5 text-xs text-muted-foreground transition hover:border-border-strong hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:opacity-0 md:group-hover:opacity-100"
+                >
+                  <PlusIcon className="size-3.5" aria-hidden />
+                  Ajouter
+                </button>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
