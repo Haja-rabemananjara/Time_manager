@@ -13,7 +13,8 @@ import { RequireAuth } from "@/features/auth/RequireAuth";
 import { getCurrentUser, saveTokens } from "@/features/auth/token-storage";
 import { HomePage } from "@/features/home/HomePage";
 import { ManagerPage } from "@/features/manager/ManagerPage";
-import { PlanningPage } from "@/features/planning/PlanningPage";
+import TeamFormPage from "@/features/teams/pages/TeamFormPage";
+import TeamsListPage from "@/features/teams/pages/TeamsListPage";
 import { UsersPage } from "@/features/users/UsersPage";
 
 function LoginRoute() {
@@ -28,6 +29,7 @@ function LoginRoute() {
     />
   );
 }
+
 
 function App() {
   return (
@@ -52,6 +54,30 @@ function App() {
             }
           />
           <Route
+            path="/equipes"
+            element={
+              <RequireAuth roles={["manager", "admin"]}>
+                <TeamsListPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/equipes/nouvelle"
+            element={
+              <RequireAuth roles={["manager", "admin"]}>
+                <TeamFormPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/equipes/:id/modifier"
+            element={
+              <RequireAuth roles={["manager", "admin"]}>
+                <TeamFormPage />
+              </RequireAuth>
+            }
+          />
+          <Route
             path="/utilisateurs"
             element={
               <RequireAuth roles={["admin"]}>
@@ -68,3 +94,4 @@ function App() {
 }
 
 export default App;
+        
