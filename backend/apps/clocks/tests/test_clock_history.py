@@ -52,7 +52,8 @@ class ClockSummaryTests(APITestCase):
         _clock(self.user, 2026, 10, 12, 0, 30, 1, 30)
 
         response = self.client.get(
-            self.url, {"date_from": "2026-10-12T00:00:00+02:00", "date_to": "2026-10-13T00:00:00+02:00"}
+            self.url,
+            {"date_from": "2026-10-12T00:00:00+02:00", "date_to": "2026-10-13T00:00:00+02:00"},
         )
         self.assertEqual(response.data["total_hours"], 1.0)
         self.assertEqual(str(response.data["days"][0]["date"]), "2026-10-12")
@@ -60,7 +61,8 @@ class ClockSummaryTests(APITestCase):
     def test_summary_ignores_open_clock(self):
         _clock(self.user, 2026, 10, 12, 9, 0)
         response = self.client.get(
-            self.url, {"date_from": "2026-10-12T00:00:00+02:00", "date_to": "2026-10-13T00:00:00+02:00"}
+            self.url,
+            {"date_from": "2026-10-12T00:00:00+02:00", "date_to": "2026-10-13T00:00:00+02:00"},
         )
         self.assertEqual(response.data["total_hours"], 0.0)
         self.assertEqual(response.data["days"], [])
@@ -78,7 +80,8 @@ class ClockSummaryTests(APITestCase):
             status=Clock.Status.INCOMPLETE,
         )
         response = self.client.get(
-            self.url, {"date_from": "2026-10-12T00:00:00+02:00", "date_to": "2026-10-13T00:00:00+02:00"}
+            self.url,
+            {"date_from": "2026-10-12T00:00:00+02:00", "date_to": "2026-10-13T00:00:00+02:00"},
         )
         self.assertEqual(response.data["total_hours"], 0.0)
 
