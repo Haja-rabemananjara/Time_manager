@@ -2,8 +2,19 @@ import { useState } from "react";
 import { Check, ChevronsUpDown, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import type { User } from "../schema";
 
@@ -20,13 +31,25 @@ type Props = {
 
 const fullName = (u: User) => `${u.firstName} ${u.lastName}`;
 
-export function MemberMultiSelect({ id, options, value, onChange, lockedId, disabled, ...aria }: Props) {
+export function MemberMultiSelect({
+  id,
+  options,
+  value,
+  onChange,
+  lockedId,
+  disabled,
+  ...aria
+}: Props) {
   const [open, setOpen] = useState(false);
   const selected = options.filter((u) => value.includes(u.id));
 
   const toggle = (userId: string) => {
     if (userId === lockedId) return;
-    onChange(value.includes(userId) ? value.filter((v) => v !== userId) : [...value, userId]);
+    onChange(
+      value.includes(userId)
+        ? value.filter((v) => v !== userId)
+        : [...value, userId],
+    );
   };
 
   return (
@@ -34,15 +57,28 @@ export function MemberMultiSelect({ id, options, value, onChange, lockedId, disa
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
-            id={id} type="button" variant="outline" role="combobox"
-            aria-expanded={open} disabled={disabled} {...aria}
+            id={id}
+            type="button"
+            variant="outline"
+            role="combobox"
+            aria-expanded={open}
+            disabled={disabled}
+            {...aria}
             className="w-full justify-between font-normal"
           >
-            {selected.length ? `${selected.length} membre(s) sélectionné(s)` : "Ajouter des membres…"}
-            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
+            {selected.length
+              ? `${selected.length} membre(s) sélectionné(s)`
+              : "Ajouter des membres…"}
+            <ChevronsUpDown
+              className="ml-2 h-4 w-4 shrink-0 opacity-50"
+              aria-hidden="true"
+            />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+        <PopoverContent
+          className="w-[--radix-popover-trigger-width] p-0"
+          align="start"
+        >
           <Command>
             <CommandInput placeholder="Rechercher un employé…" />
             <CommandList>
@@ -57,9 +93,17 @@ export function MemberMultiSelect({ id, options, value, onChange, lockedId, disa
                       onSelect={() => toggle(u.id)}
                       disabled={u.id === lockedId}
                     >
-                      <Check className={cn("mr-2 h-4 w-4", isSelected ? "opacity-100" : "opacity-0")} aria-hidden="true" />
+                      <Check
+                        className={cn(
+                          "mr-2 h-4 w-4",
+                          isSelected ? "opacity-100" : "opacity-0",
+                        )}
+                        aria-hidden="true"
+                      />
                       <span>{fullName(u)}</span>
-                      <span className="ml-2 text-xs text-muted-foreground">{u.email}</span>
+                      <span className="ml-2 text-xs text-muted-foreground">
+                        {u.email}
+                      </span>
                     </CommandItem>
                   );
                 })}
@@ -81,7 +125,8 @@ export function MemberMultiSelect({ id, options, value, onChange, lockedId, disa
               <Badge variant="secondary" className="gap-1">
                 {fullName(u)}
                 <button
-                  type="button" onClick={() => toggle(u.id)}
+                  type="button"
+                  onClick={() => toggle(u.id)}
                   aria-label={`Retirer ${fullName(u)} de l'équipe`}
                   className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
