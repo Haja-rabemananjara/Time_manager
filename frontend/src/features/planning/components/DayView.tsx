@@ -23,6 +23,7 @@ const PERIOD_LABELS: Record<Period, string> = {
 };
 
 /** Morning: starts before 10:00 and ends by 15:30. Evening: starts from 13:00. */
+// eslint-disable-next-line react-refresh/only-export-components
 export function periodOf(slot: Schedule): Period {
   if (slot.planned_start >= "13:00") return "evening";
   if (slot.planned_start < "10:00" && slot.planned_end <= "15:30") {

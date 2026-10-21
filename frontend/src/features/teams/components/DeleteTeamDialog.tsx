@@ -1,9 +1,15 @@
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
-  AlertDialogTitle, AlertDialogTrigger,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useDeleteTeam } from "../hooks";
@@ -21,7 +27,11 @@ export function DeleteTeamDialog({ team }: { team: Team }) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="destructive" size="sm" aria-label={`Supprimer l'équipe ${team.name}`}>
+        <Button
+          variant="destructive"
+          size="sm"
+          aria-label={`Supprimer l'équipe ${team.name}`}
+        >
           <Trash2 className="mr-1 h-4 w-4" aria-hidden="true" />
           Supprimer
         </Button>
@@ -30,7 +40,8 @@ export function DeleteTeamDialog({ team }: { team: Team }) {
         <AlertDialogHeader>
           <AlertDialogTitle>Supprimer « {team.name} » ?</AlertDialogTitle>
           <AlertDialogDescription>
-            Cette action est définitive. Les membres ne seront pas supprimés, seulement l'équipe.
+            Cette action est définitive. Les membres ne seront pas supprimés,
+            seulement l'équipe.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
