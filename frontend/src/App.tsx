@@ -16,6 +16,7 @@ import { ManagerPage } from "@/features/manager/ManagerPage";
 import TeamFormPage from "@/features/teams/pages/TeamFormPage";
 import TeamsListPage from "@/features/teams/pages/TeamsListPage";
 import { UsersPage } from "@/features/users/UsersPage";
+import { PlanningPage } from "./features/planning/PlanningPage";
 
 function LoginRoute() {
   const navigate = useNavigate();
