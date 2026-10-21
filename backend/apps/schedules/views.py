@@ -1,1 +1,196 @@
-# Create your views here.
+from drf_spectacular.utils import extend_schema, extend_schema_view
+from rest_framework import serializers, status, viewsets
+from rest_framework.exceptions import APIException, PermissionDenied
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from apps.schedules import services
+from apps.schedules.models import Schedule, ScheduleTemplate
+from apps.schedules.selectors import can_plan, visible_users
+from apps.schedules.serializers import (
+    ScheduleSerializer,
+    ScheduleTemplateSerializer,
+    ScheduleTemplateWriteSerializer,
+    ScheduleWriteSerializer,
+)
+from core.pagination import StandardPagination
+from core.permissions import IsManager
+
+WRITE_ACTIONS = ("create", "partial_update", "destroy")
+
+
+class Conflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "conflict"
+    default_detail = "Ce créneau chevauche un créneau existant."
+
+
+class ScheduleFilterSerializer(serializers.Serializer):
+    user = serializers.UUIDField(required=False)
+    date_from = serializers.DateField(required=False)
+    date_to = serializers.DateField(required=False)
+
+
+class TemplateFilterSerializer(serializers.Serializer):
+    user = serializers.UUIDField(required=False)
+
+
+class _PlanningViewSet(viewsets.ModelViewSet):
+    """Règles communes aux créneaux datés et à la semaine type."""
+
+    pagination_class = StandardPagination
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    model = None
+    read_serializer_class = None
+    write_serializer_class = None
+    filter_serializer_class = None
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return self.model.objects.none()
+        slots = self.model.objects.select_related("user").filter(
+            user__in=visible_users(self.request.user)
+        )
+        if self.action == "list":
+            params = self.filter_serializer_class(data=self.request.query_params)
+            params.is_valid(raise_exception=True)
+            slots = self.apply_filters(slots, params.validated_data)
+        return slots
+
+    def apply_filters(self, slots, filters):
+        if "user" in filters:
+            slots = slots.filter(user_id=filters["user"])
+        return slots
+
+    def get_permissions(self):
+        if self.action in WRITE_ACTIONS:
+            return [IsManager()]
+        return [IsAuthenticated()]
+
+    def get_serializer_class(self):
+        if self.action in ("create", "partial_update"):
+            return self.write_serializer_class
+        return self.read_serializer_class
+
+    def _check_can_plan(self, user):
+        if not can_plan(self.request.user, user):
+            raise PermissionDenied("Vous ne pouvez pas planifier cet utilisateur.")
+
+    def _render(self, slot, status_code=status.HTTP_200_OK):
+        return Response(self.read_serializer_class(slot).data, status=status_code)
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self._check_can_plan(serializer.validated_data["user"])
+        try:
+            slot = services.create_slot(
+                model=self.model, actor=request.user, **serializer.validated_data
+            )
+        except services.ScheduleOverlapError:
+            raise Conflict
+        return self._render(slot, status.HTTP_201_CREATED)
+
+    def partial_update(self, request, *args, **kwargs):
+        slot = self.get_object()
+        self._check_can_plan(slot.user)
+        serializer = self.get_serializer(slot, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        if "user" in serializer.validated_data:
+            self._check_can_plan(serializer.validated_data["user"])
+        try:
+            slot = services.update_slot(slot=slot, actor=request.user, **serializer.validated_data)
+        except services.ScheduleOverlapError:
+            raise Conflict
+        return self._render(slot)
+
+    def destroy(self, request, *args, **kwargs):
+        slot = self.get_object()
+        self._check_can_plan(slot.user)
+        services.delete_slot(slot=slot, actor=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+VISIBILITY = (
+    "Admin : tout le monde. Manager : lui-même et les membres actifs de ses équipes. "
+    "Employé : lui-même."
+)
+WRITE_RULE = "Admin, ou manager pour les membres de ses équipes (403 sinon)."
+
+
+@extend_schema_view(
+    list=extend_schema(
+        tags=["Schedules"],
+        summary="Lister les créneaux",
+        description=VISIBILITY,
+        parameters=[ScheduleFilterSerializer],
+    ),
+    retrieve=extend_schema(tags=["Schedules"], summary="Détail d'un créneau"),
+    create=extend_schema(
+        tags=["Schedules"],
+        summary="Créer un créneau",
+        description=f"{WRITE_RULE} Chevauchement avec un créneau du même jour : 409.",
+        request=ScheduleWriteSerializer,
+        responses={201: ScheduleSerializer, 400: None, 403: None, 409: None},
+    ),
+    partial_update=extend_schema(
+        tags=["Schedules"],
+        summary="Modifier un créneau",
+        description=f"{WRITE_RULE} Chevauchement avec un créneau du même jour : 409.",
+        request=ScheduleWriteSerializer,
+        responses={200: ScheduleSerializer, 400: None, 403: None, 404: None, 409: None},
+    ),
+    destroy=extend_schema(tags=["Schedules"], summary="Supprimer un créneau"),
+)
+class ScheduleViewSet(_PlanningViewSet):
+    model = Schedule
+    read_serializer_class = ScheduleSerializer
+    write_serializer_class = ScheduleWriteSerializer
+    filter_serializer_class = ScheduleFilterSerializer
+
+    def apply_filters(self, slots, filters):
+        slots = super().apply_filters(slots, filters)
+        if "date_from" in filters:
+            slots = slots.filter(date__gte=filters["date_from"])
+        if "date_to" in filters:
+            slots = slots.filter(date__lte=filters["date_to"])
+        return slots
+
+
+@extend_schema_view(
+    list=extend_schema(
+        tags=["Schedules"],
+        summary="Lister les semaines types",
+        description=VISIBILITY,
+        parameters=[TemplateFilterSerializer],
+    ),
+    retrieve=extend_schema(tags=["Schedules"], summary="Détail d'une semaine type"),
+    create=extend_schema(
+        tags=["Schedules"],
+        summary="Créer un créneau de semaine type",
+        description=(
+            f"{WRITE_RULE} Chevauchement le même jour de la semaine, sur des périodes de "
+            "validité qui se recouvrent : 409."
+        ),
+        request=ScheduleTemplateWriteSerializer,
+        responses={201: ScheduleTemplateSerializer, 400: None, 403: None, 409: None},
+    ),
+    partial_update=extend_schema(
+        tags=["Schedules"],
+        summary="Modifier un créneau de semaine type",
+        request=ScheduleTemplateWriteSerializer,
+        responses={
+            200: ScheduleTemplateSerializer,
+            400: None,
+            403: None,
+            404: None,
+            409: None,
+        },
+    ),
+    destroy=extend_schema(tags=["Schedules"], summary="Supprimer un créneau de semaine type"),
+)
+class ScheduleTemplateViewSet(_PlanningViewSet):
+    model = ScheduleTemplate
+    read_serializer_class = ScheduleTemplateSerializer
+    write_serializer_class = ScheduleTemplateWriteSerializer
+    filter_serializer_class = TemplateFilterSerializer

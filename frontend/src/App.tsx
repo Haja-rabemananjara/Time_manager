@@ -44,6 +44,7 @@ function App() {
           }
         >
           <Route path="/accueil" element={<HomePage />} />
+          <Route path="/planning" element={<PlanningPage />} />
           <Route
             path="/manager"
             element={

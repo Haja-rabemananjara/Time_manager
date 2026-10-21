@@ -72,6 +72,14 @@
   --danger-soft: 0 75% 96%;
   --info: 200 90% 50%;
   --info-soft: 200 90% 95%;
+  /* Near-black green from the logo: primary actions and selected states. */
+  --ink: 153 35% 11%;
+  /* Planning: one colour per kind of slot (used as a bar, a tint and an icon). */
+  --slot-office: 147 61% 30%;
+  --slot-remote: 259 49% 52%;
+  --slot-training: 36 71% 42%;
+  --slot-leave: 339 57% 46%;
+  --slot-absence: 215 13% 41%;
 }
 
 [data-theme="dark"] {
@@ -113,6 +121,12 @@
   --warning-soft: 38 95% 15%;
   --danger-soft: 0 75% 15%;
   --info-soft: 200 90% 15%;
+  --ink: 90 13% 95%;
+  --slot-office: 148 55% 55%;
+  --slot-remote: 259 70% 72%;
+  --slot-training: 36 85% 60%;
+  --slot-leave: 339 75% 68%;
+  --slot-absence: 215 15% 65%;
 
   --chart-1: 148 55% 55%;
   --chart-2: 270 70% 65%;
@@ -172,6 +186,12 @@
   --color-danger-soft: hsl(var(--danger-soft));
   --color-info: hsl(var(--info));
   --color-info-soft: hsl(var(--info-soft));
+  --color-ink: hsl(var(--ink));
+  --color-slot-office: hsl(var(--slot-office));
+  --color-slot-remote: hsl(var(--slot-remote));
+  --color-slot-training: hsl(var(--slot-training));
+  --color-slot-leave: hsl(var(--slot-leave));
+  --color-slot-absence: hsl(var(--slot-absence));
 
   --color-brand-deep: hsl(var(--brand-deep));
   --color-sidebar: hsl(var(--sidebar));
