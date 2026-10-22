@@ -1,4 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
@@ -7,10 +13,11 @@ import { ReportsPage } from "./ReportsPage";
 import type { GlobalReport } from "./types";
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
+const auth = vi.hoisted(() => ({ role: "employee" }));
 vi.mock("@/features/auth/token-storage", () => ({
   getCurrentUser: () => ({
     email: "marie.dupont@primebank.fr",
-    role: "employee",
+    role: auth.role,
     exp: 0,
     user_id: "u1",
   }),
@@ -47,6 +54,7 @@ function respond(body: unknown, status = 200) {
 describe("ReportsPage", () => {
   beforeEach(() => {
     mockedFetch.mockReset();
+    auth.role = "employee";
   });
 
   it("renders one card per KPI returned by the API", async () => {
@@ -94,5 +102,39 @@ describe("ReportsPage", () => {
     expect(
       await screen.findByText("Aucun indicateur disponible pour le moment."),
     ).toBeInTheDocument();
+  });
+  it("asks for another period when a period button is pressed", async () => {
+    mockedFetch.mockImplementation(() => respond(REPORT));
+    render(<ReportsPage />);
+    await screen.findAllByRole("article");
+
+    const periods = screen.getByRole("group", { name: "Période" });
+    fireEvent.click(within(periods).getByRole("button", { name: "Année" }));
+
+    await waitFor(() =>
+      expect(String(mockedFetch.mock.lastCall?.[0])).toMatch(
+        /from=\d{4}-01-01&/,
+      ),
+    );
+  });
+
+  it("offers a team scope to a manager", async () => {
+    auth.role = "manager";
+    mockedFetch.mockImplementation((path) =>
+      String(path).startsWith("/v1/teams/")
+        ? respond({
+            count: 1,
+            next: null,
+            previous: null,
+            results: [{ id: "t1", name: "Support", manager: { id: "u1" } }],
+          })
+        : respond(REPORT),
+    );
+    render(<ReportsPage />);
+
+    expect(
+      await screen.findByRole("combobox", { name: "Périmètre" }),
+    ).toBeInTheDocument();
+    expect(mockedFetch).toHaveBeenCalledWith("/v1/teams/");
   });
 });

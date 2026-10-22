@@ -1,7 +1,8 @@
-import { useState } from "react";
 import { RefreshCwIcon } from "lucide-react";
+import { useState } from "react";
 
 import { KpiCard } from "@/components/shared/KpiCard";
+import { SegmentedControl } from "@/components/shared/SegmentedControl";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -12,7 +13,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getCurrentUser } from "@/features/auth/token-storage";
 
 import {
@@ -40,7 +40,7 @@ export function ReportsPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Rapports</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -48,25 +48,19 @@ export function ReportsPage() {
             précédente.
           </p>
         </div>
-        <Tabs
+        <SegmentedControl
+          label="Période"
           value={period}
-          onValueChange={(value) => setPeriod(value as PeriodKey)}
-        >
-          <TabsList aria-label="Période">
-            {PERIODS.map(({ key, label }) => (
-              <TabsTrigger key={key} value={key}>
-                {label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+          options={PERIODS.map(({ key, label }) => ({ value: key, label }))}
+          onChange={setPeriod}
+        />
       </header>
 
       {teams.length > 0 && (
         <div className="mb-6 max-w-xs space-y-2">
           <Label htmlFor="report-target">Périmètre</Label>
           <Select value={target} onValueChange={setTarget}>
-            <SelectTrigger id="report-target" className="w-full">
+            <SelectTrigger id="report-target" className="w-full bg-card">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -86,17 +80,16 @@ export function ReportsPage() {
   );
 }
 
+const GRID = "grid gap-4 sm:grid-cols-2 xl:grid-cols-4";
+
 type ReportBodyProps = { state: GlobalReportState; onRetry: () => void };
 
 function ReportBody({ state, onRetry }: ReportBodyProps) {
   if (state.status === "loading") {
     return (
-      <div
-        aria-busy="true"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-      >
+      <div aria-busy="true" className={GRID}>
         {Array.from({ length: 4 }, (_, index) => (
-          <Skeleton key={index} className="h-32 rounded-xl" />
+          <Skeleton key={index} className="h-28 rounded-xl" />
         ))}
       </div>
     );
@@ -129,10 +122,7 @@ function ReportBody({ state, onRetry }: ReportBodyProps) {
   }
 
   return (
-    <section
-      aria-label="Indicateurs clés"
-      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-    >
+    <section aria-label="Indicateurs clés" className={GRID}>
       {state.report.kpis.map(({ key, ...kpi }) => (
         <KpiCard key={key} {...kpi} />
       ))}
