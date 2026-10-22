@@ -7,6 +7,8 @@ they all go through notify().
 import uuid
 
 from django.db import IntegrityError, transaction
+from django.utils import timezone
+from rest_framework.exceptions import NotFound
 
 from apps.notifications.catalog import render_message
 from apps.notifications.models import Notification
@@ -54,3 +56,31 @@ def notify(user, type, payload=None, *, channels=None, dedup_key=None):
         if idempotent:
             return Notification.objects.get(dedup_key=key), False
         raise
+
+
+def mark_as_read(user, notification_id):
+    """Marks a notification as read. Idempotent.
+
+    We search only within the `user`'s notifications: a
+    notification belonging to another user therefore results in a 404, never a 403
+    (a 403 would confirm that the ID exists).
+    """
+    notification = Notification.objects.filter(user=user, id=notification_id).first()
+    if notification is None:
+        raise NotFound("Notification introuvable.")
+    if notification.read_at is None:
+        notification.read_at = timezone.now()
+        notification.save(update_fields=["read_at"])
+    return notification
+
+
+def mark_all_as_read(user):
+    """Mark all unread items as read. Returns the number of items modified.
+
+    A single SQL UPDATE (no Python loop): the `read_at IS NULL` filter
+    restricts the query to unread items, ensuring that previously read
+    items retain their original date.
+    """
+    return Notification.objects.filter(user=user, read_at__isnull=True).update(
+        read_at=timezone.now()
+    )
