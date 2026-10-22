@@ -1,0 +1,52 @@
+import { useCallback, useEffect, useState } from "react";
+
+import { apiFetch } from "@/lib/api-client";
+
+import type { GlobalReport } from "../types";
+
+export type GlobalReportState =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; report: GlobalReport };
+
+type Result = { query: string; version: number; report: GlobalReport | null };
+
+/** Global report for a period; `target` is `team:<id>` or `user:<id>`, self by default. */
+export function useGlobalReport(from: string, to: string, target?: string) {
+  const params = new URLSearchParams({ from, to });
+  if (target) params.set("target", target);
+  const query = params.toString();
+
+  const [version, setVersion] = useState(0);
+  const [result, setResult] = useState<Result | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch(`/v1/reports/global/?${query}`)
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return (await response.json()) as GlobalReport;
+      })
+      .then((report) => {
+        if (!cancelled) setResult({ query, version, report });
+      })
+      .catch(() => {
+        if (!cancelled) setResult({ query, version, report: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [query, version]);
+
+  const reload = useCallback(() => setVersion((value) => value + 1), []);
+
+  const isCurrent = result?.query === query && result.version === version;
+  let state: GlobalReportState = { status: "loading" };
+  if (isCurrent) {
+    state = result.report
+      ? { status: "ready", report: result.report }
+      : { status: "error" };
+  }
+
+  return { state, reload };
+}
