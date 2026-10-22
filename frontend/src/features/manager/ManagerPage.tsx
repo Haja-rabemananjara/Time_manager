@@ -1,26 +1,495 @@
-import { UsersRoundIcon } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { CalendarPlusIcon, RefreshCwIcon, UsersRoundIcon } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 
-/** Temporary manager area, reserved to managers and admins (see App.tsx). */
-export function ManagerPage() {
+import { KpiCard } from "@/components/shared/KpiCard";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useNow } from "@/features/auth/hooks/use-now";
+import { getCurrentUser } from "@/features/auth/token-storage";
+import { formatMinutes, toDateKey } from "@/features/dashboard/format";
+import { cn } from "@/lib/utils";
+
+import { AttentionList } from "./components/AttentionList";
+import { DateRangeFilter } from "./components/DateRangeFilter";
+import { MemberHours } from "./components/MemberHours";
+import { PendingRequests } from "./components/PendingRequests";
+import { TodayTimeline } from "./components/TodayTimeline";
+import {
+  managerKeys,
+  useAbsences,
+  useContracts,
+  useManagedTeams,
+  useSchedules,
+  useTeamKpis,
+  useTeamReport,
+} from "./hooks";
+import {
+  attentionPoints,
+  memberRows,
+  pendingRemote,
+  timelineRows,
+  weekRange,
+  type Range,
+} from "./insights";
+
+/** Days ahead read for pending requests and upcoming returns. */
+const HORIZON_DAYS = 30;
+
+type QueryLike = {
+  isPending: boolean;
+  isError: boolean;
+  refetch: () => unknown;
+};
+
+/** Shows a skeleton, an error with retry, or the content once every query is ready. */
+function Loaded({
+  queries,
+  height = "h-40",
+  children,
+}: {
+  queries: QueryLike[];
+  height?: string;
+  children: () => ReactNode;
+}) {
+  if (queries.some((query) => query.isError)) {
+    return (
+      <div role="alert" className="py-6 text-center">
+        <p className="text-sm">Ces données n'ont pas pu être chargées.</p>
+        <Button
+          variant="outline"
+          className="mt-3"
+          onClick={() =>
+            queries
+              .filter((query) => query.isError)
+              .forEach((query) => query.refetch())
+          }
+        >
+          <RefreshCwIcon aria-hidden />
+          Réessayer
+        </Button>
+      </div>
+    );
+  }
+  if (queries.some((query) => query.isPending)) {
+    return (
+      <Skeleton aria-busy="true" className={cn("w-full rounded-lg", height)} />
+    );
+  }
+  return <>{children()}</>;
+}
+
+function Panel({
+  title,
+  description,
+  aside,
+  className,
+  children,
+}: {
+  title: string;
+  description?: string;
+  aside?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className="mx-auto max-w-5xl">
-      <header className="mb-6">
+    <section
+      className={cn(
+        "rounded-xl border border-border bg-card p-5 shadow-soft sm:p-6",
+        className,
+      )}
+    >
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold">{title}</h2>
+          {description && (
+            <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+          )}
+        </div>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function TodayStat({
+  label,
+  value,
+  total,
+  hint,
+  dot,
+}: {
+  label: string;
+  value: number;
+  total?: number;
+  hint: string;
+  dot: string;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-card p-4 shadow-soft sm:p-5">
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <span aria-hidden className={cn("size-2 rounded-full", dot)} />
+        {label}
+      </p>
+      <p className="mt-2 text-2xl font-semibold tabular-nums">
+        {value}
+        {total !== undefined && (
+          <span className="text-sm font-normal text-muted-foreground">
+            {" "}
+            / {total}
+          </span>
+        )}
+      </p>
+      <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p>
+    </div>
+  );
+}
+
+const hours = (value: number) => formatMinutes(Math.round(value * 60));
+
+/** Manager dashboard: today's team, pending requests and figures over a period (issue #75). */
+export function ManagerPage() {
+  const user = getCurrentUser();
+  const now = useNow(60_000);
+  const queryClient = useQueryClient();
+  const todayKey = toDateKey(now);
+  const horizon = new Date(now);
+  horizon.setDate(horizon.getDate() + HORIZON_DAYS);
+  const horizonKey = toDateKey(horizon);
+
+  const [range, setRange] = useState<Range>(() => weekRange(new Date(), -1));
+  const [chosenTeam, setChosenTeam] = useState<string>();
+
+  const teams = useManagedTeams(user);
+  const team =
+    teams.data?.find((item) => item.id === chosenTeam) ?? teams.data?.[0];
+
+  const today = useTeamReport(team?.id, todayKey, todayKey);
+  const report = useTeamReport(team?.id, range.from, range.to);
+  const kpis = useTeamKpis(team?.id, range.from, range.to);
+  const schedules = useSchedules(todayKey, horizonKey);
+  const upcoming = useAbsences(todayKey, horizonKey);
+  const periodAbsences = useAbsences(range.from, range.to);
+  const contracts = useContracts();
+
+  const members = useMemo(
+    () => today.data?.per_member.map((item) => item.user) ?? [],
+    [today.data],
+  );
+  const memberIds = useMemo(
+    () =>
+      new Set([
+        ...members.map((member) => member.id),
+        ...(report.data?.per_member.map((item) => item.user.id) ?? []),
+      ]),
+    [members, report.data],
+  );
+
+  const rows = useMemo(
+    () =>
+      timelineRows(
+        members,
+        schedules.data ?? [],
+        upcoming.data ?? [],
+        todayKey,
+      ),
+    [members, schedules.data, upcoming.data, todayKey],
+  );
+  const requests = useMemo(
+    () => pendingRemote(schedules.data ?? [], memberIds),
+    [schedules.data, memberIds],
+  );
+  const hoursRows = useMemo(
+    () =>
+      report.data && contracts.data && periodAbsences.data
+        ? memberRows(
+            report.data,
+            contracts.data,
+            periodAbsences.data,
+            range,
+            todayKey,
+          )
+        : [],
+    [report.data, contracts.data, periodAbsences.data, range, todayKey],
+  );
+  const points = useMemo(
+    () => attentionPoints(hoursRows, upcoming.data ?? [], todayKey),
+    [hoursRows, upcoming.data, todayKey],
+  );
+
+  const longDate = now.toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  if (teams.isPending) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-4" aria-busy="true">
         <h1 className="text-2xl font-bold tracking-tight">Mon équipe</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Espace réservé aux managers et administrateurs.
-        </p>
-      </header>
-      <section className="rounded-xl border border-border bg-card p-8 text-center shadow-soft">
+        <Skeleton className="h-16 w-full rounded-xl" />
+        <Skeleton className="h-64 w-full rounded-xl" />
+      </div>
+    );
+  }
+
+  if (teams.isError) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-6">
+        <h1 className="text-2xl font-bold tracking-tight">Mon équipe</h1>
+        <div
+          role="alert"
+          className="rounded-xl border border-border bg-card p-10 text-center shadow-soft"
+        >
+          <p className="font-medium">Vos équipes n'ont pas pu être chargées.</p>
+          <Button
+            variant="outline"
+            className="mt-4"
+            onClick={() => teams.refetch()}
+          >
+            <RefreshCwIcon aria-hidden />
+            Réessayer
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!team) {
+    return (
+      <div className="mx-auto max-w-6xl rounded-xl border border-border bg-card p-10 text-center shadow-soft">
         <span className="mx-auto flex size-11 items-center justify-center rounded-xl bg-primary-soft text-primary">
           <UsersRoundIcon className="size-5" aria-hidden />
         </span>
-        <h2 className="mt-4 text-base font-semibold">
-          Le suivi de votre équipe arrive bientôt
-        </h2>
+        <h1 className="mt-4 text-lg font-semibold">
+          Vous ne gérez encore aucune équipe
+        </h1>
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          Présences du jour, heures de la semaine et rapports seront regroupés
+          Créez une équipe pour suivre ses présences, ses heures et ses demandes
           ici.
         </p>
+        <Button asChild className="mt-4">
+          <Link to="/equipes/nouvelle">Créer une équipe</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const planned = rows.filter(
+    (row) => row.tone === "office" || row.tone === "remote",
+  );
+  const remote = rows.filter((row) => row.tone === "remote");
+  const absent = rows.filter((row) => row.tone === "absent");
+  const todayQueries = [today, schedules, upcoming];
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Mon équipe</h1>
+          <p className="mt-1 text-sm text-muted-foreground first-letter:uppercase">
+            {longDate} · {team.name}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {teams.data.length > 1 && (
+            <Select value={team.id} onValueChange={setChosenTeam}>
+              <SelectTrigger aria-label="Équipe" className="w-48 bg-card">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {teams.data.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    {item.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <Button variant="outline" asChild>
+            <Link to="/rapports">Voir les rapports</Link>
+          </Button>
+          <Button asChild>
+            <Link to="/planning">
+              <CalendarPlusIcon aria-hidden />
+              Planifier la semaine
+            </Link>
+          </Button>
+        </div>
+      </header>
+
+      <Loaded queries={todayQueries} height="h-28">
+        {() => (
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <TodayStat
+              label="Prévus aujourd'hui"
+              value={planned.length}
+              total={rows.length}
+              hint={`Dont ${remote.length} en télétravail`}
+              dot="bg-success"
+            />
+            <TodayStat
+              label="En télétravail"
+              value={remote.length}
+              hint={
+                remote[0]
+                  ? remote.map((row) => row.name).join(", ")
+                  : "Personne"
+              }
+              dot="bg-info"
+            />
+            <TodayStat
+              label="Absents"
+              value={absent.length}
+              hint={
+                absent[0]
+                  ? `${absent[0].name}, ${absent[0].status.toLowerCase()}`
+                  : "Personne"
+              }
+              dot="bg-muted-foreground"
+            />
+            <TodayStat
+              label="Demandes à valider"
+              value={requests.length}
+              hint={
+                requests.length ? "Télétravail à confirmer" : "Rien en attente"
+              }
+              dot="bg-primary"
+            />
+          </div>
+        )}
+      </Loaded>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <Panel
+          title="Aujourd'hui"
+          description="Planning prévu de l'équipe. Les pointages en temps réel s'afficheront ici dès que l'API d'équipe sera prête."
+        >
+          <Loaded queries={todayQueries}>
+            {() =>
+              rows.length ? (
+                <TodayTimeline
+                  rows={rows}
+                  nowMinutes={now.getHours() * 60 + now.getMinutes()}
+                />
+              ) : (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  Aucun membre dans cette équipe aujourd'hui.
+                </p>
+              )
+            }
+          </Loaded>
+        </Panel>
+        <Panel
+          title="Demandes à valider"
+          description="Jours de télétravail en attente sur les 30 prochains jours."
+        >
+          <Loaded queries={[today, schedules]}>
+            {() => <PendingRequests requests={requests} />}
+          </Loaded>
+        </Panel>
+      </div>
+
+      <section aria-labelledby="period-title" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="period-title" className="text-base font-semibold">
+              Sur la période
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Indicateurs, moyennes et heures de l'équipe, comparés à la période
+              précédente.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <DateRangeFilter value={range} today={now} onChange={setRange} />
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Actualiser les chiffres"
+              onClick={() =>
+                queryClient.invalidateQueries({ queryKey: managerKeys.all })
+              }
+            >
+              <RefreshCwIcon aria-hidden />
+            </Button>
+          </div>
+        </div>
+
+        <Loaded queries={[kpis]} height="h-28">
+          {() => (
+            <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+              {kpis.data?.kpis.map(({ key, ...kpi }) => (
+                <KpiCard key={key} {...kpi} />
+              ))}
+            </div>
+          )}
+        </Loaded>
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <Panel
+            title="Heures par collaborateur"
+            description="Le trait vertical marque les heures dues au contrat."
+            aside={
+              report.data &&
+              hoursRows.length > 0 && (
+                <dl className="flex gap-4 text-sm tabular-nums">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Total</dt>
+                    <dd className="font-medium">
+                      {hours(
+                        hoursRows.reduce((sum, row) => sum + row.worked, 0),
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">
+                      Moyenne / jour
+                    </dt>
+                    <dd className="font-medium">
+                      {hours(report.data.daily_avg)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">
+                      Moyenne / semaine
+                    </dt>
+                    <dd className="font-medium">
+                      {hours(report.data.weekly_avg)}
+                    </dd>
+                  </div>
+                </dl>
+              )
+            }
+          >
+            <Loaded queries={[report, contracts, periodAbsences]}>
+              {() =>
+                hoursRows.length ? (
+                  <MemberHours rows={hoursRows} />
+                ) : (
+                  <p className="py-6 text-center text-sm text-muted-foreground">
+                    Aucun membre sur cette période.
+                  </p>
+                )
+              }
+            </Loaded>
+          </Panel>
+          <Panel title="Points d'attention">
+            <Loaded queries={[report, contracts, periodAbsences, upcoming]}>
+              {() => <AttentionList points={points} />}
+            </Loaded>
+          </Panel>
+        </div>
       </section>
     </div>
   );
