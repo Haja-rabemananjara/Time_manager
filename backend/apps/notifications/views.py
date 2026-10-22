@@ -1,3 +1,5 @@
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -7,8 +9,6 @@ from apps.notifications.selectors import get_notifications
 from apps.notifications.serializers import NotificationSerializer
 from apps.notifications.services import mark_all_as_read, mark_as_read
 from core.pagination import StandardPagination
-from drf_spectacular.utils import extend_schema, inline_serializer
-from rest_framework import serializers
 
 
 class NotificationListView(ListAPIView):
