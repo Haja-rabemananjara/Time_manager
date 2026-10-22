@@ -11,6 +11,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
 from apps.notifications.catalog import render_message
+from apps.notifications.emails import send_notification_email
 from apps.notifications.models import Notification
 
 DEFAULT_CHANNELS = ("in_app", "email")
@@ -51,6 +52,8 @@ def notify(user, type, payload=None, *, channels=None, dedup_key=None):
                 channels=channels,
                 dedup_key=key,
             )
+        if "email" in channels:
+            transaction.on_commit(lambda: send_notification_email(notification))
         return notification, True
     except IntegrityError:
         if idempotent:
