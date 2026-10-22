@@ -39,6 +39,18 @@ class WeekHoursSerializer(serializers.Serializer):
     hours = serializers.FloatField()
 
 
+class ViolationSerializer(serializers.Serializer):
+    rule = serializers.CharField(help_text="Règle dépassée, par exemple daily_max_exceeded.")
+    period_start = serializers.DateField()
+    period_end = serializers.DateField()
+    measured = serializers.FloatField(help_text="Heures mesurées.")
+    limit = serializers.FloatField(help_text="Limite légale, en heures.")
+
+
+class TeamViolationSerializer(ViolationSerializer):
+    user = ReportUserSerializer()
+
+
 class EmployeeReportSerializer(serializers.Serializer):
     user = ReportUserSerializer()
     date_from = serializers.DateField()
@@ -46,6 +58,7 @@ class EmployeeReportSerializer(serializers.Serializer):
     total_hours = serializers.FloatField()
     days = DayHoursSerializer(many=True)
     weeks = WeekHoursSerializer(many=True)
+    violations = ViolationSerializer(many=True)
 
 
 class MemberStatsSerializer(serializers.Serializer):
@@ -62,6 +75,7 @@ class TeamReportSerializer(serializers.Serializer):
     daily_avg = serializers.FloatField(help_text="Moyenne des membres.")
     weekly_avg = serializers.FloatField(help_text="Moyenne des membres.")
     per_member = MemberStatsSerializer(many=True)
+    violations = TeamViolationSerializer(many=True)
 
 
 class GlobalReportParamsSerializer(ReportPeriodSerializer):

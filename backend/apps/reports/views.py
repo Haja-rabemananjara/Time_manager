@@ -6,7 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.reports import kpis, selectors
+from apps.reports import compliance, kpis, selectors
 from apps.reports.serializers import (
     EmployeeReportSerializer,
     GlobalReportParamsSerializer,
@@ -47,6 +47,7 @@ class EmployeeReportView(APIView):
             raise PermissionDenied("Cet employé n'est pas dans vos équipes.")
         date_from, date_to = _period(request)
         report = selectors.employee_hours(employee, date_from, date_to)
+        report["violations"] = compliance.find_violations(employee, date_from, date_to)
         return Response(EmployeeReportSerializer({"user": employee, **report}).data)
 
 
@@ -69,7 +70,13 @@ class TeamReportView(APIView):
             raise PermissionDenied("Vous ne gérez pas cette équipe.")
         date_from, date_to = _period(request)
         report = selectors.team_hours(team, date_from, date_to)
+        report["violations"] = [
+            {"user": member, **violation}
+            for member in selectors.team_members_during(team, date_from, date_to)
+            for violation in compliance.find_violations(member, date_from, date_to)
+        ]
         team_data = {"id": str(team.id), "name": team.name}
+
         return Response(TeamReportSerializer({"team": team_data, **report}).data)
 
 
