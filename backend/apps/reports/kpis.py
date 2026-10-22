@@ -79,13 +79,14 @@ def punctuality_rate(user, start, end):
     return _percent(on_time, counted)
 
 
-def completeness_rate(user, start, end):
-    """% des jours pointés dont tous les pointages ont une entrée ET une sortie.
+def completeness_rate(user, start, end, today=None):
+    """% of recorded days for which all time entries include both a clock-in and a clock-out.
 
-    La journée en cours n'est pas jugée : on ne reproche pas un départ
-    qui n'a pas encore eu lieu.
+    The current day is not evaluated: a departure that has not yet
+    occurred is not counted as a deficiency.
     """
-    today = timezone.now().astimezone(LOCAL_TZ).date()
+    if today is None:
+        today = timezone.now().astimezone(LOCAL_TZ).date()
     complete_by_day = {}
     for clock in _clocks(user, start, end):
         day = clock.clock_in.astimezone(LOCAL_TZ).date()
