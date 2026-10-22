@@ -17,5 +17,14 @@ services:
       timeout: 5s
       retries: 5
 
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: tm-mailhog
+    ports:
+      - "8025:8025"
+      - "1025:1025" 
+    networks:
+      - default
+
 volumes:
   pg_data:
