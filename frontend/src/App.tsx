@@ -13,6 +13,7 @@ import { RequireAuth } from "@/features/auth/RequireAuth";
 import { getCurrentUser, saveTokens } from "@/features/auth/token-storage";
 import { HomePage } from "@/features/home/HomePage";
 import { ManagerPage } from "@/features/manager/ManagerPage";
+import { ReportsPage } from "@/features/reports/ReportsPage";
 import TeamFormPage from "@/features/teams/pages/TeamFormPage";
 import TeamsListPage from "@/features/teams/pages/TeamsListPage";
 import { UsersPage } from "@/features/users/UsersPage";
@@ -82,6 +83,14 @@ function App() {
             element={
               <RequireAuth roles={["admin"]}>
                 <UsersPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/rapports"
+            element={
+              <RequireAuth roles={["manager", "admin"]}>
+                <ReportsPage />
               </RequireAuth>
             }
           />
