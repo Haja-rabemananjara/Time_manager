@@ -52,7 +52,12 @@ export const NAV_SECTIONS: NavSection[] = [
         to: "/utilisateurs",
         roles: ["admin"],
       },
-      { label: "Rapports", icon: BarChart3Icon },
+      {
+        label: "Rapport global",
+        icon: BarChart3Icon,
+        to: "/rapport-global",
+        roles: ["manager"],
+      },
     ],
   },
   {
