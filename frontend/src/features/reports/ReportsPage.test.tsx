@@ -137,4 +137,75 @@ describe("ReportsPage", () => {
     ).toBeInTheDocument();
     expect(mockedFetch).toHaveBeenCalledWith("/v1/teams/");
   });
+  it("adds the weekly chart, the team split and the collaborator table", async () => {
+    auth.role = "manager";
+    const lucas = {
+      id: "u2",
+      email: "l@pb.fr",
+      first_name: "Lucas",
+      last_name: "Martin",
+    };
+    mockedFetch.mockImplementation((path) => {
+      const url = String(path);
+      if (url.startsWith("/v1/teams/")) {
+        return respond({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [{ id: "t1", name: "Support", manager: { id: "u1" } }],
+        });
+      }
+      if (url.startsWith("/v1/reports/team/")) {
+        return respond({
+          team: { id: "t1", name: "Support" },
+          date_from: "",
+          date_to: "",
+          daily_avg: 0,
+          weekly_avg: 0,
+          per_member: [
+            { user: lucas, total_hours: 40, daily_avg: 0, weekly_avg: 0 },
+          ],
+        });
+      }
+      if (url.startsWith("/v1/reports/employee/")) {
+        return respond({
+          user: lucas,
+          total_hours: 40,
+          weeks: [{ week_start: "2026-10-05", hours: 40 }],
+        });
+      }
+      if (url.startsWith("/v1/contracts/") || url.startsWith("/v1/absences/")) {
+        return respond({ count: 0, next: null, previous: null, results: [] });
+      }
+      return respond(REPORT);
+    });
+    const createUrl = vi.fn(() => "blob:report");
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: createUrl,
+      revokeObjectURL: vi.fn(),
+    });
+    const print = vi.spyOn(window, "print").mockImplementation(() => {});
+    render(<ReportsPage />);
+
+    expect(
+      await screen.findByRole("img", {
+        name: /Heures travaillées par semaine, en heures\. Sem\. 41/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar", { name: "Part des heures de Support" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("cell", { name: "Lucas Martin l@pb.fr" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Exporter en CSV/ }));
+    expect(createUrl).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Télécharger le PDF/ }));
+    expect(print).toHaveBeenCalled();
+
+    vi.unstubAllGlobals();
+    print.mockRestore();
+  });
 });
