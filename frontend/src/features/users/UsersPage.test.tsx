@@ -133,4 +133,150 @@ describe("UsersPage", () => {
       await screen.findByRole("heading", { name: "Désactiver Marie Dupont ?" }),
     ).toBeInTheDocument();
   });
+
+  it("deactivates a user once confirmed", async () => {
+    mockedFetch.mockImplementation(async (_path, init) =>
+      init?.method === "DELETE"
+        ? new Response(null, { status: 204 })
+        : json({ count: 1, next: null, previous: null, results: [marie] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Actions pour Marie Dupont" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Désactiver/ }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Désactiver" }),
+    );
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenCalledWith("/v1/users/u1/", {
+        method: "DELETE",
+        body: undefined,
+      }),
+    );
+  });
+
+  it("edits a user without changing the e-mail", async () => {
+    mockedFetch.mockImplementation(async (_path, init) =>
+      init?.method === "PATCH"
+        ? json({ ...marie, phone: "0601020304" })
+        : json({ count: 1, next: null, previous: null, results: [marie] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Actions pour Marie Dupont" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Modifier/ }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Adresse e-mail")).toBeDisabled();
+    await userEvent.type(
+      within(dialog).getByLabelText(/Téléphone/),
+      "0601020304",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: /Enregistrer/ }),
+    );
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenCalledWith(
+        "/v1/users/u1/",
+        expect.objectContaining({ method: "PATCH" }),
+      ),
+    );
+    const body = JSON.parse(
+      mockedFetch.mock.calls.find(([, init]) => init?.method === "PATCH")![1]!
+        .body as string,
+    );
+    expect(body).not.toHaveProperty("email");
+  });
+
+  it("asks the API to sort when a column header is clicked", async () => {
+    mockedFetch.mockImplementation(async () =>
+      json({ count: 1, next: null, previous: null, results: [marie] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    await userEvent.click(screen.getByRole("button", { name: /Nom/ }));
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenLastCalledWith(
+        "/v1/users/?page=1&ordering=-last_name",
+      ),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Statut/ }),
+    );
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenLastCalledWith(
+        "/v1/users/?page=1&ordering=is_active",
+      ),
+    );
+  });
+
+  it("moves to the next page", async () => {
+    mockedFetch.mockImplementation(async () =>
+      json({ count: 30, next: "page=2", previous: null, results: [marie] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    await userEvent.click(screen.getByRole("button", { name: /suivante/i }));
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenLastCalledWith(
+        "/v1/users/?page=2&ordering=last_name",
+      ),
+    );
+  });
+  it("shows counters and filters the list by role", async () => {
+    const paul: User = {
+      ...marie,
+      id: "u2",
+      email: "paul.martin@primebank.fr",
+      first_name: "Paul",
+      last_name: "Martin",
+      role: "manager",
+      is_active: false,
+    };
+    mockedFetch.mockResolvedValue(
+      json({ count: 2, next: null, previous: null, results: [marie, paul] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+
+    expect(screen.getByText("Comptes désactivés")).toBeInTheDocument();
+    expect(
+      screen.getByText("2 utilisateurs affichés sur 2"),
+    ).toBeInTheDocument();
+
+    const filters = screen.getByRole("group", { name: "Filtrer par rôle" });
+    await userEvent.click(
+      within(filters).getByRole("button", { name: /Managers/ }),
+    );
+    expect(screen.queryByText("Marie Dupont")).not.toBeInTheDocument();
+    expect(screen.getByText("Paul Martin")).toBeInTheDocument();
+    expect(
+      within(filters).getByRole("button", { name: /Managers/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    await userEvent.click(
+      within(filters).getByRole("button", { name: /Admins/ }),
+    );
+    expect(screen.getByText("Aucun résultat")).toBeInTheDocument();
+  });
+
+  it("warns that counters only cover the loaded page", async () => {
+    mockedFetch.mockResolvedValue(
+      json({ count: 30, next: "page=2", previous: null, results: [marie] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    expect(screen.getAllByText("Sur cette page")).toHaveLength(3);
+    expect(
+      screen.getByText(/1 utilisateur affiché sur 30 · page 1 sur 2/),
+    ).toBeInTheDocument();
+  });
 });

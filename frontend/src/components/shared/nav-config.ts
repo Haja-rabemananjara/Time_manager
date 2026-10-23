@@ -16,6 +16,8 @@ export type NavItem = {
   icon: LucideIcon;
   /** Route of the page. Items without a route are announced as "coming soon". */
   to?: string;
+  /** Roles that see this item. Leave empty for everyone who sees the section. */
+  roles?: Role[];
 };
 
 export type NavSection = {
@@ -31,15 +33,25 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: "Tableau de bord", icon: LayoutGridIcon, to: "/accueil" },
       { label: "Mes pointages", icon: ClockIcon },
-      { label: "Planning", icon: CalendarDaysIcon },
+      { label: "Planning", icon: CalendarDaysIcon, to: "/planning" },
     ],
   },
   {
     label: "Gestion",
     roles: ["manager", "admin"],
     items: [
-      { label: "Mon équipe", icon: UsersRoundIcon, to: "/manager" },
-      { label: "Utilisateurs", icon: UsersIcon, to: "/utilisateurs" },
+      {
+        label: "Mon équipe",
+        icon: UsersRoundIcon,
+        to: "/manager",
+        roles: ["manager"],
+      },
+      {
+        label: "Utilisateurs",
+        icon: UsersIcon,
+        to: "/utilisateurs",
+        roles: ["admin"],
+      },
       { label: "Rapports", icon: BarChart3Icon },
     ],
   },
@@ -49,10 +61,17 @@ export const NAV_SECTIONS: NavSection[] = [
   },
 ];
 
+const allows = (roles: Role[] | undefined, role: Role) =>
+  !roles || roles.includes(role);
+
+/** Sections and items visible to a role; empty sections are dropped. */
 export function sectionsForRole(role: Role): NavSection[] {
-  return NAV_SECTIONS.filter(
-    (section) => !section.roles || section.roles.includes(role),
-  );
+  return NAV_SECTIONS.filter((section) => allows(section.roles, role))
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => allows(item.roles, role)),
+    }))
+    .filter((section) => section.items.length > 0);
 }
 
 /** Title shown in the top bar for the current address. */

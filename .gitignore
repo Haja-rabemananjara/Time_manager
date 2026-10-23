@@ -31,6 +31,7 @@ htmlcov/
 frontend/coverage/
 .pytest_cache/
 .ruff_cache/
+frontend/.prettierignore
 
 # Generated OpenAPI schema
 schema.yml

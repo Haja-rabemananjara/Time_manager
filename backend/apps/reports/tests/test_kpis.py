@@ -1,0 +1,133 @@
+"""KPI calculations based on fixed datasets.
+
+Reference week: Monday, January 5 to Friday, January 9, 2026.
+35-hour contract (7 hours per day), scheduled hours 9:00 - 16:00 daily (7 hours).
+
+    Day       Arrival  Departure  Note
+    Monday    9:05     16:00      On time, complete
+    Tuesday   9:20     16:00      20 min late, complete
+    Wednesday 8:45     16:00      15 min early, complete
+    Thursday  9:00     -          On time, incomplete time log
+    Friday    -        -          Scheduled but no time logged
+"""
+
+import datetime
+
+import pytest
+
+from apps.clocks.models import Clock
+from apps.clocks.selectors import LOCAL_TZ
+from apps.reports import kpis
+from apps.schedules.models import Schedule
+from apps.users.models import WorkContract
+from apps.users.tests.factories import ManagerFactory, UserFactory
+
+pytestmark = pytest.mark.django_db
+
+MONDAY = datetime.date(2026, 1, 5)
+FRIDAY = MONDAY + datetime.timedelta(days=4)
+
+
+@pytest.fixture(autouse=True)
+def fast_hasher(settings):
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
+def at(day, hour, minute=0):
+    return datetime.datetime.combine(day, datetime.time(hour, minute), tzinfo=LOCAL_TZ)
+
+
+def plan(user, day, kind=Schedule.Type.WORK):
+    Schedule.objects.create(
+        user=user,
+        created_by=ManagerFactory(),
+        date=day,
+        planned_start=datetime.time(9, 0),
+        planned_end=datetime.time(16, 0),
+        type=kind,
+    )
+
+
+def clock(user, day, arrival, departure=None, **extra):
+    return Clock.objects.create(
+        user=user,
+        clock_in=at(day, *arrival),
+        clock_out=at(day, *departure) if departure else None,
+        work_mode="office",
+        **extra,
+    )
+
+
+@pytest.fixture
+def week():
+    user = UserFactory()
+    WorkContract.objects.create(user=user, start_date=MONDAY, weekly_hours=35)
+    for offset in range(5):
+        plan(user, MONDAY + datetime.timedelta(days=offset))
+    day = MONDAY
+    clock(user, day, (9, 5), (16, 0))
+    clock(user, day + datetime.timedelta(days=1), (9, 20), (16, 0))
+    clock(user, day + datetime.timedelta(days=2), (8, 45), (16, 0))
+    clock(user, day + datetime.timedelta(days=3), (9, 0), status=Clock.Status.INCOMPLETE)
+    return user
+
+
+def test_punctuality_rate(week):
+    assert kpis.punctuality_rate(week, MONDAY, FRIDAY) == 50.0
+
+
+def test_completeness_rate(week):
+    assert kpis.completeness_rate(week, MONDAY, FRIDAY) == 75.0
+
+
+def test_hours_balance(week):
+    assert kpis.hours_balance(week, MONDAY, FRIDAY) == -14.2
+
+
+def test_planning_compliance(week):
+    assert kpis.planning_compliance(week, MONDAY, FRIDAY) == 58.8
+
+
+def test_leave_and_weekend_are_not_due():
+    user = UserFactory()
+    WorkContract.objects.create(user=user, start_date=MONDAY, weekly_hours=35)
+    clock(user, MONDAY, (9, 0), (16, 0))
+    plan(user, MONDAY + datetime.timedelta(days=1), kind=Schedule.Type.LEAVE)
+    assert kpis.hours_balance(user, MONDAY, MONDAY + datetime.timedelta(days=1)) == 0.0
+    saturday = MONDAY + datetime.timedelta(days=5)
+    assert kpis.hours_balance(user, saturday, saturday + datetime.timedelta(days=1)) == 0.0
+
+
+def test_today_is_not_judged_on_completeness():
+    user = UserFactory()
+    clock(user, MONDAY, (9, 0))
+    assert kpis.completeness_rate(user, MONDAY, FRIDAY, today=MONDAY) is None
+
+
+def test_only_today_is_skipped():
+    user = UserFactory()
+    clock(user, MONDAY, (9, 0), (17, 0))
+    tuesday = MONDAY + datetime.timedelta(days=1)
+    clock(user, tuesday, (9, 0))
+    assert kpis.completeness_rate(user, MONDAY, FRIDAY, today=tuesday) == 100.0
+
+
+def test_no_data_gives_none():
+    user = UserFactory()
+    for kpi in kpis.KPI_REGISTRY.values():
+        assert kpi["fn"](user, MONDAY, FRIDAY) is None
+
+
+@pytest.mark.parametrize(
+    ("current", "previous", "expected"),
+    [(80.0, 70.0, "up"), (70.0, 80.0, "down"), (80.0, 79.8, "flat"), (80.0, None, "flat")],
+)
+def test_trend(current, previous, expected):
+    assert kpis._trend(current, previous) == expected
+
+
+def test_team_value_is_the_mean_of_members_with_data(week):
+    report = kpis.global_report([week, UserFactory()], MONDAY, FRIDAY)
+    punctuality = next(kpi for kpi in report if kpi["key"] == "punctuality")
+    assert punctuality["value"] == 50.0
+    assert punctuality["trend"] == "flat"

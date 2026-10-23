@@ -10,6 +10,14 @@ export default defineConfig({
       "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
+  server: {
+    proxy: {
+      "/api": {
+        target: process.env.VITE_PROXY_TARGET ?? "http://localhost",
+        changeOrigin: true,
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     globals: true,
@@ -23,6 +31,8 @@ export default defineConfig({
         "src/main.tsx",
         "src/test/**",
         "src/**/*.d.ts",
+        "src/features/dashboard/types.ts",
+        "src/lib/utils.ts",
       ],
       thresholds: { lines: 80 },
     },

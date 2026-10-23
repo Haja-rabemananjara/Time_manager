@@ -71,7 +71,7 @@ describe("AppLayout", () => {
     expect(screen.queryByText("Mon équipe")).not.toBeInTheDocument();
   });
 
-  it("shows the management section to managers", () => {
+  it("shows the team page, not the users page, to managers", () => {
     renderLayout("manager", "/manager");
     const nav = screen.getByRole("navigation", {
       name: "Navigation principale",
@@ -79,6 +79,22 @@ describe("AppLayout", () => {
     expect(
       within(nav).getByRole("link", { name: "Mon équipe" }),
     ).toBeInTheDocument();
+    expect(
+      within(nav).queryByRole("link", { name: "Utilisateurs" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the users page, not the team page, to admins", () => {
+    renderLayout("admin");
+    const nav = screen.getByRole("navigation", {
+      name: "Navigation principale",
+    });
+    expect(
+      within(nav).getByRole("link", { name: "Utilisateurs" }),
+    ).toBeInTheDocument();
+    expect(
+      within(nav).queryByRole("link", { name: "Mon équipe" }),
+    ).not.toBeInTheDocument();
   });
 
   it("announces pages that are not ready yet", () => {
