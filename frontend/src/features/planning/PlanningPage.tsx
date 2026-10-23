@@ -13,6 +13,7 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { LiquidOrb } from "@/components/shared/LiquidOrb";
+import { SegmentedControl } from "@/components/shared/SegmentedControl";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
@@ -54,43 +55,6 @@ type Mode = "week" | "day";
 
 /** Primary actions and selected states use the near-black green of the logo. */
 const INK = "bg-ink text-background hover:bg-ink/90";
-
-function Segmented<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="inline-flex rounded-lg border border-border bg-muted/60 p-0.5"
-    >
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-          className={cn(
-            "rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-            value === option.value
-              ? "bg-card text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function Loading() {
   return (
@@ -417,7 +381,7 @@ export function PlanningPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canPlan && (
-            <Segmented
+            <SegmentedControl
               label="Vue du planning"
               value={view}
               onChange={changeView}
@@ -507,7 +471,7 @@ export function PlanningPage() {
           </Popover>
         </div>
         <div className="sm:ml-auto">
-          <Segmented
+          <SegmentedControl
             label="Affichage"
             value={mode}
             onChange={setMode}
