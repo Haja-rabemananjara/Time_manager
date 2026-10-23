@@ -1,11 +1,7 @@
 import type { Role } from "@/features/auth/jwt";
 
-export type Pole =
-  | "technical"
-  | "customer_support"
-  | "compliance"
-  | "marketing"
-  | "research_development";
+export type Pole = "it" | "finance" | "hr" | "operations" | "customer_service";
+
 
 /** A user as returned by GET /api/v1/users/ (see backend UserSerializer). */
 export type User = {
@@ -29,12 +25,13 @@ export type Page<T> = {
 };
 
 export const POLE_LABELS: Record<Pole, string> = {
-  technical: "Technique",
-  customer_support: "Support client",
-  compliance: "Conformité",
-  marketing: "Marketing",
-  research_development: "R&D",
+  it: "IT",
+  finance: "Finance",
+  hr: "Ressources humaines",
+  operations: "Opérations",
+  customer_service: "Service client",
 };
+
 
 export const PAGE_SIZE = 25;
 
