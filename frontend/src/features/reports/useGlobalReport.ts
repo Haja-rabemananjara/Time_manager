@@ -8,17 +8,15 @@ interface State {
   error: string | null;
 }
 
+const IDLE: State = { data: null, isLoading: false, error: null };
+
 export function useGlobalReport(from: string, to: string, enabled = true): State {
-  const [state, setState] = useState<State>({ data: null, isLoading: enabled, error: null });
+  const [state, setState] = useState<State>({ data: null, isLoading: true, error: null });
 
   useEffect(() => {
-    if (!enabled) {
-      setState({ data: null, isLoading: false, error: null });
-      return;
-    }
+    if (!enabled) return;
 
     const ctrl = new AbortController();
-    setState((s) => ({ ...s, isLoading: true, error: null }));
 
     fetchGlobalReport(from, to, ctrl.signal)
       .then((data) => {
@@ -33,5 +31,5 @@ export function useGlobalReport(from: string, to: string, enabled = true): State
     return () => ctrl.abort();
   }, [from, to, enabled]);
 
-  return state;
+  return enabled ? state : IDLE;
 }
