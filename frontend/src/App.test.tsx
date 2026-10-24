@@ -13,6 +13,20 @@ import {
 import App from "./App";
 import { fakeToken } from "./test/fake-token";
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+vi.mock("@/components/shared/notifications/api", () => ({
+  fetchNotifications: vi.fn().mockResolvedValue({
+    count: 0,
+    next: null,
+    previous: null,
+    results: [],
+  }),
+  fetchUnreadCount: vi.fn().mockResolvedValue(0),
+  markNotificationRead: vi.fn(),
+  markAllNotificationsRead: vi.fn(),
+}));
+
 const me = {
   id: "u1",
   email: "lauren@primebank.fr",
@@ -46,7 +60,14 @@ function fakeBackend(url: string) {
 
 function openAt(path: string) {
   window.history.pushState({}, "", path);
-  return render(<App />);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <App />
+    </QueryClientProvider>,
+  );
 }
 
 describe("App routes", () => {

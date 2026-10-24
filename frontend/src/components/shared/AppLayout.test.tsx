@@ -9,6 +9,20 @@ import { fakeToken } from "@/test/fake-token";
 import { AppLayout } from "./AppLayout";
 import { initialsFromEmail, titleForPath } from "./nav-config";
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+vi.mock("@/components/shared/notifications/api", () => ({
+  fetchNotifications: vi.fn().mockResolvedValue({
+    count: 0,
+    next: null,
+    previous: null,
+    results: [],
+  }),
+  fetchUnreadCount: vi.fn().mockResolvedValue(0),
+  markNotificationRead: vi.fn(),
+  markAllNotificationsRead: vi.fn(),
+}));
+
 function renderLayout(role?: Role, path = "/accueil") {
   if (role) {
     sessionStorage.setItem(
@@ -16,16 +30,21 @@ function renderLayout(role?: Role, path = "/accueil") {
       fakeToken(role, "marie.dupont@primebank.fr"),
     );
   }
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/connexion" element={<p>Page de connexion</p>} />
-        <Route element={<AppLayout />}>
-          <Route path="/accueil" element={<p>Contenu accueil</p>} />
-          <Route path="/manager" element={<p>Contenu équipe</p>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/connexion" element={<p>Page de connexion</p>} />
+          <Route element={<AppLayout />}>
+            <Route path="/accueil" element={<p>Contenu accueil</p>} />
+            <Route path="/manager" element={<p>Contenu équipe</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 

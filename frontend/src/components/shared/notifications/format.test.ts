@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+
+import { badgeText, timeAgo } from "./format";
+
+const NOW = new Date("2026-10-24T12:00:00Z");
+
+describe("timeAgo", () => {
+  it("says 'À l'instant' under a minute", () => {
+    expect(timeAgo("2026-10-24T11:59:30Z", NOW)).toBe("À l'instant");
+  });
+
+  it("uses minutes, hours then days", () => {
+    expect(timeAgo("2026-10-24T11:55:00Z", NOW)).toBe("Il y a 5 min");
+    expect(timeAgo("2026-10-24T09:00:00Z", NOW)).toBe("Il y a 3 h");
+    expect(timeAgo("2026-10-21T12:00:00Z", NOW)).toBe("Il y a 3 j");
+  });
+
+  it("never goes negative when the clock is slightly off", () => {
+    expect(timeAgo("2026-10-24T12:00:30Z", NOW)).toBe("À l'instant");
+  });
+});
+
+describe("badgeText", () => {
+  it("shows the number, capped at 99+", () => {
+    expect(badgeText(3)).toBe("3");
+    expect(badgeText(99)).toBe("99");
+    expect(badgeText(100)).toBe("99+");
+  });
+});
