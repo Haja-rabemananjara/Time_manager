@@ -1,72 +1,79 @@
-import type { ReactNode } from 'react';
+import {
+  MinusIcon,
+  TrendingDownIcon,
+  TrendingUpIcon,
+  type LucideIcon,
+} from "lucide-react";
 
-export type KpiStatus = 'good' | 'warning' | 'critical' | 'neutral';
+import { cn } from "@/lib/utils";
 
-export interface KpiCardProps {
+export type KpiTrend = "up" | "down" | "flat";
+
+export type KpiCardProps = {
   label: string;
+  /** `null` when the period has not enough data. */
   value: number | null;
-  format?: (v: number) => string;
-  delta?: number | null;
-  formatDelta?: (v: number) => string;
-  higherIsBetter?: boolean;
-  status?: KpiStatus;
-  description?: string;
-  icon?: ReactNode;
-  isLoading?: boolean;
-  error?: string | null;
-}
-
-const STATUS_LABEL: Record<KpiStatus, string> = {
-  good: 'Bon',
-  warning: 'À surveiller',
-  critical: 'Critique',
-  neutral: 'Neutre',
+  unit: string;
+  trend: KpiTrend;
 };
 
-export function KpiCard({
-  label,
-  value,
-  format = (v) => String(v),
-  delta = null,
-  formatDelta = (v) => v.toLocaleString('fr-FR'),
-  higherIsBetter = true,
-  status = 'neutral',
-  description,
-  icon,
-  isLoading = false,
-  error = null,
-}: KpiCardProps) {
-  const titleId = `kpi-${label.replace(/\s+/g, '-').toLowerCase()}`;
+const TRENDS: Record<
+  KpiTrend,
+  { label: string; icon: LucideIcon; className: string }
+> = {
+  up: {
+    label: "En hausse",
+    icon: TrendingUpIcon,
+    className: "bg-success-soft text-success",
+  },
+  down: {
+    label: "En baisse",
+    icon: TrendingDownIcon,
+    className: "bg-danger-soft text-danger",
+  },
+  flat: {
+    label: "Stable",
+    icon: MinusIcon,
+    className: "bg-muted text-muted-foreground",
+  },
+};
+
+/** Keeps the number and its unit on the same line. */
+const NBSP = String.fromCharCode(0xa0);
+
+const NUMBER_FORMAT = new Intl.NumberFormat("fr-FR", {
+  maximumFractionDigits: 1,
+});
+
+/** Generic KPI tile, driven only by the API payload. */
+export function KpiCard({ label, value, unit, trend }: KpiCardProps) {
+  const { label: trendLabel, icon: TrendIcon, className } = TRENDS[trend];
 
   return (
-    <section
-      className={`kpi-card kpi-card--${status}`}
-      aria-labelledby={titleId}
-      aria-busy={isLoading}
-    >
-      <h3 id={titleId} className="kpi-card__label">
-        {icon && <span aria-hidden="true">{icon}</span>} {label}
-      </h3>
-
-      {isLoading && <p role="status">Chargement…</p>}
-      {!isLoading && error && <p role="alert">{error}</p>}
-
-      {!isLoading && !error && (
-        <>
-          <p className="kpi-card__value">{value === null ? 'N/A' : format(value)}</p>
-          <p className="kpi-card__status">{STATUS_LABEL[status]}</p>
-
-          {delta !== null && delta !== 0 && (
-            <p className="kpi-card__delta">
-              <span aria-hidden="true">{delta > 0 ? '▲' : '▼'}</span>{' '}
-              {delta > 0 ? 'Hausse' : 'Baisse'} de {formatDelta(Math.abs(delta))} vs période précédente
-              {(delta > 0) === higherIsBetter ? ' (favorable)' : ' (défavorable)'}
-            </p>
+    <article className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-4 shadow-soft sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm text-muted-foreground">{label}</h2>
+        <span
+          className={cn(
+            "inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium",
+            className,
           )}
-
-          {description && <p className="kpi-card__desc">{description}</p>}
-        </>
-      )}
-    </section>
+        >
+          <TrendIcon className="size-3" aria-hidden />
+          {trendLabel}
+          <span className="sr-only"> par rapport à la période précédente</span>
+        </span>
+      </div>
+      <p className="text-2xl font-semibold tracking-tight tabular-nums">
+        {value === null ? (
+          <>
+            <span aria-hidden>–</span>
+            <span className="sr-only">Pas assez de données</span>
+          </>
+        ) : (
+          `${NUMBER_FORMAT.format(value)}${NBSP}${unit}`
+        )}
+      </p>
+    </article>
   );
 }
