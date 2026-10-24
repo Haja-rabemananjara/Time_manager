@@ -32,7 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ROLE_LABELS } from "@/features/auth/jwt";
+import { ROLE_LABELS, type Role } from "@/features/auth/jwt";
 import { getCurrentUser } from "@/features/auth/token-storage";
 
 import { SortableHead } from "./components/SortableHead";
@@ -56,12 +56,40 @@ import {
   type User,
 } from "./types";
 
+type RoleFilter = Role | "all";
+
+const ROLE_FILTERS: { value: RoleFilter; label: string }[] = [
+  { value: "all", label: "Tous" },
+  { value: "admin", label: "Admins" },
+  { value: "manager", label: "Managers" },
+  { value: "employee", label: "Employés" },
+];
+
+function StatTile({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: number;
+  hint?: string;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-card p-4 shadow-soft sm:p-5">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
 /** Users list with creation, edition and deactivation (issue #42). */
 export function UsersPage() {
   const actor = getCurrentUser();
   const isAdmin = actor?.role === "admin";
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
   const { state, reload } = useUsers(page, toOrdering(sort));
   const actions = useUserActions();
@@ -70,16 +98,40 @@ export function UsersPage() {
   const [editing, setEditing] = useState<User | null>(null);
   const [toToggle, setToToggle] = useState<User | null>(null);
 
+  const loaded = useMemo(
+    () => (state.status === "ready" ? state.page.results : []),
+    [state],
+  );
+
   const users = useMemo(() => {
-    if (state.status !== "ready") return [];
     const query = search.trim().toLowerCase();
-    const matching = query
-      ? state.page.results.filter((user) =>
-          `${fullName(user)} ${user.email}`.toLowerCase().includes(query),
-        )
-      : state.page.results;
+    const matching = loaded.filter(
+      (user) =>
+        (roleFilter === "all" || user.role === roleFilter) &&
+        (!query ||
+          `${fullName(user)} ${user.email}`.toLowerCase().includes(query)),
+    );
     return sortUsers(matching, sort);
-  }, [state, search, sort]);
+  }, [loaded, search, roleFilter, sort]);
+
+  const roleCounts = useMemo(() => {
+    const counts: Record<RoleFilter, number> = {
+      all: loaded.length,
+      admin: 0,
+      manager: 0,
+      employee: 0,
+    };
+    for (const user of loaded) counts[user.role] += 1;
+    return counts;
+  }, [loaded]);
+
+  const activeCount = loaded.filter((user) => user.is_active).length;
+  const isFiltered = Boolean(search.trim()) || roleFilter !== "all";
+  // Counters cover the loaded page only (25 accounts at most).
+  const partial =
+    state.status === "ready" && state.page.count > loaded.length
+      ? "Sur cette page"
+      : undefined;
 
   function changeSort(column: SortKey) {
     setSort((current) => nextSort(current, column));
@@ -139,7 +191,12 @@ export function UsersPage() {
     <div className="mx-auto max-w-6xl">
       <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Utilisateurs</h1>
+          <p className="text-sm text-muted-foreground">
+            Gestion des accès et des équipes
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">
+            Utilisateurs
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isAdmin
               ? "Tous les comptes PrimeBank."
@@ -152,9 +209,26 @@ export function UsersPage() {
         </Button>
       </header>
 
+      {state.status === "ready" && (
+        <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <StatTile label="Utilisateurs" value={state.page.count} />
+          <StatTile label="Actifs" value={activeCount} hint={partial} />
+          <StatTile
+            label="Comptes désactivés"
+            value={loaded.length - activeCount}
+            hint={partial}
+          />
+          <StatTile
+            label="Managers"
+            value={roleCounts.manager}
+            hint={partial}
+          />
+        </div>
+      )}
+
       <section className="rounded-xl border border-border bg-card shadow-soft">
-        <div className="flex items-center gap-3 border-b border-border p-4">
-          <div className="relative w-full max-w-xs">
+        <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center">
+          <div className="relative w-full lg:max-w-xs">
             <SearchIcon
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
@@ -169,9 +243,39 @@ export function UsersPage() {
             />
           </div>
           {state.status === "ready" && (
-            <p className="ml-auto hidden text-sm whitespace-nowrap text-muted-foreground sm:block">
-              {state.page.count} compte{state.page.count > 1 ? "s" : ""}
-            </p>
+            <div
+              role="group"
+              aria-label="Filtrer par rôle"
+              className="flex flex-wrap gap-2 lg:ml-auto"
+            >
+              {ROLE_FILTERS.map(({ value, label }) => {
+                const selected = roleFilter === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setRoleFilter(value)}
+                    className={
+                      selected
+                        ? "inline-flex h-8 items-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring bg-foreground px-3 text-sm font-medium text-background"
+                        : "inline-flex h-8 items-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring border border-border bg-card px-3 text-sm text-foreground hover:bg-surface-alt"
+                    }
+                  >
+                    {label}
+                    <span
+                      className={
+                        selected
+                          ? "text-xs tabular-nums opacity-70"
+                          : "text-xs tabular-nums text-muted-foreground"
+                      }
+                    >
+                      {roleCounts[value]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
 
@@ -211,14 +315,16 @@ export function UsersPage() {
               <UsersIcon className="size-5" aria-hidden />
             </span>
             <p className="mt-3 font-medium">
-              {search ? "Aucun résultat" : "Aucun utilisateur pour l'instant"}
+              {isFiltered
+                ? "Aucun résultat"
+                : "Aucun utilisateur pour l'instant"}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              {search
-                ? "Essayez un autre nom ou une autre adresse e-mail."
+              {isFiltered
+                ? "Essayez un autre nom, une autre adresse e-mail ou un autre rôle."
                 : "Ajoutez un premier collaborateur pour commencer."}
             </p>
-            {!search && (
+            {!isFiltered && (
               <Button className="mt-4" onClick={openCreate}>
                 <PlusIcon aria-hidden />
                 Ajouter un utilisateur
@@ -342,13 +448,15 @@ export function UsersPage() {
           </Table>
         )}
 
-        {state.status === "ready" && pageCount > 1 && (
+        {state.status === "ready" && users.length > 0 && (
           <nav
             aria-label="Pagination"
             className="flex items-center justify-end gap-2 border-t border-border p-3"
           >
             <p className="mr-auto text-sm text-muted-foreground">
-              Page {page} sur {pageCount}
+              {users.length} utilisateur{users.length > 1 ? "s" : ""} affiché
+              {users.length > 1 ? "s" : ""} sur {state.page.count}
+              {pageCount > 1 && ` · page ${page} sur ${pageCount}`}
             </p>
             <Button
               variant="outline"

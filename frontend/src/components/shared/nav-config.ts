@@ -33,7 +33,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: "Tableau de bord", icon: LayoutGridIcon, to: "/accueil" },
       { label: "Mes pointages", icon: ClockIcon },
-      { label: "Planning", icon: CalendarDaysIcon },
+      { label: "Planning", icon: CalendarDaysIcon, to: "/planning" },
     ],
   },
   {
@@ -52,7 +52,12 @@ export const NAV_SECTIONS: NavSection[] = [
         to: "/utilisateurs",
         roles: ["admin"],
       },
-      { label: "Rapports", icon: BarChart3Icon },
+      {
+        label: "Rapports",
+        icon: BarChart3Icon,
+        to: "/rapports",
+        roles: ["manager", "admin"],
+      },
     ],
   },
   {

@@ -1,0 +1,101 @@
+# pyright: reportAttributeAccessIssue=false
+
+from unittest.mock import patch
+
+from django.test import TestCase
+
+from apps.notifications.catalog import MESSAGES, render_message
+from apps.notifications.models import Notification
+from apps.notifications.services import mark_all_as_read, mark_as_read, notify
+from apps.users.tests.factories import UserFactory
+
+PAYLOADS = {
+    "account_created": {},
+    "correction_submitted": {"employee_name": "Jean Dupont"},
+    "correction_decided": {"date": "2026-10-22", "decision": "approuvée"},
+    "compliance_alert": {"detail": "11h travaillées"},
+    "role_changed": {"role": "manager"},
+    "team_changed": {"team_name": "Support"},
+}
+
+
+class CatalogTests(TestCase):
+    def test_every_catalog_type_renders(self):
+        """Each type in the catalog produces a non-empty title and body."""
+        for type_ in MESSAGES:
+            title, body = render_message(type_, PAYLOADS[type_])
+            self.assertTrue(title)
+            self.assertTrue(body)
+            self.assertNotIn("{", body)
+
+    def test_unknown_type_raises(self):
+        with self.assertRaises(ValueError):
+            render_message("type_inexistant", {})
+
+    def test_missing_payload_key_raises(self):
+        with self.assertRaises(ValueError):
+            render_message("role_changed", {})
+
+
+class NotifyTests(TestCase):
+    def setUp(self):
+        self.user = UserFactory()
+
+    def test_notify_creates_notification(self):
+        notification, created = notify(self.user, "role_changed", {"role": "manager"})
+        self.assertTrue(created)
+        self.assertEqual(notification.user, self.user)
+        self.assertIsNone(notification.read_at)
+        self.assertEqual(notification.channels, ["in_app", "email"])
+
+    def test_notify_accepts_custom_channels(self):
+        notification, _ = notify(
+            self.user, "compliance_alert", {"detail": "11h"}, channels=["push"]
+        )
+        self.assertEqual(notification.channels, ["push"])
+
+    def test_dedup_key_makes_notify_idempotent(self):
+        """Second call with the same key: no new line."""
+        first, c1 = notify(self.user, "role_changed", {"role": "manager"}, dedup_key="k1")
+        second, c2 = notify(self.user, "role_changed", {"role": "manager"}, dedup_key="k1")
+
+        self.assertTrue(c1)
+        self.assertFalse(c2)
+        self.assertEqual(first.id, second.id)
+        self.assertEqual(Notification.objects.count(), 1)
+
+    def test_without_dedup_key_each_call_creates_a_row(self):
+        notify(self.user, "role_changed", {"role": "manager"})
+        notify(self.user, "role_changed", {"role": "admin"})
+        self.assertEqual(Notification.objects.count(), 2)
+
+    @patch("apps.notifications.services.uuid.uuid4")
+    def test_unexpected_integrity_error_is_reraised(self, mock_uuid):
+        """Une collision hors dedup volontaire ne doit pas être avalée."""
+        mock_uuid.return_value.hex = "collision"
+        notify(self.user, "role_changed", {"role": "manager"})
+        with self.assertRaises(Exception):
+            notify(self.user, "role_changed", {"role": "admin"})
+
+
+class MarkAsReadTests(TestCase):
+    def setUp(self):
+        self.user = UserFactory()
+
+    def test_mark_as_read_sets_date(self):
+        notification, _ = notify(self.user, "role_changed", {"role": "manager"})
+        updated = mark_as_read(self.user, notification.id)
+        self.assertIsNotNone(updated.read_at)
+
+    def test_mark_as_read_is_idempotent(self):
+        """Marking twice does not shift the playback timestamp."""
+        notification, _ = notify(self.user, "role_changed", {"role": "manager"})
+        first = mark_as_read(self.user, notification.id).read_at
+        second = mark_as_read(self.user, notification.id).read_at
+        self.assertEqual(first, second)
+
+    def test_mark_all_as_read_returns_count(self):
+        notify(self.user, "role_changed", {"role": "manager"})
+        notify(self.user, "team_changed", {"team_name": "Support"})
+        self.assertEqual(mark_all_as_read(self.user), 2)
+        self.assertEqual(mark_all_as_read(self.user), 0)
