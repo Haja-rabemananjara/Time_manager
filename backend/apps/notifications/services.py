@@ -13,6 +13,7 @@ from rest_framework.exceptions import NotFound
 from apps.notifications.catalog import render_message
 from apps.notifications.emails import send_notification_email
 from apps.notifications.models import Notification
+from apps.notifications.push import PUSH_TYPES, send_push
 
 DEFAULT_CHANNELS = ("in_app", "email")
 
@@ -35,9 +36,9 @@ def notify(user, type, payload=None, *, channels=None, dedup_key=None):
     """
     payload = payload or {}
     channels = list(channels) if channels is not None else list(DEFAULT_CHANNELS)
-
+    if type in PUSH_TYPES and "push" not in channels:
+        channels.append("push")
     title, body = render_message(type, payload)
-
     idempotent = dedup_key is not None
     key = dedup_key if idempotent else uuid.uuid4().hex
 
@@ -54,6 +55,8 @@ def notify(user, type, payload=None, *, channels=None, dedup_key=None):
             )
         if "email" in channels:
             transaction.on_commit(lambda: send_notification_email(notification))
+        if "push" in channels:
+            transaction.on_commit(lambda: send_push(notification))
         return notification, True
     except IntegrityError:
         if idempotent:

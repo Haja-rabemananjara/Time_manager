@@ -6,8 +6,8 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.notifications.models import PushSubscription
-from apps.users.tests.factories import UserFactory
 from apps.notifications.services import notify
+from apps.users.tests.factories import UserFactory
 
 PAYLOAD = {
     "endpoint": "https://push.example.com/abc",
@@ -77,6 +77,7 @@ class PushPublicKeyTests(APITestCase):
     @override_settings(VAPID_PUBLIC_KEY="")
     def test_returns_503_when_push_is_not_configured(self):
         self.assertEqual(self.client.get(self.url).status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+
 
 class ModelStrTests(APITestCase):
     def test_str_of_notification_and_subscription(self):
