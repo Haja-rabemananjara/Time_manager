@@ -8,15 +8,14 @@ from rest_framework.views import APIView
 from apps.notifications.models import PushSubscription
 
 
+class PushKeysSerializer(serializers.Serializer):
+    p256dh = serializers.CharField(max_length=255)
+    auth = serializers.CharField(max_length=255)
+
+
 class SubscribeSerializer(serializers.Serializer):
     endpoint = serializers.URLField(max_length=500)
-    keys = inline_serializer(
-        name="PushKeys",
-        fields={
-            "p256dh": serializers.CharField(max_length=255),
-            "auth": serializers.CharField(max_length=255),
-        },
-    )
+    keys = PushKeysSerializer()
 
 
 class UnsubscribeSerializer(serializers.Serializer):
