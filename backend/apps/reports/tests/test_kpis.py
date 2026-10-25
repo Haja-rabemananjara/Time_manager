@@ -77,7 +77,7 @@ def test_punctuality_rate(week):
 
 
 def test_completeness_rate(week):
-    assert kpis.completeness_rate(week, MONDAY, FRIDAY) == 75.0
+    assert kpis.completeness_rate(week, MONDAY, FRIDAY) == 60.0
 
 
 def test_hours_balance(week):
@@ -100,14 +100,17 @@ def test_leave_and_weekend_are_not_due():
 
 def test_today_is_not_judged_on_completeness():
     user = UserFactory()
+    plan(user, MONDAY)
     clock(user, MONDAY, (9, 0))
     assert kpis.completeness_rate(user, MONDAY, FRIDAY, today=MONDAY) is None
 
 
 def test_only_today_is_skipped():
     user = UserFactory()
-    clock(user, MONDAY, (9, 0), (17, 0))
     tuesday = MONDAY + datetime.timedelta(days=1)
+    plan(user, MONDAY)
+    plan(user, tuesday)
+    clock(user, MONDAY, (9, 0), (17, 0))
     clock(user, tuesday, (9, 0))
     assert kpis.completeness_rate(user, MONDAY, FRIDAY, today=tuesday) == 100.0
 

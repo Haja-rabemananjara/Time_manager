@@ -19,7 +19,7 @@ const marie: User = {
   last_name: "Dupont",
   phone: "",
   role: "employee",
-  pole: "compliance",
+  pole: "finance",
   is_active: true,
   avatar: null,
   date_joined: "2026-10-01T08:00:00Z",
@@ -51,7 +51,7 @@ describe("UsersPage", () => {
     );
     renderPage();
     expect(await screen.findByText("Marie Dupont")).toBeInTheDocument();
-    expect(screen.getByText("Conformité")).toBeInTheDocument();
+    expect(screen.getByText("Finance")).toBeInTheDocument();
     expect(screen.getByText("Actif")).toBeInTheDocument();
     expect(mockedFetch).toHaveBeenCalledWith(
       "/v1/users/?page=1&ordering=last_name",

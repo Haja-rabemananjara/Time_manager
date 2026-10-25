@@ -8,10 +8,9 @@ MAX_PERIOD_DAYS = 366
 
 
 class ReportPeriodSerializer(serializers.Serializer):
-    """Paramètres ?from=AAAA-MM-JJ&to=AAAA-MM-JJ, bornes incluses."""
+    """Parameters ?from=YYYY-MM-DD&to=YYYY-MM-DD, inclusive."""
 
     def get_fields(self):
-        # « from » est un mot réservé de Python : le champ est déclaré ici.
         return {"from": serializers.DateField(), "to": serializers.DateField()}
 
     def validate(self, attrs):
@@ -64,6 +63,7 @@ class EmployeeReportSerializer(serializers.Serializer):
 class MemberStatsSerializer(serializers.Serializer):
     user = ReportUserSerializer()
     total_hours = serializers.FloatField()
+    worked_days = serializers.IntegerField(help_text="Jours avec au moins une heure travaillée.")
     daily_avg = serializers.FloatField(help_text="Heures par jour travaillé.")
     weekly_avg = serializers.FloatField(help_text="Heures par semaine de la période.")
 
@@ -79,7 +79,7 @@ class TeamReportSerializer(serializers.Serializer):
 
 
 class GlobalReportParamsSerializer(ReportPeriodSerializer):
-    """Période + ?target=team:<id> ou user:<id> (soi-même par défaut)."""
+    """Period + ?target=team:<id> or user:<id> (defaults to oneself)."""
 
     TARGET_KINDS = ("team", "user")
 

@@ -2,7 +2,9 @@ from django.db import transaction
 from django.db.models import Q
 
 from apps.audit.models import AuditLog
-from apps.schedules.models import Schedule, ScheduleTemplate
+from apps.notifications.models import Notification
+from apps.notifications.services import notify
+from apps.schedules.models import Schedule, ScheduleTemplate, WorkMode
 from apps.users.models import User
 
 
@@ -11,7 +13,6 @@ class ScheduleOverlapError(Exception):
 
 
 def _lock_user(user):
-    # Deux créations simultanées pour le même employé passent l'une après l'autre.
     User.objects.select_for_update().get(pk=user.pk)
 
 
@@ -80,3 +81,40 @@ def update_slot(*, slot, actor, **changes):
 def delete_slot(*, slot, actor):
     _audit(actor=actor, obj=slot, change="deleted")
     slot.delete()
+
+
+class RemoteDecisionError(Exception):
+    """Raised when a remote request cannot be decided."""
+
+
+DECIDABLE_STATUSES = (Schedule.RemoteStatus.PENDING,)
+
+DECISION_LABELS = {
+    Schedule.RemoteStatus.APPROVED: "approuvée",
+    Schedule.RemoteStatus.REJECTED: "refusée",
+}
+
+
+@transaction.atomic
+def decide_remote(*, schedule, actor, status):
+    """Approve or reject a remote-work request.
+
+    The decider is the manager of the requester's team: nobody decides on
+    their own slot, and a manager's own remote day needs no approval.
+    """
+    if schedule.work_mode != WorkMode.REMOTE:
+        raise RemoteDecisionError("Ce créneau n'est pas en télétravail.")
+    if schedule.remote_status not in DECIDABLE_STATUSES:
+        raise RemoteDecisionError("Cette demande a déjà été traitée.")
+
+    schedule.remote_status = status
+    schedule.save(update_fields=["remote_status"])
+
+    _audit(actor=actor, obj=schedule, change=f"remote_{status}")
+    notify(
+        schedule.user,
+        Notification.Type.REMOTE_DECIDED,
+        {"date": schedule.date.isoformat(), "decision": DECISION_LABELS[status]},
+        dedup_key=f"remote_decided:{schedule.id}",
+    )
+    return schedule

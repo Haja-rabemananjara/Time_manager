@@ -1,0 +1,16 @@
+{% extends "emails/base.html" %}
+
+{% block content %}
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+         style="background-color:#fff4e5;border-left:4px solid #f5a623;border-radius:8px;margin:0 0 20px;">
+    <tr>
+      <td style="padding:16px;font-size:15px;line-height:1.6;">
+        <strong>Dépassement détecté :</strong> {{ detail }}
+      </td>
+    </tr>
+  </table>
+  <p style="margin:0;font-size:15px;line-height:1.6;">
+    Le droit du travail impose des limites de durée de travail. Rapprochez-vous de votre
+    manager si ce dépassement nécessite une régularisation.
+  </p>
+{% endblock %}

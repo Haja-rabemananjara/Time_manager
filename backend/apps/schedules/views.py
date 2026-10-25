@@ -1,6 +1,7 @@
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers, status, viewsets
-from rest_framework.exceptions import APIException, PermissionDenied
+from rest_framework.decorators import action
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -8,6 +9,7 @@ from apps.schedules import services
 from apps.schedules.models import Schedule, ScheduleTemplate
 from apps.schedules.selectors import can_plan, visible_users
 from apps.schedules.serializers import (
+    RemoteDecisionSerializer,
     ScheduleSerializer,
     ScheduleTemplateSerializer,
     ScheduleTemplateWriteSerializer,
@@ -155,6 +157,30 @@ class ScheduleViewSet(_PlanningViewSet):
         if "date_to" in filters:
             slots = slots.filter(date__lte=filters["date_to"])
         return slots
+
+    @extend_schema(
+        tags=["Schedules"],
+        summary="Valider ou refuser une demande de télétravail",
+        description=(
+            "Décidée par le manager de l'équipe du demandeur (403 sinon). "
+            "Un manager n'a pas de validation à obtenir pour son propre créneau."
+        ),
+        request=RemoteDecisionSerializer,
+        responses={200: ScheduleSerializer, 400: None, 403: None, 404: None},
+    )
+    @action(detail=True, methods=["patch"], permission_classes=[IsManager])
+    def remote(self, request, pk=None):
+        schedule = self.get_object()
+        self._check_can_plan(schedule.user)
+        serializer = RemoteDecisionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            schedule = services.decide_remote(
+                schedule=schedule, actor=request.user, status=serializer.validated_data["status"]
+            )
+        except services.RemoteDecisionError as error:
+            raise ValidationError(str(error))
+        return self._render(schedule)
 
 
 @extend_schema_view(

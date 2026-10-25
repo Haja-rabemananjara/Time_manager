@@ -13,11 +13,11 @@ class User(AbstractBaseUser, PermissionsMixin):
         ADMIN = "admin", "Admin"
 
     class Pole(models.TextChoices):
-        TECHNICAL = "technical", "Technical"
-        CUSTOMER_SUPPORT = "customer_support", "Customer Support"
-        COMPLIANCE = "compliance", "Compliance"
-        MARKETING = "marketing", "Marketing"
-        RESEARCH_DEVELOPMENT = "research_development", "R&D"
+        IT = "it", "IT"
+        FINANCE = "finance", "Finance"
+        HR = "hr", "HR"
+        OPERATIONS = "operations", "Operations"
+        CUSTOMER_SERVICE = "customer_service", "Customer Service"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(unique=True)

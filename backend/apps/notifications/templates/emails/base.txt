@@ -1,0 +1,8 @@
+PrimeBank · Time Manager
+
+{{ title }}
+
+{% block content %}{{ body }}{% endblock %}
+
+--
+Message automatique de Time Manager. Merci de ne pas y répondre.

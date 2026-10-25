@@ -1,0 +1,71 @@
+"""Message catalog: maps each notification type to its in-app wording.
+
+Kept separate from services.py on purpose (same spirit as KPI_REGISTRY):
+adding or rewording a type is a one-line edit here, the service logic
+never changes.
+"""
+
+from apps.notifications.models import Notification
+
+Type = Notification.Type
+
+MESSAGES = {
+    Type.ACCOUNT_CREATED: {
+        "title": "Bienvenue sur PrimeBank",
+        "body": "Votre compte a été créé. Connectez-vous pour définir votre mot de passe.",
+    },
+    Type.CORRECTION_SUBMITTED: {
+        "title": "Nouvelle demande de correction",
+        "body": "{employee_name} a soumis une demande de correction de pointage.",
+    },
+    Type.CORRECTION_DECIDED: {
+        "title": "Votre demande de correction a été traitée",
+        "body": "Votre demande du {date} a été {decision}.",
+    },
+    Type.COMPLIANCE_ALERT: {
+        "title": "Alerte de conformité",
+        "body": "Dépassement détecté : {detail}.",
+    },
+    Type.ROLE_CHANGED: {
+        "title": "Votre rôle a changé",
+        "body": "Votre rôle est désormais : {role}.",
+    },
+    Type.TEAM_CHANGED: {
+        "title": "Changement d'équipe",
+        "body": "Vous avez été rattaché(e) à l'équipe {team_name}.",
+    },
+    Type.REMOTE_REQUESTED: {
+        "title": "Nouvelle demande de télétravail",
+        "body": "{employee_name} demande à télétravailler le {date}.",
+    },
+    Type.REMOTE_DECIDED: {
+        "title": "Votre demande de télétravail a été traitée",
+        "body": "Votre demande pour le {date} a été {decision}.",
+    },
+}
+
+DECISION_LABELS = {
+    "approved": "approuvée",
+    "rejected": "refusée",
+}
+
+
+def render_message(type, payload: dict) -> tuple[str, str]:
+    """Render (title, body) for a notification type from its payload.
+
+    A missing catalog entry or a missing payload key is a developer
+    error, not a user error: we raise a clear ValueError so it surfaces
+    in tests, never a silent empty notification.
+    """
+    template = MESSAGES.get(type)
+    if template is None:
+        raise ValueError(f"No message catalog entry for notification type '{type}'.")
+    context = {**payload}
+    if "decision" in context:
+        context["decision"] = DECISION_LABELS.get(context["decision"], context["decision"])
+    try:
+        title = template["title"].format(**context)
+        body = template["body"].format(**context)
+    except KeyError as exc:
+        raise ValueError(f"Missing payload key {exc} for notification type '{type}'.") from exc
+    return title, body
