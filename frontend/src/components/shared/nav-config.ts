@@ -51,7 +51,7 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Équipes",
         icon: Building2Icon,
         to: "/equipes",
-        roles: ["admin"],
+        roles: ["manager", "admin"],
       },
       {
         label: "Utilisateurs",
