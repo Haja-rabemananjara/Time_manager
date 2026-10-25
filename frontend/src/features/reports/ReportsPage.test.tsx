@@ -137,7 +137,7 @@ describe("ReportsPage", () => {
     ).toBeInTheDocument();
     expect(mockedFetch).toHaveBeenCalledWith("/v1/teams/");
   });
-  it("adds the weekly chart, the team split and the collaborator table", async () => {
+  it("adds the weekly chart, the direction sections and the collaborator table", async () => {
     auth.role = "manager";
     const lucas = {
       id: "u2",
@@ -174,7 +174,12 @@ describe("ReportsPage", () => {
           weeks: [{ week_start: "2026-10-05", hours: 40 }],
         });
       }
-      if (url.startsWith("/v1/contracts/") || url.startsWith("/v1/absences/")) {
+      if (
+        url.startsWith("/v1/contracts/") ||
+        url.startsWith("/v1/absences/") ||
+        url.startsWith("/v1/schedules/") ||
+        url.startsWith("/v1/users/")
+      ) {
         return respond({ count: 0, next: null, previous: null, results: [] });
       }
       return respond(REPORT);
@@ -194,7 +199,9 @@ describe("ReportsPage", () => {
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("progressbar", { name: "Part des heures de Support" }),
+      screen.getByRole("heading", {
+        name: "Taux de réalisation par direction",
+      }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("cell", { name: "Lucas Martin l@pb.fr" }),
