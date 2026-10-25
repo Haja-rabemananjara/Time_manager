@@ -17,7 +17,7 @@ const me = {
   last_name: "Ambassa",
   phone: "",
   role: "manager",
-  pole: "technical",
+  pole: "it",
   is_active: true,
   avatar: null,
   date_joined: "2026-10-01T08:00:00Z",
@@ -70,7 +70,7 @@ describe("AccountPage", () => {
     renderPage();
     expect(await screen.findByText("Lauren Ambassa")).toBeInTheDocument();
     expect(screen.getByText("Manager")).toBeInTheDocument();
-    expect(screen.getByText("Technique")).toBeInTheDocument();
+    expect(screen.getByText("IT")).toBeInTheDocument();
   });
 
   it("shows the current contract in read-only mode", async () => {
