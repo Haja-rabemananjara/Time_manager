@@ -165,6 +165,15 @@ class TestNotifications:
         alert = Notification.objects.get(user=manager)
         assert f"{MONDAY.isoformat()} au {SUNDAY.isoformat()}" in alert.body
 
+    def test_alerts_are_also_sent_by_email(
+        self, employee, manager, mailoutbox, django_capture_on_commit_callbacks
+    ):
+        work(employee, MONDAY, 8, 19)
+        with django_capture_on_commit_callbacks(execute=True):
+            call_command("check_compliance", "--date", MONDAY.isoformat(), stdout=StringIO())
+        assert {mail.to[0] for mail in mailoutbox} == {employee.email, manager.email}
+        assert "plus de 10 h travaillées dans la journée" in mailoutbox[0].body
+
     def test_default_date_is_yesterday(self, employee):
         out = StringIO()
         call_command("check_compliance", stdout=out)

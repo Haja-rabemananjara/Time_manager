@@ -12,7 +12,8 @@ from django.db import transaction
 
 from apps.clocks.models import Clock
 from apps.clocks.selectors import LOCAL_TZ, get_daily_hours
-from apps.notifications.models import Channel, Notification
+from apps.notifications import services as notifications
+from apps.notifications.models import Notification
 from apps.users.models import User
 
 DAILY_MAX_HOURS = 10
@@ -172,27 +173,24 @@ def notify(user, violation):
     period = violation["period_start"].isoformat()
     if violation["period_end"] != violation["period_start"]:
         period += f" au {violation['period_end'].isoformat()}"
+    payload = {
+        "detail": (
+            f"{label} pour {name} ({period}) : {violation['measured']} h mesurées "
+            f"pour une limite de {violation['limit']:g} h"
+        ),
+        "rule": violation["rule"],
+        "user": str(user.id),
+        "period_start": violation["period_start"].isoformat(),
+        "period_end": violation["period_end"].isoformat(),
+        "measured": violation["measured"],
+        "limit": violation["limit"],
+    }
     for recipient in recipients(user):
-        _, was_created = Notification.objects.get_or_create(
+        _, was_created = notifications.notify(
+            recipient,
+            Notification.Type.COMPLIANCE_ALERT,
+            payload,
             dedup_key=f"compliance:{violation['rule']}:{user.id}:{period}:{recipient.id}",
-            defaults={
-                "user": recipient,
-                "type": Notification.Type.COMPLIANCE_ALERT,
-                "title": f"Alerte de conformité : {label}",
-                "body": (
-                    f"{name} ({period}) : {violation['measured']} h mesurées "
-                    f"pour une limite de {violation['limit']:g} h."
-                ),
-                "payload": {
-                    "rule": violation["rule"],
-                    "user": str(user.id),
-                    "period_start": violation["period_start"].isoformat(),
-                    "period_end": violation["period_end"].isoformat(),
-                    "measured": violation["measured"],
-                    "limit": violation["limit"],
-                },
-                "channels": [Channel.IN_APP, Channel.EMAIL],
-            },
         )
         created += was_created
     return created
