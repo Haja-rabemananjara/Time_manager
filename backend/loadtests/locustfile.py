@@ -1,8 +1,8 @@
 """Test de charge : les employés de démo arrivent, se connectent et pointent.
 
-Prérequis : pile Docker démarrée et données de démo chargées (seed_demo).
-Lancement, depuis la racine du dépôt, Locust tournant lui aussi dans Docker :
-    docker run --rm --network t-dev-700-par-7-1-time_manager-73_default
+Prérequis : données de démo chargées (python manage.py seed_demo) et stack Docker lancée.
+Lancement, depuis la racine du dépôt (cmd) :
+    docker run --rm --network t-dev-700-par-7-1-time_manager-73_default -v "%cd%\backend\loadtests:/mnt/loadtests" locustio/locust:2.37.0 -f /mnt/loadtests/locustfile.py --headless -u 600 -r 10 -t 2m --host http://nginx --html /mnt/loadtests/report.html
         -v "%cd%\\backend\\loadtests:/mnt/loadtests" locustio/locust:2.37.0
         -f /mnt/loadtests/locustfile.py --headless -u 600 -r 10 -t 2m --host http://nginx
 """
