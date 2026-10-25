@@ -35,3 +35,8 @@ frontend/.prettierignore
 
 # Generated OpenAPI schema
 schema.yml
+
+# Load tests (tokens et resultats locaux)
+loadtest/tokens.json
+loadtest/*.csv
+logs_backend_rush_etendu.txt
