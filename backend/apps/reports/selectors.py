@@ -1,0 +1,84 @@
+from datetime import date, datetime, time, timedelta
+
+from django.db.models import Q
+
+from apps.clocks.selectors import LOCAL_TZ, get_daily_hours
+from apps.users.models import User
+
+
+def _period_bounds(date_from, date_to):
+    """Bornes locales [date_from 00:00, date_to + 1 jour 00:00[."""
+    start = datetime.combine(date_from, time.min, tzinfo=LOCAL_TZ)
+    end = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=LOCAL_TZ)
+    return start, end
+
+
+def _period_days(date_from, date_to):
+    return [date_from + timedelta(days=n) for n in range((date_to - date_from).days + 1)]
+
+
+def _week_start(day: date) -> date:
+    return day - timedelta(days=day.weekday())
+
+
+def employee_hours(user, date_from, date_to):
+    """Heures travaillées par jour et par semaine (lundi) sur la période, jours vides compris."""
+    worked = {
+        row["date"]: row["hours"]
+        for row in get_daily_hours(user, *_period_bounds(date_from, date_to))
+    }
+    days = [
+        {"date": day, "hours": worked.get(day, 0.0)} for day in _period_days(date_from, date_to)
+    ]
+    weeks: dict[date, float] = {}
+    for row in days:
+        week = _week_start(row["date"])
+        weeks[week] = weeks.get(week, 0.0) + row["hours"]
+    return {
+        "date_from": date_from,
+        "date_to": date_to,
+        "total_hours": round(sum(row["hours"] for row in days), 2),
+        "days": days,
+        "weeks": [{"week_start": week, "hours": round(hours, 2)} for week, hours in weeks.items()],
+    }
+
+
+def _averages(report, period_length):
+    worked_days = sum(1 for row in report["days"] if row["hours"] > 0)
+    total = report["total_hours"]
+    return {
+        "total_hours": total,
+        "worked_days": worked_days,
+        "daily_avg": round(total / worked_days, 2) if worked_days else 0.0,
+        "weekly_avg": round(total * 7 / period_length, 2),
+    }
+
+
+def team_members_during(team, date_from, date_to):
+    """Membres de l'équipe à un moment quelconque de la période."""
+    return User.objects.filter(
+        Q(team_memberships__left_at__isnull=True) | Q(team_memberships__left_at__gte=date_from),
+        team_memberships__team=team,
+        team_memberships__joined_at__lte=date_to,
+    ).distinct()
+
+
+def team_hours(team, date_from, date_to):
+    """Team averages, computed as the mean of each member's own average.
+
+    Every member weighs the same whatever their time in the team: the
+    question is what a typical member does, not what the team totals.
+    """
+    period_length = (date_to - date_from).days + 1
+    per_member = []
+    for member in team_members_during(team, date_from, date_to):
+        stats = _averages(employee_hours(member, date_from, date_to), period_length)
+        per_member.append({"user": member, **stats})
+    count = len(per_member)
+    return {
+        "date_from": date_from,
+        "date_to": date_to,
+        "daily_avg": round(sum(m["daily_avg"] for m in per_member) / count, 2) if count else 0.0,
+        "weekly_avg": round(sum(m["weekly_avg"] for m in per_member) / count, 2) if count else 0.0,
+        "per_member": per_member,
+    }

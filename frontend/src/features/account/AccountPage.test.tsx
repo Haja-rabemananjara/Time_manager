@@ -17,7 +17,7 @@ const me = {
   last_name: "Ambassa",
   phone: "",
   role: "manager",
-  pole: "technical",
+  pole: "it",
   is_active: true,
   avatar: null,
   date_joined: "2026-10-01T08:00:00Z",
@@ -36,21 +36,76 @@ const renderPage = () =>
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
+const contract = {
+  id: "c1",
+  weekly_hours: "35.00",
+  start_date: "2026-01-01",
+  end_date: null,
+};
+
+/**
+ * Answers the contract request on its own, then hands out the given
+ * responses in order to every other call (profile, save, password...).
+ */
+function routeFetch(...responses: Response[]) {
+  mockedFetch.mockImplementation(async (url) => {
+    if (String(url).startsWith("/v1/contracts/")) {
+      return json({
+        count: 1,
+        next: null,
+        previous: null,
+        results: [contract],
+      });
+    }
+    const next = responses.length > 1 ? responses.shift() : undefined;
+    return next ?? responses[0].clone();
+  });
+}
+
 describe("AccountPage", () => {
   afterEach(() => mockedFetch.mockReset());
 
   it("shows the profile of the signed-in user", async () => {
-    mockedFetch.mockResolvedValue(json(me));
+    routeFetch(json(me));
     renderPage();
     expect(await screen.findByText("Lauren Ambassa")).toBeInTheDocument();
     expect(screen.getByText("Manager")).toBeInTheDocument();
-    expect(screen.getByText("Technique")).toBeInTheDocument();
+    expect(screen.getByText("IT")).toBeInTheDocument();
+  });
+
+  it("shows the current contract in read-only mode", async () => {
+    routeFetch(json(me));
+    renderPage();
+    expect(await screen.findByText("35 h")).toBeInTheDocument();
+    expect(screen.getByText("1 janvier 2026")).toBeInTheDocument();
+    expect(screen.getByText("En cours")).toBeInTheDocument();
+    expect(mockedFetch).toHaveBeenCalledWith("/v1/contracts/?user=u1");
+  });
+
+  it("says so when there is no contract", async () => {
+    mockedFetch.mockImplementation(async (url) =>
+      String(url).startsWith("/v1/contracts/")
+        ? json({ count: 0, next: null, previous: null, results: [] })
+        : json(me),
+    );
+    renderPage();
+    expect(
+      await screen.findByText("Aucun contrat enregistré pour l'instant."),
+    ).toBeInTheDocument();
+  });
+
+  it("explains when the contract cannot be loaded", async () => {
+    mockedFetch.mockImplementation(async (url) =>
+      String(url).startsWith("/v1/contracts/") ? json({}, 500) : json(me),
+    );
+    renderPage();
+    expect(
+      await screen.findByText("Le contrat n'a pas pu être chargé."),
+    ).toBeInTheDocument();
   });
 
   it("saves the personal details", async () => {
-    mockedFetch
-      .mockResolvedValueOnce(json(me))
-      .mockResolvedValueOnce(json({ ...me, phone: "0601020304" }));
+    routeFetch(json(me), json({ ...me, phone: "0601020304" }));
     renderPage();
     await userEvent.type(
       await screen.findByLabelText(/Téléphone/),
@@ -66,7 +121,7 @@ describe("AccountPage", () => {
   });
 
   it("checks that the new passwords match", async () => {
-    mockedFetch.mockResolvedValue(json(me));
+    routeFetch(json(me));
     renderPage();
     await userEvent.type(
       await screen.findByLabelText("Mot de passe actuel"),
@@ -89,11 +144,10 @@ describe("AccountPage", () => {
   });
 
   it("explains a wrong current password", async () => {
-    mockedFetch
-      .mockResolvedValueOnce(json(me))
-      .mockResolvedValueOnce(
-        json({ old_password: "Current password is incorrect." }, 400),
-      );
+    routeFetch(
+      json(me),
+      json({ old_password: "Current password is incorrect." }, 400),
+    );
     renderPage();
     await userEvent.type(
       await screen.findByLabelText("Mot de passe actuel"),
@@ -116,9 +170,7 @@ describe("AccountPage", () => {
   });
 
   it("deletes the account only after the e-mail is typed", async () => {
-    mockedFetch
-      .mockResolvedValueOnce(json(me))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    routeFetch(json(me), new Response(null, { status: 204 }));
     renderPage();
     await userEvent.click(
       await screen.findByRole("button", { name: "Supprimer mon compte" }),

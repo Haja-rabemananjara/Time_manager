@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 
 from core.pagination import StandardPagination
 
+from .ratelimit import ClockRateLimitMixin, clock_ratelimit
 from .selectors import (
     get_clock_history,
     get_open_clock,
@@ -26,7 +27,8 @@ from .serializers import (
 from .services import clock_in, clock_out
 
 
-class ClockInView(APIView):
+@clock_ratelimit
+class ClockInView(ClockRateLimitMixin, APIView):
     """POST work_mode -> open a clock for the authenticated user."""
 
     permission_classes = [IsAuthenticated]
@@ -60,7 +62,8 @@ class ClockInView(APIView):
         return Response(ClockSerializer(clock).data, status=http_status)
 
 
-class ClockOutView(APIView):
+@clock_ratelimit
+class ClockOutView(ClockRateLimitMixin, APIView):
     """POST -> close the authenticated user's open clock."""
 
     permission_classes = [IsAuthenticated]

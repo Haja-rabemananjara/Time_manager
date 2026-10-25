@@ -13,9 +13,11 @@ import { RequireAuth } from "@/features/auth/RequireAuth";
 import { getCurrentUser, saveTokens } from "@/features/auth/token-storage";
 import { HomePage } from "@/features/home/HomePage";
 import { ManagerPage } from "@/features/manager/ManagerPage";
+import { ReportsPage } from "@/features/reports/ReportsPage";
 import TeamFormPage from "@/features/teams/pages/TeamFormPage";
 import TeamsListPage from "@/features/teams/pages/TeamsListPage";
 import { UsersPage } from "@/features/users/UsersPage";
+import { PlanningPage } from "./features/planning/PlanningPage";
 
 function LoginRoute() {
   const navigate = useNavigate();
@@ -30,7 +32,6 @@ function LoginRoute() {
   );
 }
 
-
 function App() {
   return (
     <BrowserRouter>
@@ -44,6 +45,7 @@ function App() {
           }
         >
           <Route path="/accueil" element={<HomePage />} />
+          <Route path="/planning" element={<PlanningPage />} />
           <Route
             path="/manager"
             element={
@@ -63,7 +65,7 @@ function App() {
           <Route
             path="/equipes/nouvelle"
             element={
-              <RequireAuth roles={["manager", "admin"]}>
+              <RequireAuth roles={["admin"]}>
                 <TeamFormPage />
               </RequireAuth>
             }
@@ -84,6 +86,14 @@ function App() {
               </RequireAuth>
             }
           />
+          <Route
+            path="/rapports"
+            element={
+              <RequireAuth roles={["manager", "admin"]}>
+                <ReportsPage />
+              </RequireAuth>
+            }
+          />
           <Route path="/profil" element={<AccountPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/accueil" replace />} />
@@ -93,4 +103,3 @@ function App() {
 }
 
 export default App;
-        

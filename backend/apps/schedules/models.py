@@ -54,11 +54,10 @@ class Schedule(models.Model):
 
     class Meta:
         ordering = ["date", "planned_start"]
+        indexes = [
+            models.Index(fields=["user", "date"], name="schedule_user_date_idx"),
+        ]
         constraints = [
-            models.UniqueConstraint(
-                fields=["user", "date"],
-                name="schedule_one_per_user_per_day",
-            ),
             models.CheckConstraint(
                 condition=models.Q(planned_end__gt=models.F("planned_start")),
                 name="schedule_end_after_start",
@@ -71,3 +70,44 @@ class Schedule(models.Model):
 
     def __str__(self):
         return f"{self.user} - {self.date}"
+
+
+class ScheduleTemplate(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="schedule_templates",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_schedule_templates",
+    )
+    weekday = models.PositiveSmallIntegerField(help_text="1 = lundi, 7 = dimanche.")
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    valid_from = models.DateField()
+    valid_to = models.DateField(null=True, blank=True, help_text="Vide = sans date de fin.")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["user", "weekday", "start_time"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(weekday__gte=1) & models.Q(weekday__lte=7),
+                name="scheduletemplate_weekday_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(end_time__gt=models.F("start_time")),
+                name="scheduletemplate_end_after_start",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(valid_to__gte=models.F("valid_from")),
+                name="scheduletemplate_valid_to_after_from",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user} - jour {self.weekday}"

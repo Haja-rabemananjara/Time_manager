@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 const poles = [
-  "technical",
-  "customer_support",
-  "compliance",
-  "marketing",
-  "research_development",
+  "it",
+  "finance",
+  "hr",
+  "operations",
+  "customer_service",
 ] as const;
 
 export const userFormSchema = z.object({

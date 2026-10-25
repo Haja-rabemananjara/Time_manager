@@ -5,7 +5,7 @@ const API_URL = import.meta.env.VITE_API_URL ?? "/api";
 const BASE_URL = `${API_URL}/v1`;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-    const token = getAccessToken();
+  const token = getAccessToken();
   const res = await fetch(`${BASE_URL}${path}`, {
     ...init,
     headers: {
