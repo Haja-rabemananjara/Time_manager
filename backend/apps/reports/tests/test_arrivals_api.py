@@ -105,3 +105,31 @@ def test_gaps_are_clamped_to_thirty_minutes(data):
     )
     response = get(data["admin"], target=f"team:{data['team'].id}")
     assert counts(response) == {5: 1, 30: 1}
+
+
+def test_counts_each_clocked_day_once(data):
+    member = data["member"]
+    # A second slot on Monday afternoon, and a planned Tuesday-like day never clocked.
+    Schedule.objects.create(
+        user=member,
+        created_by=data["manager"],
+        date=MONDAY,
+        planned_start=datetime.time(14, 0),
+        planned_end=datetime.time(18, 0),
+    )
+    Schedule.objects.create(
+        user=member,
+        created_by=data["manager"],
+        date=TUESDAY + datetime.timedelta(days=1),
+        planned_start=datetime.time(9, 0),
+        planned_end=datetime.time(17, 0),
+    )
+
+    response = get(
+        data["admin"],
+        target=f"team:{data['team'].id}",
+        to=(TUESDAY + datetime.timedelta(days=1)).isoformat(),
+    )
+
+    assert response.data["total"] == 2
+    assert counts(response) == {5: 1, 20: 1}
