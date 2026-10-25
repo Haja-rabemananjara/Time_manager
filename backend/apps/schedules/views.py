@@ -6,7 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.schedules import services
-from apps.schedules.models import Schedule, ScheduleTemplate
+from apps.schedules.models import Schedule, ScheduleTemplate, WorkMode
 from apps.schedules.selectors import can_plan, visible_users
 from apps.schedules.serializers import (
     RemoteDecisionSerializer,
@@ -15,6 +15,7 @@ from apps.schedules.serializers import (
     ScheduleTemplateWriteSerializer,
     ScheduleWriteSerializer,
 )
+from apps.users.models import User
 from core.pagination import StandardPagination
 from core.permissions import IsManager
 
@@ -31,6 +32,7 @@ class ScheduleFilterSerializer(serializers.Serializer):
     user = serializers.UUIDField(required=False)
     date_from = serializers.DateField(required=False)
     date_to = serializers.DateField(required=False)
+    remote_status = serializers.ChoiceField(choices=Schedule.RemoteStatus.choices, required=False)
 
 
 class TemplateFilterSerializer(serializers.Serializer):
@@ -38,7 +40,7 @@ class TemplateFilterSerializer(serializers.Serializer):
 
 
 class _PlanningViewSet(viewsets.ModelViewSet):
-    """Règles communes aux créneaux datés et à la semaine type."""
+    """Rules applicable to both dated time slots and the standard weekly schedule."""
 
     pagination_class = StandardPagination
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
@@ -84,11 +86,10 @@ class _PlanningViewSet(viewsets.ModelViewSet):
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        self._check_can_plan(serializer.validated_data["user"])
+        data = serializer.validated_data
+        self._check_can_plan(data["user"])
         try:
-            slot = services.create_slot(
-                model=self.model, actor=request.user, **serializer.validated_data
-            )
+            slot = services.create_slot(model=self.model, actor=request.user, **data)
         except services.ScheduleOverlapError:
             raise Conflict
         return self._render(slot, status.HTTP_201_CREATED)
@@ -150,13 +151,45 @@ class ScheduleViewSet(_PlanningViewSet):
     write_serializer_class = ScheduleWriteSerializer
     filter_serializer_class = ScheduleFilterSerializer
 
+    def get_permissions(self):
+        """An employee can create their own remote work request."""
+        if self.action == "create":
+            return [IsAuthenticated()]
+        return super().get_permissions()
+
     def apply_filters(self, slots, filters):
         slots = super().apply_filters(slots, filters)
         if "date_from" in filters:
             slots = slots.filter(date__gte=filters["date_from"])
         if "date_to" in filters:
             slots = slots.filter(date__lte=filters["date_to"])
+        if "remote_status" in filters:
+            slots = slots.filter(remote_status=filters["remote_status"])
         return slots
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if request.user.role == User.Role.EMPLOYEE:
+            self._check_own_remote_request(data)
+        else:
+            self._check_can_plan(data["user"])
+        try:
+            slot = services.create_slot(model=self.model, actor=request.user, **data)
+        except services.ScheduleOverlapError:
+            raise Conflict
+        return self._render(slot, status.HTTP_201_CREATED)
+
+    def _check_own_remote_request(self, data):
+        """An employee creates only a remote work request, for themselves."""
+        if data["user"] != self.request.user:
+            raise PermissionDenied("Vous ne pouvez planifier que vous-même.")
+        if data.get("work_mode") != WorkMode.REMOTE:
+            raise PermissionDenied("Vous ne pouvez créer qu'une demande de télétravail.")
+        if data.get("type", Schedule.Type.WORK) != Schedule.Type.WORK:
+            raise PermissionDenied("Vous ne pouvez créer qu'un créneau de travail.")
+        data["remote_status"] = Schedule.RemoteStatus.PENDING
 
     @extend_schema(
         tags=["Schedules"],
