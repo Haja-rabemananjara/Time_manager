@@ -1,75 +1,34 @@
-import type { KpiStatus } from '../../components/shared/KpiCard';
-import type { GlobalReport } from './types';
+import type { KpiCardProps, KpiStatus } from "@/components/shared/KpiCard";
 
-export type KpiId = 'avgDailyHours' | 'avgWeeklyHours' | 'lateRate';
+type KpiHints = Pick<KpiCardProps, "higherIsBetter" | "status" | "description">;
 
-export interface KpiDef {
-  id: KpiId & keyof GlobalReport;
-  label: string;
-  description: string;
-  higherIsBetter: boolean;
-  format: (v: number) => string;
-  formatDelta: (v: number) => string;
-  status: (v: number) => KpiStatus;
-}
-
-/** Seuils métier : à valider avec le contrat de travail et le droit applicable. */
+/** Business thresholds, to be confirmed with the employment contract and labour law. */
 export const THRESHOLDS = {
-  dailyHours: { warning: 8, critical: 10 },
-  weeklyHours: { warning: 40, critical: 48 },
-  lateRate: { warning: 0.05, critical: 0.15 },
+  /** Punctuality in %: below `warning` needs a look, below `critical` is alarming. */
+  punctuality: { warning: 95, critical: 85 },
 } as const;
 
-/** 7.7 -> "7h42". On arrondit en minutes d'abord pour éviter "7h60". */
-export function formatHours(hours: number): string {
-  const totalMinutes = Math.round(hours * 60);
-  const h = Math.floor(totalMinutes / 60);
-  const m = totalMinutes % 60;
-  return `${h}h${String(m).padStart(2, '0')}`;
+function statusBelow(
+  value: number,
+  limits: { warning: number; critical: number },
+): KpiStatus {
+  if (value < limits.critical) return "critical";
+  if (value < limits.warning) return "warning";
+  return "good";
 }
 
-/** 0.082 -> "8,2 %". Arrondi explicite avec toFixed. */
-export function formatPercent(ratio: number): string {
-  return `${(ratio * 100).toFixed(1).replace('.', ',')} %`;
+const DESCRIPTIONS: Record<string, string> = {
+  punctuality: "Arrivées à 10 minutes près de l'heure prévue.",
+  completeness: "Journées dont chaque pointage a une entrée et une sortie.",
+  hours_balance: "Heures travaillées moins heures dues au contrat.",
+  planning_compliance: "Heures planifiées travaillées sur le créneau prévu.",
+};
+
+/** Display hints for a KPI of `GET /v1/reports/global/`, keyed by its `key`. */
+export function kpiHints(key: string, value: number | null): KpiHints {
+  const hints: KpiHints = { description: DESCRIPTIONS[key] };
+  if (key === "punctuality" && value !== null) {
+    hints.status = statusBelow(value, THRESHOLDS.punctuality);
+  }
+  return hints;
 }
-
-
-export function formatPercentPoints(ratioDelta: number): string {
-  return `${(ratioDelta * 100).toFixed(1).replace('.', ',')} points`;
-}
-
-function statusFrom(v: number, t: { warning: number; critical: number }): KpiStatus {
-  if (v > t.critical) return 'critical';
-  if (v > t.warning) return 'warning';
-  return 'good';
-}
-
-export const KPI_DEFS: KpiDef[] = [
-  {
-    id: 'avgDailyHours',
-    label: 'Heures moyennes / jour',
-    description: 'Moyenne sur les jours travaillés de la période.',
-    higherIsBetter: false,
-    format: formatHours,
-    formatDelta: formatHours,
-    status: (v) => statusFrom(v, THRESHOLDS.dailyHours),
-  },
-  {
-    id: 'avgWeeklyHours',
-    label: 'Heures moyennes / semaine',
-    description: 'À comparer au plafond légal et au contrat.',
-    higherIsBetter: false,
-    format: formatHours,
-    formatDelta: formatHours,
-    status: (v) => statusFrom(v, THRESHOLDS.weeklyHours),
-  },
-  {
-    id: 'lateRate',
-    label: 'Taux de retards',
-    description: "Part des arrivées après l'heure prévue.",
-    higherIsBetter: false,
-    format: formatPercent,
-    formatDelta: formatPercentPoints,
-    status: (v) => statusFrom(v, THRESHOLDS.lateRate),
-  },
-];

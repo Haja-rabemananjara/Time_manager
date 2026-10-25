@@ -1,68 +1,75 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { KpiCard } from './KpiCard';
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 
-describe('KpiCard', () => {
-  it('affiche la valeur formatée', () => {
-  render(<KpiCard label="Retards" value={0.082} format={() => '8,2 %'} />);
-  expect(screen.getByText('8,2 %')).toBeInTheDocument();
-});
+import { KpiCard } from "./KpiCard";
 
-  it("affiche N/A quand il n'y a pas de donnée, et pas 0", () => {
-    render(<KpiCard label="Retards" value={null} />);
-    expect(screen.getByText('N/A')).toBeInTheDocument();
-    expect(screen.queryByText('0')).not.toBeInTheDocument();
+describe("KpiCard", () => {
+  it("shows the label, the formatted value and the trend", () => {
+    render(
+      <KpiCard label="Taux de ponctualité" value={94.5} unit="%" trend="up" />,
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "Taux de ponctualité" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("94,5 %")).toBeInTheDocument();
+    expect(screen.getByText(/en hausse/i)).toBeInTheDocument();
   });
 
-  it('exprime le statut en texte, pas seulement en couleur', () => {
-    render(<KpiCard label="Heures" value={50} status="critical" />);
-    expect(screen.getByText('Critique')).toBeInTheDocument();
+  it("keeps the sign of negative values", () => {
+    render(
+      <KpiCard label="Balance heures" value={-2.4} unit="h" trend="down" />,
+    );
+
+    expect(screen.getByText("-2,4 h")).toBeInTheDocument();
+    expect(screen.getByText(/en baisse/i)).toBeInTheDocument();
   });
 
-  it('signale une hausse de retards comme défavorable', () => {
-    render(<KpiCard label="Retards" value={0.1} delta={0.02} higherIsBetter={false} />);
-    expect(screen.getByText(/Hausse/)).toBeInTheDocument();
+  it("shows a placeholder, not 0, when there is not enough data", () => {
+    render(
+      <KpiCard label="Balance heures" value={null} unit="h" trend="flat" />,
+    );
+
+    expect(screen.getByText("Pas assez de données")).toBeInTheDocument();
+    expect(screen.queryByText(/^0/)).not.toBeInTheDocument();
+    expect(screen.getByText(/stable/i)).toBeInTheDocument();
+  });
+
+  it("words a rise as favorable by default", () => {
+    render(<KpiCard label="X" value={1} unit="%" trend="up" />);
+    expect(screen.getByText(/\(favorable\)/)).toBeInTheDocument();
+  });
+
+  it("words a rise as unfavorable when lower is better", () => {
+    render(
+      <KpiCard
+        label="X"
+        value={1}
+        unit="%"
+        trend="up"
+        higherIsBetter={false}
+      />,
+    );
     expect(screen.getByText(/\(défavorable\)/)).toBeInTheDocument();
   });
 
-  it('signale une hausse d\'heures comme favorable', () => {
-    render(<KpiCard label="Heures" value={8} delta={0.5} higherIsBetter />);
-    expect(screen.getByText(/\(favorable\)/)).toBeInTheDocument();
+  it("gives no verdict for a flat trend", () => {
+    render(<KpiCard label="X" value={1} unit="%" trend="flat" />);
+    expect(screen.queryByText(/favorable/)).not.toBeInTheDocument();
   });
 
-  it('signale une baisse de retards comme favorable', () => {
-    render(<KpiCard label="Retards" value={0.05} delta={-0.03} higherIsBetter={false} />);
-    expect(screen.getByText(/Baisse/)).toBeInTheDocument();
-    expect(screen.getByText(/\(favorable\)/)).toBeInTheDocument();
+  it("spells out the status and shows the description", () => {
+    render(
+      <KpiCard
+        label="X"
+        value={80}
+        unit="%"
+        trend="flat"
+        status="critical"
+        description="Une aide"
+      />,
+    );
+    expect(screen.getByText("Critique")).toBeInTheDocument();
+    expect(screen.getByText("Une aide")).toBeInTheDocument();
   });
-
-  it("n'affiche pas de variation quand delta est nul ou absent", () => {
-    const { rerender } = render(<KpiCard label="X" value={1} delta={0} />);
-    expect(screen.queryByText(/période précédente/)).not.toBeInTheDocument();
-    rerender(<KpiCard label="X" value={1} />);
-    expect(screen.queryByText(/période précédente/)).not.toBeInTheDocument();
-  });
-
-  it('affiche un état de chargement annoncé aux lecteurs d\'écran', () => {
-    render(<KpiCard label="X" value={1} isLoading />);
-    expect(screen.getByRole('status')).toHaveTextContent('Chargement');
-    expect(screen.queryByText('1')).not.toBeInTheDocument();
-  });
-
-  it("affiche l'erreur avec role=alert", () => {
-    render(<KpiCard label="X" value={1} error="Boom" />);
-    expect(screen.getByRole('alert')).toHaveTextContent('Boom');
-    expect(screen.queryByText('1')).not.toBeInTheDocument();
-  });
-
-  it('relie la section à son titre pour les lecteurs d\'écran', () => {
-    render(<KpiCard label="Heures moyennes" value={7} />);
-    expect(screen.getByRole('region', { name: /Heures moyennes/ })).toBeInTheDocument();
-  });
-});
-
-
-it('utilise formatDelta pour afficher la variation', () => {
-  render(<KpiCard label="X" value={1} delta={-0.03} formatDelta={() => '3,0 points'} />);
-  expect(screen.getByText(/3,0 points/)).toBeInTheDocument();
 });

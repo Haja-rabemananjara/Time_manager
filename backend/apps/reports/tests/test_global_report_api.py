@@ -15,7 +15,7 @@ from apps.users.tests.factories import AdminFactory, ManagerFactory, UserFactory
 pytestmark = pytest.mark.django_db
 
 URL = "/api/v1/reports/global/"
-MONDAY = datetime.date(2026, 11, 2)
+MONDAY = datetime.date(2026, 1, 5)
 ONE_DAY = {"from": MONDAY.isoformat(), "to": MONDAY.isoformat()}
 
 
@@ -73,12 +73,12 @@ def test_values_for_one_planned_day(data):
 
     values = {kpi["key"]: kpi["value"] for kpi in get(member).data["kpis"]}
 
-    # Arrivée 9:05 pour 9:00 prévu : dans la fenêtre de 10 min.
+    # Arrival 9:05 to 9:00 (on contract) : 10 min windows.
     assert values["punctuality"] == 100.0
     assert values["completeness"] == 100.0
-    # 7 h 55 travaillées - 35 h / 5 jours = 7,92 - 7 = 0,9 h.
+    # 7 h 55 working day - 35 h / 5 days = 7,92 - 7 = 0,9 h.
     assert values["hours_balance"] == 0.9
-    # 7 h 55 sur 8 h planifiées = 98,96 %.
+    # 7 h 55 / 8 h planified = 98,96 %.
     assert values["planning_compliance"] == 99.0
 
 

@@ -1,47 +1,31 @@
-import { describe, expect, it } from 'vitest';
-import { KPI_DEFS, formatHours, formatPercent } from './KpiConfig';
+import { describe, expect, it } from "vitest";
 
-const def = (id: string) => KPI_DEFS.find((d) => d.id === id)!;
+import { kpiHints } from "./kpiConfig";
 
-describe('formatHours', () => {
-  it('convertit des heures décimales en h et minutes', () => {
-    expect(formatHours(7.7)).toBe('7h42');
-    expect(formatHours(8)).toBe('8h00');
-    expect(formatHours(0)).toBe('0h00');
+describe("kpiHints", () => {
+  it("rates punctuality against the thresholds", () => {
+    expect(kpiHints("punctuality", 98).status).toBe("good");
+    expect(kpiHints("punctuality", 95).status).toBe("good");
+    expect(kpiHints("punctuality", 90).status).toBe("warning");
+    expect(kpiHints("punctuality", 80).status).toBe("critical");
   });
 
-  it('ne produit jamais 60 minutes', () => {
-    expect(formatHours(7.999)).toBe('8h00');
-  });
-});
-
-describe('formatPercent', () => {
-  it('arrondit explicitement et utilise la virgule', () => {
-    expect(formatPercent(0.082)).toBe('8,2 %');
-    expect(formatPercent(0)).toBe('0,0 %');
-    expect(formatPercent(1)).toBe('100,0 %');
-  });
-});
-
-describe('seuils de statut', () => {
-  it('heures hebdo : bon, à surveiller, critique', () => {
-    const s = def('avgWeeklyHours').status;
-    expect(s(35)).toBe('good');
-    expect(s(40)).toBe('good'); // la limite elle-même reste "bon"
-    expect(s(41)).toBe('warning');
-    expect(s(48)).toBe('warning');
-    expect(s(48.5)).toBe('critical');
+  it("gives no status without data", () => {
+    expect(kpiHints("punctuality", null).status).toBeUndefined();
   });
 
-  it('taux de retards : bon, à surveiller, critique', () => {
-    const s = def('lateRate').status;
-    expect(s(0.02)).toBe('good');
-    expect(s(0.1)).toBe('warning');
-    expect(s(0.2)).toBe('critical');
+  it("describes every backend KPI", () => {
+    for (const key of [
+      "punctuality",
+      "completeness",
+      "hours_balance",
+      "planning_compliance",
+    ]) {
+      expect(kpiHints(key, 1).description).toBeTruthy();
+    }
   });
 
-  it('chaque KPI a un id unique', () => {
-    const ids = KPI_DEFS.map((d) => d.id);
-    expect(new Set(ids).size).toBe(ids.length);
+  it("returns no hint for an unknown KPI", () => {
+    expect(kpiHints("unknown", 1)).toEqual({ description: undefined });
   });
 });
