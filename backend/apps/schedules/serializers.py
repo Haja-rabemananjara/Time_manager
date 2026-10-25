@@ -91,3 +91,9 @@ class ScheduleTemplateWriteSerializer(_SlotWriteSerializer):
                 {"valid_to": "La date de fin doit suivre la date de début."}
             )
         return attrs
+
+
+class RemoteDecisionSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(
+        choices=[Schedule.RemoteStatus.APPROVED, Schedule.RemoteStatus.REJECTED]
+    )

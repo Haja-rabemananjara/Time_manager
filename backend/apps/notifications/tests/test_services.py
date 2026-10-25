@@ -16,6 +16,8 @@ PAYLOADS = {
     "compliance_alert": {"detail": "11h travaillées"},
     "role_changed": {"role": "manager"},
     "team_changed": {"team_name": "Support"},
+    "remote_requested": {"employee_name": "Alice Martin", "date": "2026-01-05"},
+    "remote_decided": {"date": "2026-01-05", "decision": "approved"},
 }
 
 
@@ -76,6 +78,10 @@ class NotifyTests(TestCase):
         notify(self.user, "role_changed", {"role": "manager"})
         with self.assertRaises(Exception):
             notify(self.user, "role_changed", {"role": "admin"})
+
+    def test_decision_is_translated(self):
+        _, body = render_message("remote_decided", {"date": "2026-01-05", "decision": "approved"})
+        self.assertIn("approuvée", body)
 
 
 class MarkAsReadTests(TestCase):
