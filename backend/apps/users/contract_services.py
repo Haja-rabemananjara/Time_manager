@@ -12,17 +12,18 @@ class ContractDateError(Exception):
 
 
 def contract_on(user, day):
-    """Contrat en vigueur pour user à la date day, ou None."""
+    """Contract in effect for use on date 'day', or None."""
     return (
         WorkContract.objects.filter(user=user, start_date__lte=day)
         .exclude(end_date__lt=day)
+        .order_by("-start_date")
         .first()
     )
 
 
 @transaction.atomic
 def start_contract(*, actor, user, start_date, weekly_hours):
-    """Ouvre un nouveau contrat ; le contrat en cours est fermé la veille."""
+    """Opens a new contract; the current contract is closed the previous day."""
     User.objects.select_for_update().get(pk=user.pk)
     latest = WorkContract.objects.filter(user=user).order_by("-start_date").first()
     if latest is not None:

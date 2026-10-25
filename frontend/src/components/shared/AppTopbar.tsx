@@ -1,4 +1,4 @@
-import { BellIcon, ChevronDownIcon, LogOutIcon, MenuIcon } from "lucide-react";
+import { ChevronDownIcon, LogOutIcon, MenuIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -9,15 +9,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+
 import { useLogout } from "@/features/auth/hooks/use-logout";
 import { ROLE_LABELS, type TokenClaims } from "@/features/auth/jwt";
 
 import { initialsFromEmail } from "./nav-config";
+import { NotificationBell } from "./notifications/NotificationBell";
 
 type AppTopbarProps = {
   title: string;
@@ -43,23 +40,7 @@ export function AppTopbar({ title, user, onOpenMenu }: AppTopbarProps) {
       <p className="truncate text-lg font-semibold tracking-tight">{title}</p>
 
       <div className="ml-auto flex items-center gap-2">
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button variant="outline" size="icon" aria-label="Notifications">
-              <BellIcon aria-hidden />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 text-center">
-            <BellIcon
-              className="mx-auto size-5 text-muted-foreground"
-              aria-hidden
-            />
-            <p className="mt-2 text-sm font-medium">Aucune notification</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Vos alertes de pointage et de planning apparaîtront ici.
-            </p>
-          </PopoverContent>
-        </Popover>
+        <NotificationBell />
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
