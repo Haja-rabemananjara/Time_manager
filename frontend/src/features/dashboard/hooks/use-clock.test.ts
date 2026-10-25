@@ -17,7 +17,12 @@ const openClock: OpenClock = {
 };
 
 function jsonResponse(data: unknown, ok = true, status = 200): Response {
-  return { ok, status, json: async () => data } as unknown as Response;
+  return {
+    ok,
+    status,
+    json: async () => data,
+    text: async () => (data === null ? "" : JSON.stringify(data)),
+  } as unknown as Response;
 }
 
 beforeEach(() => mockApiFetch.mockReset());

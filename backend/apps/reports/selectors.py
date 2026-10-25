@@ -48,6 +48,7 @@ def _averages(report, period_length):
     total = report["total_hours"]
     return {
         "total_hours": total,
+        "worked_days": worked_days,
         "daily_avg": round(total / worked_days, 2) if worked_days else 0.0,
         "weekly_avg": round(total * 7 / period_length, 2),
     }
@@ -63,6 +64,11 @@ def team_members_during(team, date_from, date_to):
 
 
 def team_hours(team, date_from, date_to):
+    """Team averages, computed as the mean of each member's own average.
+
+    Every member weighs the same whatever their time in the team: the
+    question is what a typical member does, not what the team totals.
+    """
     period_length = (date_to - date_from).days + 1
     per_member = []
     for member in team_members_during(team, date_from, date_to):

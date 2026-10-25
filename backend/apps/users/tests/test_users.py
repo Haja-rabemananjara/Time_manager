@@ -153,13 +153,13 @@ class UpdateTests(UserApiTestCase):
 
     def test_manager_updates_team_member(self):
         self.client.force_authenticate(self.manager)
-        response = self.client.patch(detail(self.member), {"pole": "technical"})
+        response = self.client.patch(detail(self.member), {"pole": "it"})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["pole"], "technical")
+        self.assertEqual(response.data["pole"], "it")
 
     def test_manager_cannot_reach_outsider(self):
         self.client.force_authenticate(self.manager)
-        response = self.client.patch(detail(self.outsider), {"pole": "technical"})
+        response = self.client.patch(detail(self.outsider), {"pole": "it"})
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_admin_changes_role_and_it_is_audited(self):

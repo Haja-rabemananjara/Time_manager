@@ -28,7 +28,8 @@ export function useClock() {
     apiFetch("/v1/clocks/me/current")
       .then(async (response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const openClock = (await response.json()) as OpenClock | null;
+        const text = await response.text();
+        const openClock = (text ? JSON.parse(text) : null) as OpenClock | null;
         if (!cancelled) setState({ status: "ready", openClock });
       })
       .catch(() => {

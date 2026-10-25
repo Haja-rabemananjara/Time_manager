@@ -26,11 +26,14 @@ services:
       context: ./backend
       target: runner
     restart: unless-stopped
+    command: sh -c "python manage.py migrate --noinput && gunicorn config.wsgi:application --config gunicorn.conf.py"
     env_file: .env
     environment:
       POSTGRES_HOST: db
       EMAIL_HOST: mailhog
       EMAIL_PORT: 1025
+    volumes:
+      - media_data:/app/media
     depends_on:
       db:
         condition: service_healthy
@@ -38,6 +41,33 @@ services:
         condition: service_started
     expose:
       - "8000"
+
+
+  scheduler:
+    build:
+      context: ./backend
+      target: runner
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+    command:
+      - sh
+      - -c
+      - |
+        while true; do
+          python -c "import datetime as d, time, zoneinfo; z = zoneinfo.ZoneInfo('Europe/Paris'); now = d.datetime.now(z); run = now.replace(hour=1, minute=0, second=0, microsecond=0); run += d.timedelta(days=1) if run <= now else d.timedelta(0); time.sleep(run.timestamp() - now.timestamp())"
+          python manage.py check_compliance
+          python manage.py anonymize_expired_users
+        done
+    healthcheck:
+      disable: true
+    depends_on:
+      backend:
+        condition: service_healthy
+
+
+
 
   frontend:
     build:
@@ -54,9 +84,11 @@ services:
       - "80:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - media_data:/var/www/media:ro
     depends_on:
       - frontend
       - backend
 
 volumes:
   pg_data:
+  media_data:

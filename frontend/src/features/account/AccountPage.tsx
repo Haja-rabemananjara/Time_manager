@@ -16,6 +16,7 @@ import {
   type User,
 } from "@/features/users/types";
 
+import { ContractSection } from "./components/ContractSection";
 import { DeleteAccountSection } from "./components/DeleteAccountSection";
 import { useChangePassword } from "./hooks/use-change-password";
 import { useMe } from "./hooks/use-me";
@@ -257,6 +258,8 @@ export function AccountPage() {
               </p>
               <ProfileForm me={state.me} onSave={updateMe} />
             </section>
+
+            <ContractSection userId={state.me.id} />
 
             <section className="rounded-xl border border-border bg-card p-6 shadow-soft">
               <h2 className="text-base font-semibold">Mot de passe</h2>
