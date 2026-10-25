@@ -70,6 +70,7 @@ function backend({
     const url = String(input);
     const json = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status });
+    if (url.includes("/members/")) return json([]);
     if (url.startsWith("/v1/teams/")) return json(teams, teamsStatus);
     if (url.startsWith("/v1/reports/team/t1/")) {
       const today = url.includes("from=2026-10-22&to=2026-10-22");
@@ -126,13 +127,13 @@ function backend({
   });
 }
 
-function renderPage() {
+function renderPage(path = "/manager") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <ManagerPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -224,6 +225,34 @@ describe("ManagerPage", () => {
     await userEvent.click(screen.getByRole("button", { name: /Réessayer/ }));
     expect(
       await screen.findByRole("heading", { level: 1, name: "Mon équipe" }),
+    ).toBeInTheDocument();
+  });
+  it("switches to the management of the manager's teams", async () => {
+    backend();
+    renderPage();
+    const user = userEvent.setup();
+
+    await user.click(
+      screen.getByRole("button", { name: "Gestion de l'équipe" }),
+    );
+
+    expect(
+      await screen.findByRole("button", { name: /Support/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Gestion de l'équipe", { selector: "p" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Gestion de l'équipe" }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("opens on the management view from its address", async () => {
+    backend();
+    renderPage("/manager?vue=gestion");
+
+    expect(
+      await screen.findByRole("searchbox", { name: /Rechercher une équipe/ }),
     ).toBeInTheDocument();
   });
 });

@@ -57,7 +57,7 @@ function App() {
           <Route
             path="/equipes"
             element={
-              <RequireAuth roles={["manager", "admin"]}>
+              <RequireAuth roles={["admin"]}>
                 <TeamsListPage />
               </RequireAuth>
             }
