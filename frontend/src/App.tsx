@@ -57,7 +57,7 @@ function App() {
           <Route
             path="/equipes"
             element={
-              <RequireAuth roles={["manager", "admin"]}>
+              <RequireAuth roles={["admin"]}>
                 <TeamsListPage />
               </RequireAuth>
             }
@@ -65,7 +65,7 @@ function App() {
           <Route
             path="/equipes/nouvelle"
             element={
-              <RequireAuth roles={["manager", "admin"]}>
+              <RequireAuth roles={["admin"]}>
                 <TeamFormPage />
               </RequireAuth>
             }
@@ -73,7 +73,7 @@ function App() {
           <Route
             path="/equipes/:id/modifier"
             element={
-              <RequireAuth roles={["manager", "admin"]}>
+              <RequireAuth roles={["admin"]}>
                 <TeamFormPage />
               </RequireAuth>
             }

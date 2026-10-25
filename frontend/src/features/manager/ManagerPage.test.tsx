@@ -202,15 +202,16 @@ describe("ManagerPage", () => {
     );
   });
 
-  it("invites a manager without team to create one", async () => {
+  it("tells a manager without team to ask an administrator", async () => {
     backend({ teams: page([]) });
     renderPage();
     expect(
       await screen.findByText("Vous ne gérez encore aucune équipe"),
     ).toBeInTheDocument();
+    expect(screen.getByText(/un administrateur doit/i)).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Créer une équipe" }),
-    ).toHaveAttribute("href", "/equipes/nouvelle");
+      screen.queryByRole("link", { name: "Créer une équipe" }),
+    ).not.toBeInTheDocument();
   });
 
   it("offers a retry when the teams cannot be loaded", async () => {

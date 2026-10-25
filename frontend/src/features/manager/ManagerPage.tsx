@@ -275,12 +275,9 @@ export function ManagerPage() {
           Vous ne gérez encore aucune équipe
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          Créez une équipe pour suivre ses présences, ses heures et ses demandes
-          ici.
+          Un administrateur doit vous attribuer une équipe. Vous suivrez ensuite
+          ici ses présences, ses heures et ses demandes.
         </p>
-        <Button asChild className="mt-4">
-          <Link to="/equipes/nouvelle">Créer une équipe</Link>
-        </Button>
       </div>
     );
   }
