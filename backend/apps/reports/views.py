@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 
 from apps.reports import kpis, selectors
 from apps.reports.serializers import (
+    ArrivalsReportSerializer,
     EmployeeReportSerializer,
     GlobalReportParamsSerializer,
     GlobalReportSerializer,
@@ -73,6 +74,37 @@ class TeamReportView(APIView):
         return Response(TeamReportSerializer({"team": team_data, **report}).data)
 
 
+TARGET_PARAMETERS = [
+    *PERIOD_PARAMETERS,
+    OpenApiParameter(
+        "target",
+        OpenApiTypes.STR,
+        required=False,
+        description="team:<uuid> ou user:<uuid>. Par défaut : soi-même.",
+    ),
+]
+
+
+def _target_users(request):
+    """Period and people of ?target=, with the same access rules as the global report."""
+    params = GlobalReportParamsSerializer(data=request.query_params)
+    params.is_valid(raise_exception=True)
+    date_from, date_to = params.validated_data["from"], params.validated_data["to"]
+    kind, target_id = params.validated_data.get("target", ("user", request.user.id))
+
+    if kind == "team":
+        team = get_object_or_404(Team, pk=target_id)
+        if request.user.role != User.Role.ADMIN and team.manager_id != request.user.id:
+            raise PermissionDenied("Vous ne gérez pas cette équipe.")
+        users = selectors.team_members_during(team, date_from, date_to)
+    else:
+        employee = get_object_or_404(User, pk=target_id)
+        if employee != request.user and not can_plan(request.user, employee):
+            raise PermissionDenied("Cet employé n'est pas dans vos équipes.")
+        users = [employee]
+    return f"{kind}:{target_id}", date_from, date_to, users
+
+
 class GlobalReportView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -96,26 +128,35 @@ class GlobalReportView(APIView):
         responses={200: GlobalReportSerializer, 400: None, 403: None, 404: None},
     )
     def get(self, request):
-        params = GlobalReportParamsSerializer(data=request.query_params)
-        params.is_valid(raise_exception=True)
-        date_from, date_to = params.validated_data["from"], params.validated_data["to"]
-        kind, target_id = params.validated_data.get("target", ("user", request.user.id))
-
-        if kind == "team":
-            team = get_object_or_404(Team, pk=target_id)
-            if request.user.role != User.Role.ADMIN and team.manager_id != request.user.id:
-                raise PermissionDenied("Vous ne gérez pas cette équipe.")
-            users = selectors.team_members_during(team, date_from, date_to)
-        else:
-            employee = get_object_or_404(User, pk=target_id)
-            if employee != request.user and not can_plan(request.user, employee):
-                raise PermissionDenied("Cet employé n'est pas dans vos équipes.")
-            users = [employee]
-
+        target, date_from, date_to, users = _target_users(request)
         report = {
-            "target": f"{kind}:{target_id}",
+            "target": target,
             "date_from": date_from,
             "date_to": date_to,
             "kpis": kpis.global_report(users, date_from, date_to),
         }
         return Response(GlobalReportSerializer(report).data)
+
+
+class ArrivalsReportView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Reports"],
+        summary="Heures d'arrivée : écart à l'heure prévue, par tranches de 5 min",
+        description=(
+            "Mêmes cibles et mêmes droits que le rapport global. Un jour compte s'il est "
+            "planifié et pointé ; l'écart est plafonné à ±30 min."
+        ),
+        parameters=TARGET_PARAMETERS,
+        responses={200: ArrivalsReportSerializer, 400: None, 403: None, 404: None},
+    )
+    def get(self, request):
+        target, date_from, date_to, users = _target_users(request)
+        report = {
+            "target": target,
+            "date_from": date_from,
+            "date_to": date_to,
+            **kpis.arrivals_histogram(users, date_from, date_to),
+        }
+        return Response(ArrivalsReportSerializer(report).data)
