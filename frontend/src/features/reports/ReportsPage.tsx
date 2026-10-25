@@ -26,6 +26,7 @@ import { CollaboratorTable } from "./components/CollaboratorTable";
 import { ReportPanel } from "./components/ReportPanel";
 import { TeamDistribution } from "./components/TeamDistribution";
 import { WeeklyHoursChart } from "./components/WeeklyHoursChart";
+import { kpiHints } from "./kpiConfig";
 import { useReportTeams } from "./hooks/use-report-teams";
 import {
   useTeamBreakdown,
@@ -310,7 +311,7 @@ function ReportBody({ state, onRetry }: ReportBodyProps) {
   return (
     <section aria-label="Indicateurs clés" className={GRID}>
       {state.report.kpis.map(({ key, ...kpi }) => (
-        <KpiCard key={key} {...kpi} />
+        <KpiCard key={key} {...kpi} {...kpiHints(key, kpi.value)} />
       ))}
     </section>
   );
