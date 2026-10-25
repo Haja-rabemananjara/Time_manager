@@ -41,7 +41,7 @@ class ClockSummaryTests(APITestCase):
         _clock(self.user, 2026, 10, 12, 18, 0, 22, 0)
 
         response = self.client.get(
-            self.url, {"date_from": "2026-10-12T00:00:00+02:00", "to": "2026-10-13T00:00:00+02:00"}
+            self.url, {"date_from": "2026-10-12T00:00:00+02:00", "date_to": "2026-10-13T00:00:00+02:00"}
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["total_hours"], 12.0)
