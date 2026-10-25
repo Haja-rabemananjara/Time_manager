@@ -1,5 +1,6 @@
-import { Trash2 } from "lucide-react";
+import { Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,36 +13,49 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { useDeleteTeam } from "../hooks";
-import type { Team } from "../schema";
 
-export function DeleteTeamDialog({ team }: { team: Team }) {
-  const del = useDeleteTeam();
+import { TeamError } from "../api";
+import { useDeleteTeam } from "../hooks";
+import type { Team } from "../types";
+
+type Props = { team: Team; onDeleted: () => void };
+
+/** Asks for confirmation, then deletes the team (admins only). */
+export function DeleteTeamDialog({ team, onDeleted }: Props) {
+  const remove = useDeleteTeam();
 
   const confirm = () =>
-    del.mutate(team.id, {
-      onSuccess: () => toast.success("Équipe supprimée"),
-      onError: () => toast.error("Échec de la suppression"),
+    remove.mutate(team.id, {
+      onSuccess: () => {
+        toast.success("Équipe supprimée");
+        onDeleted();
+      },
+      onError: (error) =>
+        toast.error(
+          error instanceof TeamError
+            ? error.message
+            : "La suppression a échoué. Réessayez.",
+        ),
     });
 
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
         <Button
-          variant="destructive"
+          variant="ghost"
           size="sm"
-          aria-label={`Supprimer l'équipe ${team.name}`}
+          className="text-destructive hover:text-destructive"
         >
-          <Trash2 className="mr-1 h-4 w-4" aria-hidden="true" />
-          Supprimer
+          <Trash2Icon aria-hidden />
+          Supprimer l'équipe
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Supprimer « {team.name} » ?</AlertDialogTitle>
           <AlertDialogDescription>
-            Cette action est définitive. Les membres ne seront pas supprimés,
-            seulement l'équipe.
+            Retirez d'abord tous les membres de l'équipe. Les comptes ne sont
+            pas supprimés, seulement l'équipe.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
