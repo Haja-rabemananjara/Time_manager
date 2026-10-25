@@ -1,0 +1,72 @@
+import { useQuery } from "@tanstack/react-query";
+
+import type { TokenClaims } from "@/features/auth/jwt";
+
+import * as api from "./api";
+
+/**
+ * Every key starts with "manager" and carries the period, so changing the
+ * period fetches fresh numbers and `invalidateQueries(["manager"])` reloads all.
+ */
+export const managerKeys = {
+  all: ["manager"] as const,
+  teams: ["manager", "teams"] as const,
+  teamReport: (teamId: string, from: string, to: string) =>
+    ["manager", "team-report", teamId, from, to] as const,
+  teamKpis: (teamId: string, from: string, to: string) =>
+    ["manager", "team-kpis", teamId, from, to] as const,
+  schedules: (from: string, to: string) =>
+    ["manager", "schedules", from, to] as const,
+  absences: (from: string, to: string) =>
+    ["manager", "absences", from, to] as const,
+  contracts: ["manager", "contracts"] as const,
+};
+
+/** Teams the user manages (all of them for an admin). */
+export function useManagedTeams(user: TokenClaims | null) {
+  return useQuery({
+    queryKey: managerKeys.teams,
+    queryFn: api.getTeams,
+    select: (teams) =>
+      user?.role === "admin"
+        ? teams
+        : teams.filter((team) => team.manager?.id === user?.user_id),
+  });
+}
+
+export const useTeamReport = (
+  teamId: string | undefined,
+  from: string,
+  to: string,
+) =>
+  useQuery({
+    queryKey: managerKeys.teamReport(teamId ?? "", from, to),
+    queryFn: () => api.getTeamReport(teamId as string, from, to),
+    enabled: Boolean(teamId),
+  });
+
+export const useTeamKpis = (
+  teamId: string | undefined,
+  from: string,
+  to: string,
+) =>
+  useQuery({
+    queryKey: managerKeys.teamKpis(teamId ?? "", from, to),
+    queryFn: () => api.getTeamKpis(teamId as string, from, to),
+    enabled: Boolean(teamId),
+  });
+
+export const useSchedules = (from: string, to: string) =>
+  useQuery({
+    queryKey: managerKeys.schedules(from, to),
+    queryFn: () => api.getSchedules(from, to),
+  });
+
+export const useAbsences = (from: string, to: string) =>
+  useQuery({
+    queryKey: managerKeys.absences(from, to),
+    queryFn: () => api.getAbsences(from, to),
+  });
+
+export const useContracts = () =>
+  useQuery({ queryKey: managerKeys.contracts, queryFn: api.getContracts });

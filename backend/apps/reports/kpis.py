@@ -1,12 +1,12 @@
-"""Indicateurs du rapport global (TM-37).
+"""Global report indicators (TM-37).
 
-Chaque KPI est une fonction pure ``(user, start, end) -> float | None`` :
-elle lit la base sans rien écrire. ``start`` et ``end`` sont des dates
-locales, bornes incluses. ``None`` veut dire « pas assez de données sur
-la période » et le front affiche alors un tiret.
+Each KPI is a pure function ``(user, start, end) -> float | None``: it reads
+the database and writes nothing. ``start`` and ``end`` are local dates,
+both included. ``None`` means there isn't enough data over the period, and
+the front shows a dash.
 
-Ajouter un KPI = écrire une fonction ici + ajouter une ligne dans
-KPI_REGISTRY. Ni la base ni le front n'ont besoin de changer.
+Adding a KPI = one function here + one line in KPI_REGISTRY. Neither the
+database nor the front needs to change.
 """
 
 from datetime import datetime, timedelta
@@ -22,7 +22,6 @@ from apps.users.models import WorkContract
 
 PUNCTUALITY_WINDOW_MIN = 10
 WORKDAYS_PER_WEEK = 5
-# Jours où le contrat n'est pas dû : congé et arrêt ne creusent pas la balance.
 NON_WORKING_TYPES = (Schedule.Type.LEAVE, Schedule.Type.SICK)
 
 
@@ -31,7 +30,7 @@ def _percent(part, total):
 
 
 def _clocks(user, start, end):
-    """Pointages de la période, hors pointages remplacés par une correction."""
+    """Clocks over the period, minus the ones a correction replaced."""
     lo, hi = _period_bounds(start, end)
     return Clock.objects.filter(user=user, clock_in__gte=lo, clock_in__lt=hi).exclude(
         status=Clock.Status.SUPERSEDED
@@ -44,6 +43,15 @@ def _work_schedules(user, start, end):
     ).order_by("date", "planned_start")
 
 
+def _days_off(user, start, end):
+    """Days with approved leave or sick time, which no KPI holds against the user."""
+    return set(
+        Schedule.objects.filter(
+            user=user, date__range=(start, end), type__in=NON_WORKING_TYPES
+        ).values_list("date", flat=True)
+    )
+
+
 def _planned_interval(schedule):
     return (
         datetime.combine(schedule.date, schedule.planned_start, tzinfo=LOCAL_TZ),
@@ -52,10 +60,10 @@ def _planned_interval(schedule):
 
 
 def punctuality_rate(user, start, end):
-    """% des jours planifiés où la première arrivée tombe à ± 10 min du début prévu.
+    """% of planned days where the first arrival lands within 10 min of the start.
 
-    Seuls les jours planifiés ET pointés comptent : un jour sans pointage
-    relève de la complétude, pas de la ponctualité.
+    Only days both planned and clocked count: a day with no clock at all is
+    a completeness problem, not a punctuality one.
     """
     first_arrival = {}
     for clock in _clocks(user, start, end):
@@ -71,7 +79,7 @@ def punctuality_rate(user, start, end):
         arrival = first_arrival.get(schedule.date)
         if arrival is None or schedule.date in seen_days:
             continue
-        seen_days.add(schedule.date)  # seul le premier créneau du jour compte
+        seen_days.add(schedule.date)
         counted += 1
         planned_start, _ = _planned_interval(schedule)
         if abs(arrival - planned_start) <= window:
@@ -80,40 +88,51 @@ def punctuality_rate(user, start, end):
 
 
 def completeness_rate(user, start, end, today=None):
-    """% of recorded days for which all time entries include both a clock-in and a clock-out.
+    """% of planned work days with both a clock-in and a clock-out.
 
-    The current day is not evaluated: a departure that has not yet
-    occurred is not counted as a deficiency.
+    The denominator is the planned days, not the days that happen to have a
+    clock: a day someone forgot entirely counts as incomplete instead of
+    disappearing from the ratio.
     """
     if today is None:
         today = timezone.now().astimezone(LOCAL_TZ).date()
+
+    days_off = _days_off(user, start, end)
+    planned_days = {
+        schedule.date
+        for schedule in _work_schedules(user, start, end)
+        if schedule.date < today and schedule.date not in days_off
+    }
+    if not planned_days:
+        return None
+
     complete_by_day = {}
     for clock in _clocks(user, start, end):
         day = clock.clock_in.astimezone(LOCAL_TZ).date()
-        if day == today:
+        if day not in planned_days:
             continue
         is_complete = clock.clock_out is not None and clock.status == Clock.Status.ACTIVE
         complete_by_day[day] = complete_by_day.get(day, True) and is_complete
+
+    for day in planned_days - complete_by_day.keys():
+        complete_by_day[day] = False
+
     return _percent(sum(complete_by_day.values()), len(complete_by_day))
 
 
 def _contract_hours(user, start, end):
-    """Heures dues sur la période, lundi à vendredi, hors congés et arrêts.
+    """Hours owed over the period, Monday to Friday, minus approved time off.
 
-    Renvoie None si aucun contrat ne couvre la période.
+    None when no contract covers the period.
     """
     contracts = list(
-        WorkContract.objects.filter(user=user, start_date__lte=end).filter(
-            Q(end_date__isnull=True) | Q(end_date__gte=start)
-        )
+        WorkContract.objects.filter(user=user, start_date__lte=end)
+        .filter(Q(end_date__isnull=True) | Q(end_date__gte=start))
+        .order_by("start_date")
     )
     if not contracts:
         return None
-    days_off = set(
-        Schedule.objects.filter(
-            user=user, date__range=(start, end), type__in=NON_WORKING_TYPES
-        ).values_list("date", flat=True)
-    )
+    days_off = _days_off(user, start, end)
     due = 0.0
     day = start
     while day <= end:
@@ -129,7 +148,7 @@ def _contract_hours(user, start, end):
 
 
 def hours_balance(user, start, end):
-    """Heures réellement travaillées moins heures dues au contrat (en heures)."""
+    """Hours actually worked minus hours owed by contract, in hours."""
     due = _contract_hours(user, start, end)
     if due is None:
         return None
@@ -138,7 +157,7 @@ def hours_balance(user, start, end):
 
 
 def planning_compliance(user, start, end):
-    """% des heures planifiées réellement travaillées pendant le créneau prévu."""
+    """% of planned hours actually worked inside the planned slot."""
     schedules = list(_work_schedules(user, start, end))
     intervals = [_planned_interval(schedule) for schedule in schedules]
     planned = sum((end_at - start_at).total_seconds() for start_at, end_at in intervals)
@@ -168,7 +187,6 @@ KPI_REGISTRY = {
     },
 }
 
-# Écart minimal (en points ou en heures) pour parler de hausse ou de baisse.
 TREND_THRESHOLD = 0.5
 
 
@@ -188,10 +206,10 @@ def _trend(current, previous):
 
 
 def global_report(users, start, end):
-    """Liste des KPI pour un ou plusieurs employés.
+    """KPI list for one or several employees.
 
-    Pour une équipe, la valeur est la moyenne des membres qui ont des
-    données. La tendance compare à la période précédente de même durée.
+    A team value is the average over the members that have data. The trend
+    compares with the previous period of the same length.
     """
     users = list(users)
     previous_end = start - timedelta(days=1)

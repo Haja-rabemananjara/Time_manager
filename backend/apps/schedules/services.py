@@ -11,7 +11,6 @@ class ScheduleOverlapError(Exception):
 
 
 def _lock_user(user):
-    # Deux créations simultanées pour le même employé passent l'une après l'autre.
     User.objects.select_for_update().get(pk=user.pk)
 
 

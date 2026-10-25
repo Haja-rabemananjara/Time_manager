@@ -18,7 +18,6 @@ import TeamFormPage from "@/features/teams/pages/TeamFormPage";
 import TeamsListPage from "@/features/teams/pages/TeamsListPage";
 import { UsersPage } from "@/features/users/UsersPage";
 import { PlanningPage } from "./features/planning/PlanningPage";
-import GlobalReportPage from "@/features/reports/GlobalReportPage";
 
 function LoginRoute() {
   const navigate = useNavigate();
@@ -56,14 +55,6 @@ function App() {
             }
           />
           <Route
-            path="/rapport-global"
-            element={
-              <RequireAuth roles={["manager"]}>
-                <GlobalReportPage />
-              </RequireAuth>
-            }
-          />
-          <Route
             path="/equipes"
             element={
               <RequireAuth roles={["manager", "admin"]}>
@@ -74,7 +65,7 @@ function App() {
           <Route
             path="/equipes/nouvelle"
             element={
-              <RequireAuth roles={["manager", "admin"]}>
+              <RequireAuth roles={["admin"]}>
                 <TeamFormPage />
               </RequireAuth>
             }

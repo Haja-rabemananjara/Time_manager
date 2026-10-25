@@ -1,5 +1,6 @@
 import {
   BarChart3Icon,
+  Building2Icon,
   CalendarDaysIcon,
   ClockIcon,
   LayoutGridIcon,
@@ -47,16 +48,22 @@ export const NAV_SECTIONS: NavSection[] = [
         roles: ["manager"],
       },
       {
+        label: "Équipes",
+        icon: Building2Icon,
+        to: "/equipes",
+        roles: ["manager", "admin"],
+      },
+      {
         label: "Utilisateurs",
         icon: UsersIcon,
         to: "/utilisateurs",
         roles: ["admin"],
       },
       {
-        label: "Rapport global",
+        label: "Rapports",
         icon: BarChart3Icon,
-        to: "/rapport-global",
-        roles: ["manager"],
+        to: "/rapports",
+        roles: ["manager", "admin"],
       },
     ],
   },

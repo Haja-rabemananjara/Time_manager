@@ -32,7 +32,7 @@ MESSAGES = {
     },
     Type.TEAM_CHANGED: {
         "title": "Changement d'équipe",
-        "body": "Vous avez été rattaché à l'équipe {team_name}.",
+        "body": "Vous avez été rattaché(e) à l'équipe {team_name}.",
     },
 }
 
