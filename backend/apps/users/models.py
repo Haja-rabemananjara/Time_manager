@@ -19,7 +19,6 @@ class User(AbstractBaseUser, PermissionsMixin):
         OPERATIONS = "operations", "Operations"
         CUSTOMER_SERVICE = "customer_service", "Customer Service"
 
-
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     email = models.EmailField(unique=True)
     first_name = models.CharField(max_length=150)
