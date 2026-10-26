@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarPlusIcon, RefreshCwIcon, UsersRoundIcon } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { KpiCard } from "@/components/shared/KpiCard";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/features/auth/hooks/use-now";
 import { getCurrentUser } from "@/features/auth/token-storage";
 import { formatMinutes, toDateKey } from "@/features/dashboard/format";
+import TeamsListPage from "@/features/teams/pages/TeamsListPage";
 import { cn } from "@/lib/utils";
 
 import { AttentionList } from "./components/AttentionList";
@@ -28,6 +29,7 @@ import {
   useAbsences,
   useContracts,
   useManagedTeams,
+  usePendingRemote,
   useSchedules,
   useTeamKpis,
   useTeamReport,
@@ -156,8 +158,8 @@ function TodayStat({
 
 const hours = (value: number) => formatMinutes(Math.round(value * 60));
 
-/** Manager dashboard: today's team, pending requests and figures over a period (issue #75). */
-export function ManagerPage() {
+/** Team dashboard: today, pending requests and figures over a period (issue #75). */
+function TeamDashboard() {
   const user = getCurrentUser();
   const now = useNow(60_000);
   const queryClient = useQueryClient();
@@ -177,6 +179,7 @@ export function ManagerPage() {
   const report = useTeamReport(team?.id, range.from, range.to);
   const kpis = useTeamKpis(team?.id, range.from, range.to);
   const schedules = useSchedules(todayKey, horizonKey);
+  const pending = usePendingRemote();
   const upcoming = useAbsences(todayKey, horizonKey);
   const periodAbsences = useAbsences(range.from, range.to);
   const contracts = useContracts();
@@ -205,8 +208,12 @@ export function ManagerPage() {
     [members, schedules.data, upcoming.data, todayKey],
   );
   const requests = useMemo(
-    () => pendingRemote(schedules.data ?? [], memberIds),
-    [schedules.data, memberIds],
+    // A manager declares their own remote days: no answer is expected from them.
+    () =>
+      pendingRemote(pending.data ?? [], memberIds).filter(
+        (request) => request.user.id !== user?.user_id,
+      ),
+    [pending.data, memberIds, user?.user_id],
   );
   const hoursRows = useMemo(
     () =>
@@ -325,7 +332,7 @@ export function ManagerPage() {
         </div>
       </header>
 
-      <Loaded queries={todayQueries} height="h-28">
+      <Loaded queries={[...todayQueries, pending]} height="h-28">
         {() => (
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <TodayStat
@@ -389,9 +396,9 @@ export function ManagerPage() {
         </Panel>
         <Panel
           title="Demandes à valider"
-          description="Jours de télétravail en attente sur les 30 prochains jours."
+          description="Jours de télétravail en attente de votre réponse."
         >
-          <Loaded queries={[today, schedules]}>
+          <Loaded queries={[today, pending]}>
             {() => <PendingRequests requests={requests} />}
           </Loaded>
         </Panel>
@@ -488,6 +495,50 @@ export function ManagerPage() {
           </Panel>
         </div>
       </section>
+    </div>
+  );
+}
+
+const VIEWS = [
+  { key: "dashboard", label: "Tableau de bord" },
+  { key: "gestion", label: "Gestion de l'équipe" },
+] as const;
+
+/** "Mon équipe": the team dashboard and the management of the manager's teams. */
+export function ManagerPage() {
+  const [params, setParams] = useSearchParams();
+  const view = params.get("vue") === "gestion" ? "gestion" : "dashboard";
+
+  return (
+    <div className="space-y-6">
+      <nav
+        aria-label="Vues de mon équipe"
+        className="mx-auto flex max-w-6xl gap-6 border-b border-border"
+      >
+        {VIEWS.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            aria-current={view === item.key ? "page" : undefined}
+            onClick={() =>
+              setParams(item.key === "gestion" ? { vue: "gestion" } : {})
+            }
+            className={cn(
+              "-mb-px border-b-2 py-3 text-sm transition-colors",
+              view === item.key
+                ? "border-primary font-medium text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
+      {view === "gestion" ? (
+        <TeamsListPage title="Mon équipe" breadcrumb="Gestion de l'équipe" />
+      ) : (
+        <TeamDashboard />
+      )}
     </div>
   );
 }

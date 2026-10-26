@@ -59,18 +59,42 @@ def _planned_interval(schedule):
     )
 
 
-def punctuality_rate(user, start, end):
-    """% of planned days where the first arrival lands within 10 min of the start.
-
-    Only days both planned and clocked count: a day with no clock at all is
-    a completeness problem, not a punctuality one.
-    """
+def _first_arrivals(user, start, end):
+    """Earliest local clock-in of each day."""
     first_arrival = {}
     for clock in _clocks(user, start, end):
         local_in = clock.clock_in.astimezone(LOCAL_TZ)
         day = local_in.date()
         if day not in first_arrival or local_in < first_arrival[day]:
             first_arrival[day] = local_in
+    return first_arrival
+
+
+def arrival_offsets(user, start, end):
+    """Minutes between the first arrival and the planned start, per planned and clocked day.
+
+    Negative = early. Same days as the punctuality KPI.
+    """
+    first_arrival = _first_arrivals(user, start, end)
+    offsets = []
+    seen_days = set()
+    for schedule in _work_schedules(user, start, end):
+        arrival = first_arrival.get(schedule.date)
+        if arrival is None or schedule.date in seen_days:
+            continue
+        seen_days.add(schedule.date)
+        planned_start, _ = _planned_interval(schedule)
+        offsets.append(round((arrival - planned_start).total_seconds() / 60))
+    return offsets
+
+
+def punctuality_rate(user, start, end):
+    """% of planned days where the first arrival lands within 10 min of the start.
+
+    Only days both planned and clocked count: a day with no clock at all is
+    a completeness problem, not a punctuality one.
+    """
+    first_arrival = _first_arrivals(user, start, end)
 
     window = timedelta(minutes=PUNCTUALITY_WINDOW_MIN)
     on_time = counted = 0
@@ -228,3 +252,24 @@ def global_report(users, start, end):
             }
         )
     return kpis
+
+
+ARRIVAL_BUCKET_MIN = 5
+ARRIVAL_RANGE_MIN = 30
+
+
+def arrivals_histogram(users, start, end):
+    """Arrivals grouped by 5-minute gap to the planned start, clamped to ±30 min."""
+    offsets = [offset for user in users for offset in arrival_offsets(user, start, end)]
+    counts = {
+        bucket: 0 for bucket in range(-ARRIVAL_RANGE_MIN, ARRIVAL_RANGE_MIN + 1, ARRIVAL_BUCKET_MIN)
+    }
+    for offset in offsets:
+        clamped = max(-ARRIVAL_RANGE_MIN, min(ARRIVAL_RANGE_MIN, offset))
+        counts[clamped // ARRIVAL_BUCKET_MIN * ARRIVAL_BUCKET_MIN] += 1
+    return {
+        "tolerance": PUNCTUALITY_WINDOW_MIN,
+        "total": len(offsets),
+        "late": sum(1 for offset in offsets if offset > PUNCTUALITY_WINDOW_MIN),
+        "buckets": [{"offset": bucket, "count": count} for bucket, count in counts.items()],
+    }
