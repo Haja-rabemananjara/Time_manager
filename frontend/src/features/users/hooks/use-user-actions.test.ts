@@ -65,6 +65,25 @@ describe("useUserActions", () => {
     expect(error.fields.email).toBe("Un compte existe déjà avec cet email.");
   });
 
+  it("shows the message of the API error envelope", async () => {
+    mockedFetch.mockResolvedValue(
+      json(
+        {
+          error: {
+            code: "invalid",
+            message: "Un compte existe déjà avec cet email.",
+          },
+        },
+        400,
+      ),
+    );
+    const { result } = renderHook(() => useUserActions());
+    const error = await result.current.createUser(values).catch((e) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.message).toBe("Un compte existe déjà avec cet email.");
+    expect(error.fields).toEqual({});
+  });
+
   it("explains a refused action and a server error", async () => {
     const { result } = renderHook(() => useUserActions());
 
