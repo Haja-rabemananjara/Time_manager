@@ -36,6 +36,34 @@ function renderPage() {
   );
 }
 
+async function openCreateDialog() {
+  mockedFetch.mockImplementation(async (_path, init) =>
+    init?.method === "POST"
+      ? json(marie, 201)
+      : json({ count: 0, next: null, previous: null, results: [] }),
+  );
+  renderPage();
+  await screen.findByText("Aucun utilisateur pour l'instant");
+  await userEvent.click(
+    screen.getAllByRole("button", { name: /Ajouter un utilisateur/ })[0],
+  );
+  const dialog = await screen.findByRole("dialog");
+  await userEvent.type(within(dialog).getByLabelText("Prénom"), "Marie");
+  await userEvent.type(within(dialog).getByLabelText("Nom"), "Dupont");
+  await userEvent.type(
+    within(dialog).getByLabelText("Adresse e-mail"),
+    "marie.dupont@primebank.fr",
+  );
+  return dialog;
+}
+
+function postedBody() {
+  const call = mockedFetch.mock.calls.find(
+    ([, init]) => init?.method === "POST",
+  );
+  return JSON.parse(call![1]!.body as string);
+}
+
 describe("UsersPage", () => {
   beforeEach(() => {
     sessionStorage.setItem("tm.access", fakeToken("admin"));
@@ -117,6 +145,46 @@ describe("UsersPage", () => {
     expect(await screen.findByText("Marie Dupont")).toBeInTheDocument();
   });
 
+  it("sends the initial password typed by the admin", async () => {
+    const dialog = await openCreateDialog();
+    await userEvent.type(
+      within(dialog).getByLabelText(/Mot de passe initial/),
+      "Bienvenue-2026",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Ajouter l'utilisateur" }),
+    );
+    await waitFor(() =>
+      expect(postedBody()).toHaveProperty("password", "Bienvenue-2026"),
+    );
+  });
+
+  it("leaves the password out when the field is empty", async () => {
+    const dialog = await openCreateDialog();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Ajouter l'utilisateur" }),
+    );
+    await waitFor(() => expect(postedBody()).toHaveProperty("email"));
+    expect(postedBody()).not.toHaveProperty("password");
+  });
+
+  it("refuses a too short initial password", async () => {
+    const dialog = await openCreateDialog();
+    await userEvent.type(
+      within(dialog).getByLabelText(/Mot de passe initial/),
+      "court",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Ajouter l'utilisateur" }),
+    );
+    expect(
+      await within(dialog).findByText("12 caractères minimum."),
+    ).toBeInTheDocument();
+    expect(
+      mockedFetch.mock.calls.some(([, init]) => init?.method === "POST"),
+    ).toBe(false);
+  });
+
   it("asks for confirmation before deactivating", async () => {
     mockedFetch.mockResolvedValue(
       json({ count: 1, next: null, previous: null, results: [marie] }),
@@ -176,6 +244,9 @@ describe("UsersPage", () => {
     );
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByLabelText("Adresse e-mail")).toBeDisabled();
+    expect(
+      within(dialog).queryByLabelText(/Mot de passe initial/),
+    ).not.toBeInTheDocument();
     await userEvent.type(
       within(dialog).getByLabelText(/Téléphone/),
       "0601020304",
@@ -194,6 +265,7 @@ describe("UsersPage", () => {
         .body as string,
     );
     expect(body).not.toHaveProperty("email");
+    expect(body).not.toHaveProperty("password");
   });
 
   it("asks the API to sort when a column header is clicked", async () => {
