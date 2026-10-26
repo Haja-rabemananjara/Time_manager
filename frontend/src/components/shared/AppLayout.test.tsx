@@ -101,6 +101,10 @@ describe("AppLayout", () => {
     expect(
       within(nav).queryByRole("link", { name: "Utilisateurs" }),
     ).not.toBeInTheDocument();
+    // Team management is a tab of "Mon équipe" for managers.
+    expect(
+      within(nav).queryByRole("link", { name: "Équipes" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows the users page, not the team page, to admins", () => {
