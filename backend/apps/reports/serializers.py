@@ -112,3 +112,18 @@ class GlobalReportSerializer(serializers.Serializer):
     date_from = serializers.DateField()
     date_to = serializers.DateField()
     kpis = KpiSerializer(many=True)
+
+
+class ArrivalBucketSerializer(serializers.Serializer):
+    offset = serializers.IntegerField(help_text="Minutes after the planned start (-30 to 30).")
+    count = serializers.IntegerField()
+
+
+class ArrivalsReportSerializer(serializers.Serializer):
+    target = serializers.CharField(help_text="team:<id> ou user:<id>.")
+    date_from = serializers.DateField()
+    date_to = serializers.DateField()
+    tolerance = serializers.IntegerField(help_text="Minutes still counted as on time.")
+    total = serializers.IntegerField(help_text="Planned and clocked days.")
+    late = serializers.IntegerField(help_text="Days beyond the tolerance.")
+    buckets = ArrivalBucketSerializer(many=True)

@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { getSchedules } from "@/features/manager/api";
+import { fetchAll } from "@/features/planning/api";
+import { POLE_LABELS, type User } from "@/features/users/types";
+
 import * as api from "../api";
-import type { Breakdown } from "../breakdown";
+import type { Breakdown, Direction } from "../breakdown";
 import type { ReportTeam } from "./use-report-teams";
 
 export type BreakdownState =
@@ -11,7 +15,7 @@ export type BreakdownState =
 
 type Result = { key: string; data: Breakdown | null };
 
-/** Team reports, weekly hours of each member, contracts and absences for a period. */
+/** Team reports, weekly hours of each member, contracts, absences and slots for a period. */
 export function useTeamBreakdown(
   teams: ReportTeam[],
   from: string,
@@ -25,7 +29,14 @@ export function useTeamBreakdown(
     let cancelled = false;
     async function load(): Promise<Breakdown> {
       if (teams.length === 0) {
-        return { reports: [], employees: [], contracts: [], absences: [] };
+        return {
+          reports: [],
+          employees: [],
+          contracts: [],
+          absences: [],
+          schedules: [],
+          directions: {},
+        };
       }
       const reports = await Promise.all(
         teams.map((team) => api.getTeamReport(team.id, from, to)),
@@ -35,12 +46,28 @@ export function useTeamBreakdown(
           reports.flatMap((report) => report.per_member.map((m) => m.user.id)),
         ),
       ];
-      const [employees, contracts, absences] = await Promise.all([
-        Promise.all(ids.map((id) => api.getEmployeeReport(id, from, to))),
-        api.getContracts(),
-        api.getAbsences(from, to),
-      ]);
-      return { reports, employees, contracts, absences };
+      const [employees, contracts, absences, schedules, users] =
+        await Promise.all([
+          Promise.all(ids.map((id) => api.getEmployeeReport(id, from, to))),
+          api.getContracts(),
+          api.getAbsences(from, to),
+          getSchedules(from, to),
+          fetchAll<User>("/v1/users/"),
+        ]);
+      const directions: Record<string, Direction> = {};
+      for (const user of users) {
+        if (user.pole) {
+          directions[user.id] = { id: user.pole, name: POLE_LABELS[user.pole] };
+        }
+      }
+      return {
+        reports,
+        employees,
+        contracts,
+        absences,
+        schedules,
+        directions,
+      };
     }
     load()
       .then((data) => !cancelled && setResult({ key, data }))
