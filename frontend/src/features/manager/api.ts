@@ -64,3 +64,33 @@ export const getAbsences = (from: string, to: string) =>
   fetchAll<Absence>("/v1/absences/", { date_from: from, date_to: to });
 
 export const getContracts = () => fetchAll<Contract>("/v1/contracts/");
+
+/** Every remote-work request still waiting for an answer, whatever its date. */
+export const getPendingRemote = () =>
+  fetchAll<Schedule>("/v1/schedules/", { remote_status: "pending" });
+
+/** Error whose message comes from the API and can be shown as it is. */
+export class DecisionError extends Error {}
+
+/** PATCH /v1/schedules/{id}/remote/: approve or reject a remote-work request. */
+export async function decideRemote({
+  id,
+  status,
+}: {
+  id: string;
+  status: "approved" | "rejected";
+}): Promise<Schedule> {
+  const response = await apiFetch(`/v1/schedules/${id}/remote/`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new DecisionError(
+      body.error?.message ??
+        body.detail ??
+        "La décision n'a pas pu être enregistrée. Réessayez.",
+    );
+  }
+  return (await response.json()) as Schedule;
+}

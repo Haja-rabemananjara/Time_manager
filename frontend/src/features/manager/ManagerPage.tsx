@@ -28,6 +28,7 @@ import {
   useAbsences,
   useContracts,
   useManagedTeams,
+  usePendingRemote,
   useSchedules,
   useTeamKpis,
   useTeamReport,
@@ -177,6 +178,7 @@ export function ManagerPage() {
   const report = useTeamReport(team?.id, range.from, range.to);
   const kpis = useTeamKpis(team?.id, range.from, range.to);
   const schedules = useSchedules(todayKey, horizonKey);
+  const pending = usePendingRemote();
   const upcoming = useAbsences(todayKey, horizonKey);
   const periodAbsences = useAbsences(range.from, range.to);
   const contracts = useContracts();
@@ -205,8 +207,12 @@ export function ManagerPage() {
     [members, schedules.data, upcoming.data, todayKey],
   );
   const requests = useMemo(
-    () => pendingRemote(schedules.data ?? [], memberIds),
-    [schedules.data, memberIds],
+    // A manager declares their own remote days: no answer is expected from them.
+    () =>
+      pendingRemote(pending.data ?? [], memberIds).filter(
+        (request) => request.user.id !== user?.user_id,
+      ),
+    [pending.data, memberIds, user?.user_id],
   );
   const hoursRows = useMemo(
     () =>
@@ -325,7 +331,7 @@ export function ManagerPage() {
         </div>
       </header>
 
-      <Loaded queries={todayQueries} height="h-28">
+      <Loaded queries={[...todayQueries, pending]} height="h-28">
         {() => (
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <TodayStat
@@ -389,9 +395,9 @@ export function ManagerPage() {
         </Panel>
         <Panel
           title="Demandes à valider"
-          description="Jours de télétravail en attente sur les 30 prochains jours."
+          description="Jours de télétravail en attente de votre réponse."
         >
-          <Loaded queries={[today, schedules]}>
+          <Loaded queries={[today, pending]}>
             {() => <PendingRequests requests={requests} />}
           </Loaded>
         </Panel>
