@@ -159,6 +159,24 @@ describe("UsersPage", () => {
     );
   });
 
+  it("generates an initial password and shows it", async () => {
+    const dialog = await openCreateDialog();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Générer" }),
+    );
+    const input = within(dialog).getByLabelText(
+      /Mot de passe initial/,
+    ) as HTMLInputElement;
+    expect(input.type).toBe("text");
+    expect(input.value).toHaveLength(16);
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Ajouter l'utilisateur" }),
+    );
+    await waitFor(() =>
+      expect(postedBody()).toHaveProperty("password", input.value),
+    );
+  });
+
   it("leaves the password out when the field is empty", async () => {
     const dialog = await openCreateDialog();
     await userEvent.click(

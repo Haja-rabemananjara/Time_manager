@@ -23,6 +23,7 @@ import {
 import { ROLE_LABELS, type Role } from "@/features/auth/jwt";
 
 import { ApiError } from "../hooks/use-user-actions";
+import { generatePassword } from "../password";
 import { userFormSchema, type UserFormValues } from "../schemas";
 import { POLE_LABELS, type Pole, type User } from "../types";
 
@@ -61,12 +62,14 @@ export function UserFormDialog({
 }: UserFormDialogProps) {
   const isEdit = Boolean(user);
   const [formError, setFormError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const {
     register,
     control,
     handleSubmit,
     reset,
     setError,
+    setValue,
     formState: { errors },
   } = useForm<UserFormValues>({
     resolver: zodResolver(userFormSchema),
@@ -77,8 +80,19 @@ export function UserFormDialog({
     if (open) reset(defaultsFor(user));
   }, [open, user, reset]);
 
+  function fillPassword() {
+    setValue("password", generatePassword(), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    setShowPassword(true);
+  }
+
   function changeOpen(next: boolean) {
-    if (!next) setFormError(null);
+    if (!next) {
+      setFormError(null);
+      setShowPassword(false);
+    }
     onOpenChange(next);
   }
 
@@ -151,14 +165,39 @@ export function UserFormDialog({
             })}
           </div>
           {!isEdit && (
-            <div className="sm:col-span-2">
-              {field("password", "Mot de passe initial (facultatif)", {
-                type: "password",
-                autoComplete: "new-password",
-              })}
-              <p className="mt-1 text-xs text-muted-foreground">
-                12 caractères minimum. Transmettez-le à la personne : elle
-                pourra le changer depuis « Mon profil ».
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="user-password">
+                Mot de passe initial (facultatif)
+              </Label>
+              <div className="flex gap-2">
+                <Input
+                  id="user-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={
+                    errors.password
+                      ? "user-password-error user-password-hint"
+                      : "user-password-hint"
+                  }
+                  {...register("password")}
+                />
+                <Button type="button" variant="outline" onClick={fillPassword}>
+                  Générer
+                </Button>
+              </div>
+              {errors.password && (
+                <p id="user-password-error" className="text-xs text-danger">
+                  {errors.password.message}
+                </p>
+              )}
+              <p
+                id="user-password-hint"
+                className="text-xs text-muted-foreground"
+              >
+                Générez-le ou saisissez-le (12 caractères minimum), puis
+                transmettez-le à la personne : elle pourra le changer depuis «
+                Mon profil ».
               </p>
             </div>
           )}
