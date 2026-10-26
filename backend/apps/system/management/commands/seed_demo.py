@@ -33,6 +33,13 @@ class Command(BaseCommand):
         summary = ", ".join(f"{value} {name}" for name, value in counts.items())
         self.stdout.write(self.style.SUCCESS(f"Créé : {summary}."))
         self.stdout.write(
-            f"Connexion : admin@{demo_data.DEMO_DOMAIN} ou user001@{demo_data.DEMO_DOMAIN} "
-            f"(manager) à user{options['users'] - 1:03d}@…, mot de passe {demo_data.DEMO_PASSWORD}"
+            f"Mot de passe commun : {demo_data.DEMO_PASSWORD}\n"
+            f"  admin001@{demo_data.DEMO_DOMAIN}    administrateur\n"
+            f"  manager001@{demo_data.DEMO_DOMAIN}  équipe 01 (user001 à user019)\n"
+            f"  manager002@{demo_data.DEMO_DOMAIN}  équipe 02 (user020 à user038)\n"
+            f"  user001@{demo_data.DEMO_DOMAIN}     ponctuel, dossier complet\n"
+            f"  user002@{demo_data.DEMO_DOMAIN}     retards et oublis de sortie\n"
+            f"  user003@{demo_data.DEMO_DOMAIN}     télétravail, demandes en attente\n"
+            f"  user004@{demo_data.DEMO_DOMAIN}     arrêt maladie (motif sensible)\n"
+            f"  user005@{demo_data.DEMO_DOMAIN}     28 h, congés payés"
         )
