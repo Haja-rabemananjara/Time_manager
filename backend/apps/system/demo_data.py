@@ -1,14 +1,14 @@
-"""Jeu de données de démonstration et de test de charge.
+"""Dataset for demonstration and load testing.
 
-Crée des comptes fictifs (tous dans le domaine DEMO_DOMAIN), leurs équipes,
-contrats, préférences, semaines types, créneaux, absences et pointages.
-Les données sont déterministes : deux exécutions produisent le même résultat.
-Les comptes sont créés directement en base, sans passer par create_user :
-on ne veut ni 600 e-mails d'invitation, ni 600 lignes d'audit.
+Creates dummy accounts (all within the DEMO_DOMAIN), along with their teams,
+contracts, preferences, standard weekly schedules, time slots, absences, and time logs.
+The data is deterministic: two separate executions will produce the same result.
+Accounts are created directly in the database, bypassing the `create_user` function—
+this avoids generating 600 invitation emails or 600 audit log entries.
 """
 
 import random
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from django.contrib.auth.hashers import make_password
@@ -25,10 +25,28 @@ from apps.schedules.models import Schedule, ScheduleTemplate, WorkMode
 from apps.teams.models import Team, TeamMembership
 from apps.users.models import User, UserPreferences, WorkContract
 
-DEMO_DOMAIN = "demo.primebank.test"
+DEMO_DOMAIN = "demoprimebank.test"
 DEMO_PASSWORD = "Demo-PrimeBank-2026"
 TEAM_SIZE = 20
+ADMIN_COUNT = 2
 BATCH = 2000
+
+SHOWCASE = {
+    1: "punctual",
+    2: "late",
+    3: "remote",
+    4: "sick",
+    5: "part_time",
+}
+
+ABSENCE_ROTATION = [
+    Absence.Type.PAID_LEAVE,
+    Absence.Type.RTT,
+    Absence.Type.SICK,
+    Absence.Type.FAMILY,
+    Absence.Type.UNPAID,
+    Absence.Type.OTHER,
+]
 
 FIRST_NAMES = [
     "Camille",
@@ -81,7 +99,6 @@ LAST_NAMES = [
     "Nguyen",
 ]
 POLES = list(User.Pole.values)
-# Créneaux d'une journée type : matin et après-midi, 7 h au total.
 SLOTS = [(time(9, 0), time(12, 30)), (time(13, 30), time(17, 0))]
 
 
@@ -123,38 +140,55 @@ def _at(day, moment, minutes=0):
 
 
 def _make_users(size, password):
+    """Accounts named by role: adminNNN, managerNNN, userNNN."""
     users = [
         User(
-            email=f"admin@{DEMO_DOMAIN}",
-            first_name="Alex",
+            email=f"admin{n:03d}@{DEMO_DOMAIN}",
+            first_name=FIRST_NAMES[n % len(FIRST_NAMES)],
             last_name="Admin",
             role=User.Role.ADMIN,
             password=password,
         )
+        for n in range(1, ADMIN_COUNT + 1)
     ]
-    for n in range(1, size):
-        team_index = (n - 1) // TEAM_SIZE
-        users.append(
+    workers = size - ADMIN_COUNT
+    teams_count = max(1, -(-workers // TEAM_SIZE))
+    managers, employees = [], []
+    for n in range(1, teams_count + 1):
+        managers.append(
+            User(
+                email=f"manager{n:03d}@{DEMO_DOMAIN}",
+                first_name=FIRST_NAMES[n % len(FIRST_NAMES)],
+                last_name=LAST_NAMES[(n * 7) % len(LAST_NAMES)],
+                role=User.Role.MANAGER,
+                pole=POLES[(n - 1) % len(POLES)],
+                password=password,
+            )
+        )
+    for n in range(1, workers - teams_count + 1):
+        employees.append(
             User(
                 email=f"user{n:03d}@{DEMO_DOMAIN}",
                 first_name=FIRST_NAMES[n % len(FIRST_NAMES)],
                 last_name=LAST_NAMES[(n * 7) % len(LAST_NAMES)],
-                role=User.Role.MANAGER if (n - 1) % TEAM_SIZE == 0 else User.Role.EMPLOYEE,
-                pole=POLES[team_index % len(POLES)],
+                role=User.Role.EMPLOYEE,
+                pole=POLES[((n - 1) // (TEAM_SIZE - 1)) % len(POLES)],
                 password=password,
             )
         )
-    return User.objects.bulk_create(users, batch_size=BATCH)
+    User.objects.bulk_create(users + managers + employees, batch_size=BATCH)
+    return users, managers, employees
 
 
-def _make_teams(workers, hired_on):
+def _make_teams(managers, employees, hired_on):
     teams, memberships = [], []
-    for start in range(0, len(workers), TEAM_SIZE):
-        members = workers[start : start + TEAM_SIZE]
+    per_team = TEAM_SIZE - 1
+    for index, manager in enumerate(managers):
+        members = employees[index * per_team : (index + 1) * per_team]
         team = Team(
-            name=f"Démo · équipe {start // TEAM_SIZE + 1:02d}",
-            description=f"Pôle {members[0].get_pole_display()}",
-            manager=members[0],
+            name=f"Démo · équipe {index + 1:02d}",
+            description=f"Pôle {manager.get_pole_display()}",
+            manager=manager,
         )
         teams.append(team)
         memberships += [TeamMembership(team=team, user=m, joined_at=hired_on) for m in members]
@@ -163,20 +197,50 @@ def _make_teams(workers, hired_on):
     return teams
 
 
-def _plan_and_clock(workers, admin, history_start, history_end, plan_end):
-    """Semaine type, créneaux, absences et pointages, avec quelques écarts réalistes."""
+def _absence_for(index, history_start):
+    """One absence across six profiles, by cycling through the six patterns."""
+    if index % 25 != 3 and index not in (4, 5):
+        return None, set()
+    kind = ABSENCE_ROTATION[index % len(ABSENCE_ROTATION)]
+    if index == 4:
+        kind = Absence.Type.SICK
+    if index == 5:
+        kind = Absence.Type.PAID_LEAVE
+    start = history_start + timedelta(days=7)
+    days = {start + timedelta(days=n) for n in range(5)}
+    return kind, days
+
+
+REMOTE_REQUESTERS = {3, 7, 12, 18, 23}
+
+
+def _remote_status(user_index, day, today, mode):
+    """Upcoming remote slots carry a request: either pending or decided."""
+    if mode != WorkMode.REMOTE or day <= today:
+        return ""
+    if user_index in REMOTE_REQUESTERS:
+        return Schedule.RemoteStatus.PENDING
+    if user_index % 7 == 0:
+        return Schedule.RemoteStatus.APPROVED
+    if user_index % 11 == 0:
+        return Schedule.RemoteStatus.REJECTED
+    return Schedule.RemoteStatus.APPROVED
+
+
+def _plan_and_clock(employees, managers, admin, history_start, history_end, plan_end):
+    """Typical week, time slots, absences, and clock-ins/clock-outs, with realistic variations."""
+    today = timezone.localdate()
     templates, schedules, absences, clocks = [], [], [], []
-    for index, user in enumerate(workers):
-        remote_friday = index % 5 < 2
-        on_leave = set()
-        if index % 25 == 3:
-            leave_start = history_start + timedelta(days=7)
-            on_leave = {leave_start + timedelta(days=n) for n in range(5)}
+    for index, user in enumerate(employees, start=1):
+        profile = SHOWCASE.get(index)
+        remote_days = {4} if profile == "remote" else ({4} if index % 5 < 2 else set())
+        kind, on_leave = _absence_for(index, history_start)
+        if kind is not None:
             absences.append(
                 Absence(
                     user=user,
                     created_by=admin,
-                    type=Absence.Type.PAID_LEAVE,
+                    type=kind,
                     start_date=min(on_leave),
                     end_date=max(on_leave),
                 )
@@ -194,8 +258,9 @@ def _plan_and_clock(workers, admin, history_start, history_end, plan_end):
                     )
                 )
         for day in _weekdays(history_start, plan_end):
-            mode = WorkMode.REMOTE if remote_friday and day.weekday() == 4 else WorkMode.OFFICE
+            mode = WorkMode.REMOTE if day.weekday() in remote_days else WorkMode.OFFICE
             day_type = Schedule.Type.LEAVE if day in on_leave else Schedule.Type.WORK
+            status = _remote_status(index, day, today, mode)
             for start, end in SLOTS:
                 schedules.append(
                     Schedule(
@@ -206,11 +271,12 @@ def _plan_and_clock(workers, admin, history_start, history_end, plan_end):
                         planned_end=end,
                         type=day_type,
                         work_mode=mode,
+                        remote_status=status,
                     )
                 )
             if day > history_end or day in on_leave:
                 continue
-            clocks += _day_of_clocks(user, index, day, mode)
+            clocks += _day_of_clocks(user, index, day, mode, profile)
     ScheduleTemplate.objects.bulk_create(templates, batch_size=BATCH)
     Schedule.objects.bulk_create(schedules, batch_size=BATCH)
     Absence.objects.bulk_create(absences, batch_size=BATCH)
@@ -218,10 +284,15 @@ def _plan_and_clock(workers, admin, history_start, history_end, plan_end):
     return len(templates), len(schedules), len(absences), len(clocks)
 
 
-def _day_of_clocks(user, index, day, mode):
+def _day_of_clocks(user, index, day, mode, profile=None):
     rng = random.Random(f"{user.email}:{day.isoformat()}")
     signature = index + day.toordinal()
-    late = 20 + rng.randint(0, 25) if signature % 10 == 0 else rng.randint(-8, 6)
+    if profile == "punctual":
+        late = rng.randint(-3, 3)
+    elif profile == "late":
+        late = rng.randint(15, 40)
+    else:
+        late = 20 + rng.randint(0, 25) if signature % 10 == 0 else rng.randint(-8, 6)
     morning = Clock(
         user=user,
         work_mode=mode,
@@ -234,8 +305,8 @@ def _day_of_clocks(user, index, day, mode):
         clock_in=_at(day, SLOTS[1][0], rng.randint(-5, 10)),
         clock_out=_at(day, SLOTS[1][1], rng.randint(-10, 30)),
     )
-    if signature % 37 == 0:
-        # Oubli de sortie : pointage incomplet, compté 0 h.
+    forgets = profile == "late" and signature % 9 == 0
+    if forgets or (profile is None and signature % 37 == 0):
         afternoon.clock_out = None
         afternoon.status = Clock.Status.INCOMPLETE
         afternoon.needs_review = True
@@ -250,33 +321,35 @@ def seed(*, size=600, weeks=4):
     this_monday = today - timedelta(days=today.weekday())
     history_start = this_monday - timedelta(weeks=weeks)
     hired_on = history_start - timedelta(days=365)
+    plan_end = date(2026, 12, 31)
 
-    users = _make_users(size, make_password(DEMO_PASSWORD))
-    admin, workers = users[0], users[1:]
+    admins, managers, employees = _make_users(size, make_password(DEMO_PASSWORD))
+    everyone = admins + managers + employees
     UserPreferences.objects.bulk_create(
-        [UserPreferences(user=user) for user in users], batch_size=BATCH
+        [UserPreferences(user=u) for u in everyone], batch_size=BATCH
     )
     WorkContract.objects.bulk_create(
         [
             WorkContract(
                 user=user,
                 start_date=hired_on,
-                weekly_hours=Decimal("28") if index % 10 == 9 else Decimal("35"),
+                weekly_hours=Decimal("28") if index == 5 or index % 10 == 9 else Decimal("35"),
             )
-            for index, user in enumerate(users)
+            for index, user in enumerate(everyone)
         ],
         batch_size=BATCH,
     )
-    teams = _make_teams(workers, hired_on)
+    teams = _make_teams(managers, employees, hired_on)
     templates, schedules, absences, clocks = _plan_and_clock(
-        workers,
-        admin,
+        employees,
+        managers,
+        admins[0],
         history_start,
         history_end=today - timedelta(days=1),
-        plan_end=this_monday + timedelta(days=11),
+        plan_end=plan_end,
     )
     return {
-        "users": len(users),
+        "users": len(everyone),
         "teams": len(teams),
         "templates": templates,
         "schedules": schedules,
