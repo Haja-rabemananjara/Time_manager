@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { TokenClaims } from "@/features/auth/jwt";
 
@@ -20,6 +20,7 @@ export const managerKeys = {
   absences: (from: string, to: string) =>
     ["manager", "absences", from, to] as const,
   contracts: ["manager", "contracts"] as const,
+  pendingRemote: ["manager", "pending-remote"] as const,
 };
 
 /** Teams the user manages (all of them for an admin). */
@@ -70,3 +71,19 @@ export const useAbsences = (from: string, to: string) =>
 
 export const useContracts = () =>
   useQuery({ queryKey: managerKeys.contracts, queryFn: api.getContracts });
+
+export const usePendingRemote = () =>
+  useQuery({
+    queryKey: managerKeys.pendingRemote,
+    queryFn: api.getPendingRemote,
+  });
+
+/** Approves or rejects a request, then reloads the whole dashboard. */
+export function useDecideRemote() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.decideRemote,
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: managerKeys.all }),
+  });
+}

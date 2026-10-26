@@ -4,12 +4,15 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { toast } from "sonner";
+
 import { apiFetch } from "@/lib/api-client";
 import { fakeToken } from "@/test/fake-token";
 
 import { ManagerPage } from "./ManagerPage";
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const mockedFetch = vi.mocked(apiFetch);
 
 const lucas = {
@@ -58,16 +61,26 @@ const slot = (
   updated_at: "",
 });
 
-type Routes = { teams?: unknown; teamsStatus?: number };
+type Routes = {
+  teams?: unknown;
+  teamsStatus?: number;
+  decision?: { status: number; body: unknown };
+};
 
 function backend({
   teams = page([
     { id: "t1", name: "Support", manager: { id: "u1" }, member_count: 2 },
   ]),
   teamsStatus = 200,
+  decision = { status: 200, body: {} },
 }: Routes = {}) {
-  mockedFetch.mockImplementation(async (input) => {
+  mockedFetch.mockImplementation(async (input, init) => {
     const url = String(input);
+    if (url.endsWith("/remote/") && init?.method === "PATCH") {
+      return new Response(JSON.stringify(decision.body), {
+        status: decision.status,
+      });
+    }
     const json = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status });
     if (url.includes("/members/")) return json([]);
@@ -169,7 +182,11 @@ describe("ManagerPage", () => {
     expect(
       screen.getByText(/vendredi 23 octobre : journée à distance/i),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Valider" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", {
+        name: "Accepter le télétravail de Inès Benali",
+      }),
+    ).toBeEnabled();
 
     expect(
       await screen.findByRole("heading", { name: "Taux de ponctualité" }),
@@ -254,5 +271,70 @@ describe("ManagerPage", () => {
     expect(
       await screen.findByRole("searchbox", { name: /Rechercher une équipe/ }),
     ).toBeInTheDocument();
+  });
+
+  it("approves a remote-work request from all pending ones", async () => {
+    backend();
+    renderPage();
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Accepter le télétravail de Inès Benali",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenCalledWith(
+        "/v1/schedules/u3-2026-10-23/remote/",
+        { method: "PATCH", body: JSON.stringify({ status: "approved" }) },
+      ),
+    );
+    expect(toast.success).toHaveBeenCalledWith(
+      "Télétravail accepté pour Inès Benali",
+    );
+    expect(mockedFetch).toHaveBeenCalledWith(
+      expect.stringContaining("remote_status=pending"),
+    );
+  });
+
+  it("rejects a remote-work request", async () => {
+    backend();
+    renderPage();
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Refuser le télétravail de Inès Benali",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenCalledWith(
+        "/v1/schedules/u3-2026-10-23/remote/",
+        { method: "PATCH", body: JSON.stringify({ status: "rejected" }) },
+      ),
+    );
+  });
+
+  it("shows the API message when the request was already answered", async () => {
+    backend({
+      decision: {
+        status: 400,
+        body: { error: { code: "invalid", message: "Demande déjà traitée." } },
+      },
+    });
+    renderPage();
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Accepter le télétravail de Inès Benali",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Demande déjà traitée."),
+    );
   });
 });

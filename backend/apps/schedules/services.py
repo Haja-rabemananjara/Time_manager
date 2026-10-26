@@ -12,6 +12,13 @@ class ScheduleOverlapError(Exception):
     pass
 
 
+class RemoteDecisionError(Exception):
+    """Raised when a remote request cannot be decided."""
+
+
+DECIDABLE_STATUSES = (Schedule.RemoteStatus.PENDING,)
+
+
 def _lock_user(user):
     User.objects.select_for_update().get(pk=user.pk)
 
@@ -50,6 +57,41 @@ def _check_template_overlap(template):
         raise ScheduleOverlapError
 
 
+def _managers_of(user):
+    """Managers of the user's active teams, who decide on their requests."""
+    return list(
+        User.objects.filter(
+            managed_teams__memberships__user=user,
+            managed_teams__memberships__left_at__isnull=True,
+        )
+        .exclude(pk=user.pk)
+        .distinct()
+    )
+
+
+def _settle_remote_request(schedule):
+    """Notifies the deciders, or approves outright when there is nobody to ask.
+
+    A request only makes sense if someone can rule on it. A manager has no
+    one above them, so their remote day is a declaration, not a request.
+    """
+    managers = _managers_of(schedule.user)
+    if not managers:
+        schedule.remote_status = Schedule.RemoteStatus.APPROVED
+        schedule.save(update_fields=["remote_status"])
+        return
+    for manager in managers:
+        notify(
+            manager,
+            Notification.Type.REMOTE_REQUESTED,
+            {
+                "employee_name": f"{schedule.user.first_name} {schedule.user.last_name}".strip(),
+                "date": schedule.date.isoformat(),
+            },
+            dedup_key=f"remote_requested:{schedule.id}:{manager.id}",
+        )
+
+
 _CHECKS = {
     Schedule: _check_schedule_overlap,
     ScheduleTemplate: _check_template_overlap,
@@ -63,6 +105,8 @@ def create_slot(*, model, actor, **fields):
     _CHECKS[model](slot)
     slot.save()
     _audit(actor=actor, obj=slot, change="created")
+    if getattr(slot, "remote_status", "") == Schedule.RemoteStatus.PENDING:
+        _settle_remote_request(slot)
     return slot
 
 
@@ -81,18 +125,6 @@ def update_slot(*, slot, actor, **changes):
 def delete_slot(*, slot, actor):
     _audit(actor=actor, obj=slot, change="deleted")
     slot.delete()
-
-
-class RemoteDecisionError(Exception):
-    """Raised when a remote request cannot be decided."""
-
-
-DECIDABLE_STATUSES = (Schedule.RemoteStatus.PENDING,)
-
-DECISION_LABELS = {
-    Schedule.RemoteStatus.APPROVED: "approuvée",
-    Schedule.RemoteStatus.REJECTED: "refusée",
-}
 
 
 @transaction.atomic
@@ -114,7 +146,7 @@ def decide_remote(*, schedule, actor, status):
     notify(
         schedule.user,
         Notification.Type.REMOTE_DECIDED,
-        {"date": schedule.date.isoformat(), "decision": DECISION_LABELS[status]},
+        {"date": schedule.date.isoformat(), "decision": status},
         dedup_key=f"remote_decided:{schedule.id}",
     )
     return schedule
