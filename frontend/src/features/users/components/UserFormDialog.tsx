@@ -47,6 +47,7 @@ function defaultsFor(user?: User | null): UserFormValues {
     phone: user?.phone ?? "",
     role: user?.role ?? "employee",
     pole: user?.pole ?? "",
+    password: "",
   };
 }
 
@@ -149,6 +150,18 @@ export function UserFormDialog({
               autoComplete: "off",
             })}
           </div>
+          {!isEdit && (
+            <div className="sm:col-span-2">
+              {field("password", "Mot de passe initial (facultatif)", {
+                type: "password",
+                autoComplete: "new-password",
+              })}
+              <p className="mt-1 text-xs text-muted-foreground">
+                12 caractères minimum. Transmettez-le à la personne : elle
+                pourra le changer depuis « Mon profil ».
+              </p>
+            </div>
+          )}
           {field("phone", "Téléphone (facultatif)", { type: "tel" })}
 
           <div className="space-y-1.5">

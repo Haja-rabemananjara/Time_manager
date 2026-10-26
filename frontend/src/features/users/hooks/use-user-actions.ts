@@ -7,6 +7,7 @@ import type { User } from "../types";
 
 /** Field errors sent back by Django REST Framework, e.g. { email: ["..."] }. */
 export type FieldErrors = Partial<Record<keyof UserFormValues, string>>;
+type NewUserValues = Omit<UserFormValues, "password"> & { password?: string };
 
 export class ApiError extends Error {
   fields: FieldErrors;
@@ -58,7 +59,7 @@ export function useUserActions() {
 
   return {
     isPending,
-    createUser: (values: UserFormValues) =>
+    createUser: (values: NewUserValues) =>
       run(() => send("/v1/users/", "POST", values)),
     updateUser: (id: string, values: Partial<UserFormValues>) =>
       run(() => send(`/v1/users/${id}/`, "PATCH", values)),

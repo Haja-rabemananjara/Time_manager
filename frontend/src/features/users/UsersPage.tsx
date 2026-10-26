@@ -154,15 +154,17 @@ export function UsersPage() {
   }
 
   async function saveUser(values: UserFormValues) {
+    const { password, ...details } = values;
     if (editing) {
-      const { email: _email, ...changes } = values;
+      const { email: _email, ...changes } = details;
       void _email;
       if (!isAdmin) delete (changes as Partial<UserFormValues>).role;
       await actions.updateUser(editing.id, changes);
       toast.success(`${values.first_name} ${values.last_name} a été modifié.`);
     } else {
+      const payload = password ? { ...details, password } : details;
       await actions.createUser(
-        isAdmin ? values : { ...values, role: "employee" },
+        isAdmin ? payload : { ...payload, role: "employee" },
       );
       toast.success(`${values.first_name} ${values.last_name} a été ajouté.`);
     }
