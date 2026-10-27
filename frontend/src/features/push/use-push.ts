@@ -74,7 +74,7 @@ export function usePush() {
         subscription.toJSON() as PushSubscriptionPayload,
       );
       setStatus("subscribed");
-    } catch (e) {
+    } catch {
       setError("Impossible d'activer les notifications. Réessayez plus tard.");
     } finally {
       setPending(false);
@@ -100,5 +100,6 @@ export function usePush() {
 
   return { status, isPending, error, enable, disable };
 }
+
 
 
