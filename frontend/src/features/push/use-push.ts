@@ -75,7 +75,6 @@ export function usePush() {
       );
       setStatus("subscribed");
     } catch (e) {
-      console.error("push enable failed", e);
       setError("Impossible d'activer les notifications. Réessayez plus tard.");
     } finally {
       setPending(false);
@@ -101,4 +100,5 @@ export function usePush() {
 
   return { status, isPending, error, enable, disable };
 }
+
 
