@@ -23,6 +23,16 @@ export const userFormSchema = z.object({
     .max(20, "20 caractères maximum."),
   role: z.enum(["employee", "manager", "admin"]),
   pole: z.union([z.enum(poles), z.literal("")]),
+  password: z
+    .string()
+    .refine(
+      (value) => value === "" || value.length >= 12,
+      "12 caractères minimum.",
+    )
+    .refine(
+      (value) => value === "" || /[^0-9]/.test(value),
+      "Le mot de passe ne peut pas contenir que des chiffres.",
+    ),
 });
 
 export type UserFormValues = z.infer<typeof userFormSchema>;
