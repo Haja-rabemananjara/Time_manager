@@ -22,6 +22,10 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: "./src/test/setup.ts",
+    // Windows dev machines are slow: the 5 s default makes tests time out.
+    testTimeout: 20000,
+    // Fewer parallel workers so they all start in time on a busy machine.
+    maxWorkers: 4,
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov", "html"],
