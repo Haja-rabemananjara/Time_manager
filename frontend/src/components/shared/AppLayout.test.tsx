@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -138,6 +138,18 @@ describe("AppLayout", () => {
 });
 
 describe("nav helpers", () => {
+  it("opens the phone menu and closes it after a click on a link", async () => {
+    renderLayout("employee");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ouvrir le menu" }),
+    );
+    const menu = await screen.findByRole("dialog");
+    await userEvent.click(within(menu).getAllByRole("link")[0]);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  });
+
   it("builds initials from an email", () => {
     expect(initialsFromEmail("marie.dupont@primebank.fr")).toBe("MD");
     expect(initialsFromEmail("admin@admin.com")).toBe("AD");

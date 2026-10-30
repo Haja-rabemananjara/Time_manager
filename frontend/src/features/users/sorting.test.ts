@@ -36,4 +36,20 @@ describe("users sorting", () => {
       sortUsers(users, { key: "last_name", desc: true })[0].last_name,
     ).toBe("Martin");
   });
+
+  it("sorts by role, pole and status labels", () => {
+    const anna = { ...user("Anna", "manager"), pole: "it" } as User;
+    const bob = { ...user("Bob", "admin", false), pole: "finance" } as User;
+    const carl = user("Carl", "employee");
+    const names = (key: "role" | "pole" | "is_active") =>
+      sortUsers([anna, bob, carl], { key, desc: false }).map(
+        (u) => u.last_name,
+      );
+    // Administrateur, Collaborateur, Manager
+    expect(names("role")).toEqual(["Bob", "Carl", "Anna"]);
+    // No pole first, then Finance, then IT
+    expect(names("pole")).toEqual(["Carl", "Bob", "Anna"]);
+    // Deactivated accounts first
+    expect(names("is_active")).toEqual(["Bob", "Anna", "Carl"]);
+  });
 });

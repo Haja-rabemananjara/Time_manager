@@ -38,7 +38,7 @@ export default defineConfig({
         "src/features/dashboard/types.ts",
         "src/lib/utils.ts",
       ],
-      thresholds: { lines: 80 },
+      thresholds: { lines: 80, statements: 80, perFile: true },
     },
   },
 });
