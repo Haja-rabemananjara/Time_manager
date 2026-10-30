@@ -114,7 +114,7 @@ describe("App routes", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: /Se connecter/ }));
     expect(
-        await screen.findByText(/^(Bonjour|Bonsoir), Lauren$/),
+      await screen.findByText(/^(Bonjour|Bonsoir), Lauren$/),
     ).toBeInTheDocument();
   });
 
