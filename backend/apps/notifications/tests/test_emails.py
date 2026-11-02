@@ -46,7 +46,7 @@ class NotificationEmailTests(TestCase):
             notify(self.user, "account_created", {"login_url": "http://localhost/login"})
 
         html = mail.outbox[0].alternatives[0][0]
-        self.assertIn("Activer mon compte", html)
+        self.assertIn("Me connecter", html)
         self.assertIn("http://localhost/login", html)
 
     def test_generic_template_is_used_as_fallback(self):

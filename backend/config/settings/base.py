@@ -163,3 +163,4 @@ DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@primebank.exa
 VAPID_PUBLIC_KEY = config("VAPID_PUBLIC_KEY", default="")
 VAPID_PRIVATE_KEY = config("VAPID_PRIVATE_KEY", default="")
 VAPID_CLAIMS_EMAIL = config("VAPID_CLAIMS_EMAIL", default="mailto:admin@primebank.example")
+FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")

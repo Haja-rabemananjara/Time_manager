@@ -1,11 +1,13 @@
 import secrets
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.notifications.models import Channel, Notification
+from apps.notifications.services import notify
 from apps.system.models import SystemSettings
 from apps.users.models import User, UserPreferences
 
@@ -17,12 +19,14 @@ def create_user(*, actor, password=None, **fields):
         password = secrets.token_urlsafe(16)
     user = User.objects.create_user(password=password, **fields)
     UserPreferences.objects.create(user=user)
-    Notification.objects.create(
-        user=user,
-        type=Notification.Type.ACCOUNT_CREATED,
-        title="Bienvenue sur Time Manager",
-        body="Votre compte a été créé. Définissez votre mot de passe pour vous connecter.",
-        payload={"password_generated": password_generated},
+    payload = {
+        "password_generated": password_generated,
+        "login_url": f"{settings.FRONTEND_URL}/login",
+    }
+    notify(
+        user,
+        Notification.Type.ACCOUNT_CREATED,
+        payload,
         channels=[Channel.EMAIL, Channel.IN_APP],
         dedup_key=f"account_created:{user.id}",
     )
