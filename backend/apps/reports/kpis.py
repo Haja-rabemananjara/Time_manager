@@ -88,6 +88,11 @@ def arrival_offsets(user, start, end):
     return offsets
 
 
+def late_arrivals(user, start, end):
+    """Days where the first arrival comes after the planned start plus the tolerance."""
+    return sum(offset > PUNCTUALITY_WINDOW_MIN for offset in arrival_offsets(user, start, end))
+
+
 def punctuality_rate(user, start, end):
     """% of planned days where the first arrival lands within 10 min of the start.
 

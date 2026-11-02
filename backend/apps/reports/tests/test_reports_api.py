@@ -7,6 +7,7 @@ from rest_framework.test import APIClient
 
 from apps.clocks.models import Clock
 from apps.clocks.selectors import LOCAL_TZ
+from apps.schedules.models import Schedule
 from apps.teams.models import Team, TeamMembership
 from apps.users.tests.factories import AdminFactory, ManagerFactory, UserFactory
 
@@ -168,6 +169,27 @@ class TestTeamReport:
         assert members[str(data["colleague"].id)]["total_hours"] == 0.0
         assert response.data["daily_avg"] == 3.0
         assert response.data["weekly_avg"] == 6.0
+
+    def test_counts_the_late_arrivals_of_each_member(self, data):
+        tuesday = MONDAY + datetime.timedelta(days=1)
+        for day, minute in ((MONDAY, 11), (tuesday, 10)):
+            Schedule.objects.create(
+                user=data["member"],
+                created_by=data["manager"],
+                date=day,
+                planned_start=datetime.time(9),
+                planned_end=datetime.time(17),
+            )
+            Clock.objects.create(
+                user=data["member"],
+                work_mode="office",
+                clock_in=at(day, 9, minute),
+                clock_out=at(day, 17),
+            )
+        response = client_for(data["manager"]).get(team_url(data["team"]), PERIOD)
+        members = {row["user"]["id"]: row for row in response.data["per_member"]}
+        assert members[str(data["member"].id)]["late_count"] == 1
+        assert members[str(data["colleague"].id)]["late_count"] == 0
 
     def test_members_who_left_before_the_period_are_ignored(self, data):
         former = UserFactory()
