@@ -69,7 +69,6 @@ class MemberStatsSerializer(serializers.Serializer):
     late_count = serializers.IntegerField(help_text="Arrivées après la tolérance de ponctualité.")
 
 
-
 class TeamReportSerializer(serializers.Serializer):
     team = serializers.DictField()
     date_from = serializers.DateField()

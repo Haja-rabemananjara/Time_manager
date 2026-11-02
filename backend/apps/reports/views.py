@@ -72,7 +72,7 @@ class TeamReportView(APIView):
         date_from, date_to = _period(request)
         report = selectors.team_hours(team, date_from, date_to)
         for row in report["per_member"]:
-            row["late_count"] = kpis.late_arrivals(row["user"], date_from, date_to)   
+            row["late_count"] = kpis.late_arrivals(row["user"], date_from, date_to)
         report["violations"] = [
             {"user": member, **violation}
             for member in selectors.team_members_during(team, date_from, date_to)
