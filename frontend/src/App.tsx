@@ -8,6 +8,7 @@ import {
 
 import { AccountPage } from "@/features/account/AccountPage";
 import { AppLayout } from "@/components/shared/AppLayout";
+import { MyClocksPage } from "@/features/clocks/MyClocksPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { getCurrentUser, saveTokens } from "@/features/auth/token-storage";
@@ -45,6 +46,7 @@ function App() {
           }
         >
           <Route path="/accueil" element={<HomePage />} />
+          <Route path="/pointages" element={<MyClocksPage />} />
           <Route path="/planning" element={<PlanningPage />} />
           <Route
             path="/manager"

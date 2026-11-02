@@ -33,7 +33,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: "Menu principal",
     items: [
       { label: "Tableau de bord", icon: LayoutGridIcon, to: "/accueil" },
-      { label: "Mes pointages", icon: ClockIcon },
+      { label: "Mes pointages", icon: ClockIcon, to: "/pointages" },
       { label: "Planning", icon: CalendarDaysIcon, to: "/planning" },
     ],
   },
