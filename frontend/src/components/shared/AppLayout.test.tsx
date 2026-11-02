@@ -120,10 +120,12 @@ describe("AppLayout", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("announces pages that are not ready yet", () => {
+  it("links to the clocks page", () => {
     renderLayout("employee");
-    const item = screen.getByText("Mes pointages").closest("[aria-disabled]");
-    expect(item).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("link", { name: "Mes pointages" })).toHaveAttribute(
+      "href",
+      "/pointages",
+    );
   });
 
   it("opens the account menu with a logout action", async () => {
