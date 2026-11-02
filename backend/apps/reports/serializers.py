@@ -66,6 +66,7 @@ class MemberStatsSerializer(serializers.Serializer):
     worked_days = serializers.IntegerField(help_text="Jours avec au moins une heure travaillée.")
     daily_avg = serializers.FloatField(help_text="Heures par jour travaillé.")
     weekly_avg = serializers.FloatField(help_text="Heures par semaine de la période.")
+    late_count = serializers.IntegerField(help_text="Arrivées après la tolérance de ponctualité.")
 
 
 class TeamReportSerializer(serializers.Serializer):
