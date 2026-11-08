@@ -5,7 +5,10 @@ from apps.system import demo_data
 
 
 class Command(BaseCommand):
-    help = "Crée des comptes fictifs avec équipes, plannings et pointages (démo, test de charge)."
+    """
+    Create dummy accounts with teams, schedules, and time tracking
+    (for demos or load testing).
+    """
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -32,14 +35,8 @@ class Command(BaseCommand):
             raise CommandError("Des données de démo existent déjà : relancez avec --reset.")
         summary = ", ".join(f"{value} {name}" for name, value in counts.items())
         self.stdout.write(self.style.SUCCESS(f"Créé : {summary}."))
-        self.stdout.write(
-            f"Mot de passe commun : {demo_data.DEMO_PASSWORD}\n"
-            f"  admin001@{demo_data.DEMO_DOMAIN}    administrateur\n"
-            f"  manager001@{demo_data.DEMO_DOMAIN}  équipe 01 (user001 à user019)\n"
-            f"  manager002@{demo_data.DEMO_DOMAIN}  équipe 02 (user020 à user038)\n"
-            f"  user001@{demo_data.DEMO_DOMAIN}     ponctuel, dossier complet\n"
-            f"  user002@{demo_data.DEMO_DOMAIN}     retards et oublis de sortie\n"
-            f"  user003@{demo_data.DEMO_DOMAIN}     télétravail, demandes en attente\n"
-            f"  user004@{demo_data.DEMO_DOMAIN}     arrêt maladie (motif sensible)\n"
-            f"  user005@{demo_data.DEMO_DOMAIN}     28 h, congés payés"
-        )
+        self.stdout.write(f"Mot de passe commun : {demo_data.DEMO_PASSWORD}")
+        self.stdout.write(f"  admin001@{demo_data.DEMO_DOMAIN}")
+        for index, description in demo_data.DEMO_ACCOUNTS:
+            self.stdout.write(f"  {demo_data.employee_email(index):<40} {description}")
+        self.stdout.write("Les autres comptes portent leur profil dans leur adresse.")
