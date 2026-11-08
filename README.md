@@ -45,6 +45,7 @@ Employees clock in/out and track their hours. Managers supervise teams through K
 | **Argon2**                | OWASP-recommended password hashing, GPU/ASIC resistant                                                                   |
 | **drf-spectacular**       | Auto-generated OpenAPI schema + Swagger UI at `/api/docs`                                                                |
 | **django-ratelimit**      | Brute-force protection on login (5/10 min) and clock endpoints (10/min)                                                  |
+| **Redis**                 | Shared cache: rate limit counters must be the same across Gunicorn workers                                               |
 
 ### Frontend
 
@@ -82,10 +83,10 @@ docker compose up --build
 
 | Service              | URL                       |
 | -------------------- | ------------------------- |
-| Frontend             | http://localhost          |
-| API                  | http://localhost/api/v1/  |
-| Swagger docs         | http://localhost/api/docs |
-| MailHog (dev emails) | http://localhost:8025     |
+| Frontend             | <http://localhost>          |
+| API                  | <http://localhost/api/v1/>  |
+| Swagger docs         | <http://localhost/api/docs> |
+| MailHog (dev emails) | <http://localhost:8025>     |
 
 ### Local development (without Docker)
 
@@ -178,13 +179,14 @@ docker compose build backend
 
 ### Services
 
-| Service  | Internal port | Description              |
-|----------|---------------|--------------------------|
-| nginx    | 80 (exposed)  | Reverse proxy            |
-| backend  | 8000          | Django + Gunicorn        |
+| Service  | Internal port | Description                |
+|----------|---------------|----------------------------|
+| nginx    | 80 (exposed)  | Reverse proxy              |
+| backend  | 8000          | Django + Gunicorn          |
 | frontend | 8080          | React (nginx-unprivileged) |
-| db       | 5432          | PostgreSQL 16            |
-| mailhog  | 8025 (exposed)| Email testing UI         |
+| db       | 5432          | PostgreSQL 16              |
+| mailhog  | 8025 (exposed)| Email testing UI           |
+| redis    | 6379          | Shared cache (rate limits) |
 
 ---
 
@@ -199,6 +201,20 @@ docker compose build backend
 ## API Documentation
 
 > _Available at `/api/docs` when the backend is running._
+
+---
+
+### Demo data
+
+```bash
+python manage.py seed_demo --reset --users 120
+```
+
+Creates accounts on `@demoprimebank.test`, password `Demo-PrimeBank-2026`.
+Every employee gets a realistic profile (regular, late, remote, part time,
+long absence…), so the KPIs and manager alerts have something to show.
+The command prints the nine demo accounts and what each one demonstrates.
+Development only: it refuses to run with `DEBUG=False`.
 
 ---
 
