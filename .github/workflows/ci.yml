@@ -61,6 +61,12 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U trinity"
           --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DJANGO_SETTINGS_MODULE: config.settings.dev
       POSTGRES_DB: trinity

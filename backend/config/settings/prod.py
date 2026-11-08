@@ -1,4 +1,5 @@
 from decouple import Csv, config
+from django.core.exceptions import ImproperlyConfigured
 
 from .base import *
 
@@ -6,6 +7,7 @@ DEBUG = False
 
 SECRET_KEY = config("DJANGO_SECRET_KEY")
 ALLOWED_HOSTS = config("DJANGO_ALLOWED_HOSTS", cast=Csv())
+REDIS_URL = config("REDIS_URL", default="")
 
 DATABASES = {
     "default": {
@@ -23,4 +25,17 @@ MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
+
+if not REDIS_URL:
+    raise ImproperlyConfigured(
+        "REDIS_URL is required in production: without a shared cache the rate "
+        "limit counters are duplicated across Gunicorn workers."
+    )
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": REDIS_URL,
+    }
 }
