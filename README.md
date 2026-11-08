@@ -67,6 +67,7 @@ Employees clock in/out and track their hours. Managers supervise teams through K
 | Ruff / ESLint / Prettier            | Linting + formatting (Python + TypeScript)                  |
 | pytest-django (100%) / Vitest (80%) | Test coverage thresholds                                    |
 | Trivy / gitleaks / commitlint       | Security scan, secret detection, commit message enforcement |
+| Mailjet                             | Production SMTP provider (free tier: 6 000 mails/month)     |
 
 ---
 
@@ -137,6 +138,15 @@ docker compose up --build -d
 ```
 
 The app is available at `http://localhost` (port 80).
+
+### Emails
+
+Development emails are captured by MailHog — nothing leaves the machine.
+Open http://localhost:8025 to read them.
+
+Production uses Mailjet. The variables are documented (commented out) in
+`.env.example`; the sender address must be verified in Mailjet or every
+send is rejected.
 
 ### Migrations
 
