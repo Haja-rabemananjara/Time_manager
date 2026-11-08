@@ -36,7 +36,7 @@ def test_creates_accounts_teams_plannings_and_clocks():
     assert demo.filter(role=User.Role.ADMIN).count() == 2
     assert demo.filter(role=User.Role.MANAGER).count() == 2
     assert Team.objects.count() == 2
-    assert WorkContract.objects.count() == 41
+    assert WorkContract.objects.filter(end_date__isnull=True).count() == 41
     assert Schedule.objects.filter(type=Schedule.Type.LEAVE).exists()
     assert Absence.objects.exists()
     assert Clock.objects.filter(status=Clock.Status.INCOMPLETE).exists()
@@ -58,7 +58,7 @@ def test_demo_accounts_can_log_in():
     seed()
     response = APIClient().post(
         "/api/v1/auth/login",
-        {"email": f"user005@{demo_data.DEMO_DOMAIN}", "password": demo_data.DEMO_PASSWORD},
+        {"email": demo_data.employee_email(5), "password": demo_data.DEMO_PASSWORD},
         format="json",
     )
     assert response.status_code == 200
@@ -74,7 +74,7 @@ def test_running_twice_requires_reset():
 def test_reset_replaces_demo_data_only():
     real_user = UserFactory()
     seed()
-    demo_user = demo_data.demo_users().get(email=f"user002@{demo_data.DEMO_DOMAIN}")
+    demo_user = demo_data.demo_users().get(email=demo_data.employee_email(2))
     AuditLog.objects.create(actor=demo_user, action=AuditLog.Action.USER_UPDATED, entity_type="X")
     output = seed("--reset")
     assert "supprimé" in output
@@ -92,3 +92,25 @@ def test_refused_outside_development(settings):
 def test_needs_at_least_two_accounts():
     with pytest.raises(CommandError, match="au moins 2"):
         call_command("seed_demo", "--users", "1", stdout=StringIO())
+
+
+def test_contract_history_is_kept_for_part_timers():
+    """A closed 35 h line proves past reports use the hours of their time."""
+    seed()
+    assert WorkContract.objects.filter(end_date__isnull=False).exists()
+
+
+def test_one_employee_has_no_schedule():
+    """completeness_rate returns None for them: the interface must cope."""
+    seed()
+    user = demo_data.demo_users().get(email=demo_data.employee_email(8))
+    assert not Schedule.objects.filter(user=user).exists()
+
+
+def test_remote_days_are_spread_over_the_week():
+    """Not everybody works from home on Friday."""
+    seed()
+    weekdays = {
+        slot.date.weekday() for slot in Schedule.objects.filter(work_mode="remote").only("date")
+    }
+    assert len(weekdays) >= 3
