@@ -97,7 +97,7 @@ jobs:
         run: pytest --cov --cov-report=xml --cov-report=term-missing --cov-fail-under=100
       - name: Validate OpenAPI schema
         run: python manage.py spectacular --file schema.yml --validate --fail-on-warn
-            - name: Coverage summary
+      - name: Coverage summary
         if: always()
         run: coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
@@ -138,7 +138,7 @@ jobs:
           load: true
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,scope=frontend,mode=max
-            - name: Extract dist from image
+      - name: Extract dist from image
         run: |
           id=$(docker create trinity-frontend:ci)
           docker cp "$id":/usr/share/nginx/html ./dist
@@ -168,7 +168,7 @@ jobs:
       - run: npm ci
       - name: vitest (80 %)
         run: npx vitest run --coverage
-            - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: frontend-coverage
