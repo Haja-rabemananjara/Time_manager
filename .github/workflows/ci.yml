@@ -107,6 +107,7 @@ jobs:
           path: backend/coverage.xml
           retention-days: 30
           if-no-files-found: error
+          
   frontend-lint:
     name: "Frontend Quality"
     runs-on: self-hosted
