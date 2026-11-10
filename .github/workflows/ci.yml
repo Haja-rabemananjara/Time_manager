@@ -45,6 +45,14 @@ jobs:
           load: true
           cache-from: type=gha,scope=backend
           cache-to: type=gha,scope=backend,mode=max
+      - name: Export image
+        run: docker save trinity-backend:ci | gzip > backend-image.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-image
+          path: backend-image.tar.gz
+          retention-days: 30
+          compression-level: 0
 
   backend-test:
     name: "Backend Test"
@@ -89,7 +97,16 @@ jobs:
         run: pytest --cov --cov-report=xml --cov-report=term-missing --cov-fail-under=100
       - name: Validate OpenAPI schema
         run: python manage.py spectacular --file schema.yml --validate --fail-on-warn
-
+            - name: Coverage summary
+        if: always()
+        run: coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-coverage
+          path: backend/coverage.xml
+          retention-days: 30
+          if-no-files-found: error
   frontend-lint:
     name: "Frontend Quality"
     runs-on: self-hosted
@@ -121,6 +138,18 @@ jobs:
           load: true
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,scope=frontend,mode=max
+            - name: Extract dist from image
+        run: |
+          id=$(docker create trinity-frontend:ci)
+          docker cp "$id":/usr/share/nginx/html ./dist
+          docker rm "$id"
+          tar -czf frontend-dist.tar.gz -C dist .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend-dist.tar.gz
+          retention-days: 30
+          compression-level: 0
 
   frontend-test:
     name: "Frontend Test"
@@ -139,3 +168,10 @@ jobs:
       - run: npm ci
       - name: vitest (80 %)
         run: npx vitest run --coverage
+            - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-coverage
+          path: frontend/coverage
+          retention-days: 30
+          if-no-files-found: warn
