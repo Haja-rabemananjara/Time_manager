@@ -1,0 +1,8 @@
+# Three findings from a .venv committed by mistake on 2026-10-08 (22ccaad),
+# removed from tracking since and listed in .gitignore. None is a project
+# secret: they are variable names and documentation examples inside the
+# PyJWT library. Rewriting history to drop them would change every commit
+# hash, which is not worth it this close to delivery.
+22ccaad18d3ce708919b6a240f710d49da1f9cad:.venv/lib/python3.12/site-packages/jwt/algorithms.py:generic-api-key:984
+22ccaad18d3ce708919b6a240f710d49da1f9cad:.venv/lib/python3.12/site-packages/jwt/algorithms.py:generic-api-key:1107
+22ccaad18d3ce708919b6a240f710d49da1f9cad:.venv/lib/python3.12/site-packages/pyjwt-2.15.1.dist-info/METADATA:jwt:77
