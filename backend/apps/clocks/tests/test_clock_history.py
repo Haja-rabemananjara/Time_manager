@@ -1,9 +1,10 @@
 # pyright: reportAttributeAccessIssue=false
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -136,9 +137,12 @@ class ClockHistoryTests(APITestCase):
         self.client.force_authenticate(self.user)
 
     def test_history_is_scoped_to_me_and_paginated(self):
-        _clock(self.user, 2026, 10, 12, 9, 0, 17, 0)
-        _clock(self.user, 2026, 10, 13, 9, 0, 17, 0)
-        _clock(UserFactory(), 2026, 10, 12, 9, 0, 17, 0)
+        today = timezone.localdate()
+        mine = today - timedelta(days=3)
+        other = today - timedelta(days=2)
+        _clock(self.user, mine.year, mine.month, mine.day, 9, 0, 17, 0)
+        _clock(self.user, other.year, other.month, other.day, 9, 0, 17, 0)
+        _clock(UserFactory(), mine.year, mine.month, mine.day, 9, 0, 17, 0)
 
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -157,8 +161,11 @@ class ClockReviewTests(APITestCase):
         self.client.force_authenticate(self.user)
 
     def test_review_lists_only_needs_review(self):
-        _clock(self.user, 2026, 10, 12, 9, 0, 17, 0)
-        _clock(self.user, 2026, 10, 13, 9, 0, needs_review=True)
+        today = timezone.localdate()
+        done = today - timedelta(days=3)
+        pending = today - timedelta(days=2)
+        _clock(self.user, done.year, done.month, done.day, 9, 0, 17, 0)
+        _clock(self.user, pending.year, pending.month, pending.day, 9, 0, needs_review=True)
 
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)

@@ -1,4 +1,4 @@
-import path from "path";
+import path from "node:path";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vitest/config";
@@ -23,6 +23,7 @@ export default defineConfig({
     globals: true,
     setupFiles: "./src/test/setup.ts",
     // Windows dev machines are slow: the 5 s default makes tests time out.
+    env: { VITE_API_URL: "/api" },
     testTimeout: 20000,
     // Fewer parallel workers so they all start in time on a busy machine.
     maxWorkers: 4,

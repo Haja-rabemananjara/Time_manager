@@ -66,7 +66,10 @@ Employees clock in/out and track their hours. Managers supervise teams through K
 | GitHub Actions + GHCR               | CI pipeline + container registry with SemVer tags           |
 | Ruff / ESLint / Prettier            | Linting + formatting (Python + TypeScript)                  |
 | pytest-django (100%) / Vitest (80%) | Test coverage thresholds                                    |
-| Trivy / gitleaks / commitlint       | Security scan, secret detection, commit message enforcement |
+| pip-audit / npm audit               | Dependency vulnerability scan, blocking on high severity    |
+| Trivy                               | Container image scan (HIGH/CRITICAL, fixable only)          |
+| gitleaks                            | Secret detection across the full git history                |
+| commitlint / pre-commit             | Commit message and formatting enforcement before push       |
 | Mailjet                             | Production SMTP provider (free tier: 6 000 mails/month)     |
 
 ---
