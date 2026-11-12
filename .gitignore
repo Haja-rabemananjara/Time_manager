@@ -40,3 +40,4 @@ loadtest/*.csv
 logs_backend_rush_etendu.txt
 .env.local
 .env.bak
+backend/loadtests/report.html
