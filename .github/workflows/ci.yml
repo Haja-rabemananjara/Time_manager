@@ -142,14 +142,12 @@ jobs:
           cache-from: type=gha,scope=backend
           cache-to: type=gha,scope=backend,mode=max
       - name: Export image
-        if: github.event_name == 'push'
         run: docker save trinity-backend:ci | gzip > backend-image.tar.gz
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push'
         with:
           name: backend-image
           path: backend-image.tar.gz
-          retention-days: 30
+          retention-days: 7
           compression-level: 0
 
   frontend-lint:
@@ -220,16 +218,29 @@ jobs:
           path: frontend-dist.tar.gz
           retention-days: 30
           compression-level: 0
+      - name: Export image
+        run: docker save trinity-frontend:ci | gzip > frontend-image.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-image
+          path: frontend-image.tar.gz
+          retention-days: 7
+          compression-level: 0
 
   trivy-backend:
     name: "Backend Image Scan"
     needs: backend-build
     runs-on: self-hosted
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: backend-image
+      - name: Load image
+        run: docker load < backend-image.tar.gz
       - name: Trivy scan
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:0.76.0 image \
+            aquasec/trivy:0.76.0 image --skip-version-check \
             --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
             trinity-backend:ci
 
@@ -238,10 +249,15 @@ jobs:
     needs: frontend-build
     runs-on: self-hosted
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-image
+      - name: Load image
+        run: docker load < frontend-image.tar.gz
       - name: Trivy scan
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:0.76.0 image \
+            aquasec/trivy:0.76.0 image --skip-version-check \
             --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
             trinity-frontend:ci
 
