@@ -6,11 +6,11 @@ on:
     branches: [main, develop]
 
 permissions:
-  contents: read            # moindre privilège : le token ne peut rien écrire
+  contents: read           
 
 concurrency:
   group: security-${{ github.ref }}
-  cancel-in-progress: true  # évite de gaspiller des minutes sur des commits obsolètes
+  cancel-in-progress: true  # avoids wasting CI minutes on obsolete commits
 
 jobs:
   gitleaks:
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0    # indispensable : sinon on ne scanne pas l'historique
+          fetch-depth: 0    # required to scan the full repository history
       - name: Gitleaks detect
         run: |
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.18.4 \
@@ -66,5 +66,5 @@ jobs:
         with:
           image-ref: trinity-${{ matrix.service }}:ci
           severity: HIGH,CRITICAL
-          ignore-unfixed: true   # ne bloque pas sur ce qu'on ne peut pas corriger
-          exit-code: 1           # c'est ça qui fait échouer la CI
+          ignore-unfixed: true   
+          exit-code: 1       
