@@ -80,12 +80,12 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: trinity
-          POSTGRES_USER: trinity
+          POSTGRES_DB: primebank
+          POSTGRES_USER: primebank
           POSTGRES_PASSWORD: ci-only-password
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U trinity"
+          --health-cmd "pg_isready -U primebank"
           --health-interval 5s --health-timeout 5s --health-retries 10
       redis:
         image: redis:7-alpine
@@ -95,8 +95,8 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DJANGO_SETTINGS_MODULE: config.settings.dev
-      POSTGRES_DB: trinity
-      POSTGRES_USER: trinity
+      POSTGRES_DB: primebank
+      POSTGRES_USER: primebank
       POSTGRES_PASSWORD: ci-only-password
       POSTGRES_HOST: localhost
       POSTGRES_PORT: "5432"
@@ -112,7 +112,10 @@ jobs:
           cache-dependency-path: backend/requirements/*.txt
       - run: pip install -r requirements/dev.txt
       - name: pytest (100 %)
-        run: pytest --cov --cov-report=xml --cov-report=term-missing --cov-fail-under=100
+        run: |
+          pytest --cov \
+            --cov-report=xml --cov-report=html --cov-report=term-missing \
+            --cov-fail-under=100
       - name: Validate OpenAPI schema
         run: python manage.py spectacular --file schema.yml --validate --fail-on-warn
       - name: Coverage summary
@@ -122,7 +125,9 @@ jobs:
         if: always()
         with:
           name: backend-coverage
-          path: backend/coverage.xml
+          path: |
+            backend/coverage.xml
+            backend/htmlcov
           retention-days: 30
           if-no-files-found: error
 
@@ -136,13 +141,19 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: backend
-          tags: trinity-backend:ci
+          tags: primebank-backend:ci
           load: true
           pull: true
           cache-from: type=gha,scope=backend
           cache-to: type=gha,scope=backend,mode=max
+      - name: Trivy image scan
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.76.0 image --skip-version-check \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            primebank-backend:ci
       - name: Export image
-        run: docker save trinity-backend:ci | gzip > backend-image.tar.gz
+        run: docker save primebank-backend:ci | gzip > backend-image.tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: backend-image
@@ -201,14 +212,20 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: frontend
-          tags: trinity-frontend:ci
+          tags: primebank-frontend:ci
           load: true
           pull: true
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,scope=frontend,mode=max
+      - name: Trivy image scan
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.76.0 image --skip-version-check \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            primebank-frontend:ci
       - name: Extract dist from image
         run: |
-          id=$(docker create trinity-frontend:ci)
+          id=$(docker create primebank-frontend:ci)
           docker cp "$id":/usr/share/nginx/html ./dist
           docker rm "$id"
           tar -czf frontend-dist.tar.gz -C dist .
@@ -218,48 +235,6 @@ jobs:
           path: frontend-dist.tar.gz
           retention-days: 30
           compression-level: 0
-      - name: Export image
-        run: docker save trinity-frontend:ci | gzip > frontend-image.tar.gz
-      - uses: actions/upload-artifact@v4
-        with:
-          name: frontend-image
-          path: frontend-image.tar.gz
-          retention-days: 7
-          compression-level: 0
-
-  trivy-backend:
-    name: "Backend Image Scan"
-    needs: backend-build
-    runs-on: self-hosted
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: backend-image
-      - name: Load image
-        run: docker load < backend-image.tar.gz
-      - name: Trivy scan
-        run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:0.76.0 image --skip-version-check \
-            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
-            trinity-backend:ci
-
-  trivy-frontend:
-    name: "Frontend Image Scan"
-    needs: frontend-build
-    runs-on: self-hosted
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: frontend-image
-      - name: Load image
-        run: docker load < frontend-image.tar.gz
-      - name: Trivy scan
-        run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            aquasec/trivy:0.76.0 image --skip-version-check \
-            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
-            trinity-frontend:ci
 
   ci-green:
     name: "CI green"
@@ -269,8 +244,6 @@ jobs:
       - npm-audit
       - backend-build
       - frontend-build
-      - trivy-backend
-      - trivy-frontend
     if: always()
     runs-on: self-hosted
     steps:
