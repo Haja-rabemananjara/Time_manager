@@ -44,7 +44,7 @@ from core.permissions import IsAdmin, IsManager
                 value={
                     "first_name": "Chaymae",
                     "last_name": "Oisti",
-                    "email": "chaymae@trinity.com",
+                    "email": "chaymae@primebank.com",
                     "phone_number": "0601020304",
                 },
                 request_only=True,

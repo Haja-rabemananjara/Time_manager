@@ -49,7 +49,7 @@ class LoginView(TokenObtainPairView):
         examples=[
             OpenApiExample(
                 "Connexion",
-                value={"email": "chaymae@trinity.com", "password": "MotDePasse123!"},
+                value={"email": "chaymae@primebank.com", "password": "MotDePasse123!"},
                 request_only=True,
             )
         ],
