@@ -32,6 +32,7 @@ services:
       POSTGRES_HOST: db
       EMAIL_HOST: mailhog
       EMAIL_PORT: 1025
+      REDIS_URL: redis://redis:6379/1
     volumes:
       - media_data:/app/media
     depends_on:
@@ -39,9 +40,10 @@ services:
         condition: service_healthy
       mailhog:
         condition: service_started
+      redis:
+        condition: service_healthy
     expose:
       - "8000"
-
 
   scheduler:
     build:
@@ -51,6 +53,9 @@ services:
     env_file: .env
     environment:
       POSTGRES_HOST: db
+      EMAIL_HOST: mailhog
+      EMAIL_PORT: 1025
+      REDIS_URL: redis://redis:6379/1
     command:
       - sh
       - -c
@@ -65,9 +70,6 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-
-
-
 
   frontend:
     build:
@@ -88,6 +90,15 @@ services:
     depends_on:
       - frontend
       - backend
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   pg_data:
