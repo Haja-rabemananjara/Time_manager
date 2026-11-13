@@ -53,8 +53,10 @@ COPY . .
 
 RUN DJANGO_SECRET_KEY=build-only DJANGO_ALLOWED_HOSTS=localhost \
     POSTGRES_DB=x POSTGRES_USER=x POSTGRES_PASSWORD=x \
-    python manage.py collectstatic --noinput \
- && find /opt/venv -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null; true
+    REDIS_URL=redis://localhost:6379/0 \
+    python manage.py collectstatic --noinput
+
+RUN find /opt/venv -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 
 USER 10001:10001
 EXPOSE 8000
