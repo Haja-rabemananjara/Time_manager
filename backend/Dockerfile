@@ -54,7 +54,8 @@ COPY . .
 RUN DJANGO_SECRET_KEY=build-only DJANGO_ALLOWED_HOSTS=localhost \
     POSTGRES_DB=x POSTGRES_USER=x POSTGRES_PASSWORD=x \
     REDIS_URL=redis://localhost:6379/0 \
-    python manage.py collectstatic --noinput
+    python manage.py collectstatic --noinput \
+ && chown -R app:app /app/staticfiles
 
 RUN find /opt/venv -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 

@@ -11,6 +11,7 @@ import random
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
+from decouple import config
 from django.contrib.auth.hashers import make_password
 from django.db import transaction
 from django.db.models import Q
@@ -26,7 +27,7 @@ from apps.teams.models import Team, TeamMembership
 from apps.users.models import User, UserPreferences, WorkContract
 
 DEMO_DOMAIN = "demoprimebank.test"
-DEMO_PASSWORD = "Demo-PrimeBank-2026"
+DEMO_PASSWORD = config("DEMO_PASSWORD", default="Demo-PrimeBank-2026")
 TEAM_SIZE = 20
 ADMIN_COUNT = 2
 BATCH = 2000
