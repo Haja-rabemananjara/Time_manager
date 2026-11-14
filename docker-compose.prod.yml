@@ -1,0 +1,136 @@
+name: tm-prod
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.26.1-p0
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      POOL_MODE: transaction
+      AUTH_TYPE: scram-sha-256
+      MAX_CLIENT_CONN: "500"
+      DEFAULT_POOL_SIZE: "20"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  init:
+    build:
+      context: ./backend
+      target: runner
+    restart: "no"
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput --clear"
+    environment:
+      POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/1
+    env_file: .env.prod
+    volumes:
+      - static_data:/app/staticfiles
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: ./backend
+      target: runner
+    restart: unless-stopped
+    command: gunicorn config.wsgi:application --config gunicorn.conf.py
+    environment:
+      POSTGRES_HOST: pgbouncer
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/1
+    env_file: .env.prod
+    volumes:
+      - media_data:/app/media
+      - static_data:/app/staticfiles:ro
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      pgbouncer:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    expose:
+      - "8000"
+
+  scheduler:
+    build:
+      context: ./backend
+      target: runner
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: pgbouncer
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/1
+    env_file: .env.prod
+    command:
+      - sh
+      - -c
+      - |
+        while true; do
+          python -c "import datetime as d, time, zoneinfo; z = zoneinfo.ZoneInfo('Europe/Paris'); now = d.datetime.now(z); run = now.replace(hour=1, minute=0, second=0, microsecond=0); run += d.timedelta(days=1) if run <= now else d.timedelta(0); time.sleep(run.timestamp() - now.timestamp())"
+          python manage.py check_compliance
+          python manage.py anonymize_expired_users
+        done
+    healthcheck:
+      disable: true
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      target: runner
+    restart: unless-stopped
+    expose:
+      - "8080"
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/prod:/etc/nginx/conf.d:ro
+      - media_data:/var/www/media:ro
+      - static_data:/var/www/static:ro
+    depends_on:
+      - frontend
+      - backend
+
+volumes:
+  pg_data:
+  media_data:
+  static_data:
