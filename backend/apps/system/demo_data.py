@@ -11,11 +11,11 @@ import random
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
+from decouple import config
 from django.contrib.auth.hashers import make_password
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from decouple import config
 
 from apps.absences.models import Absence
 from apps.audit.models import AuditLog
