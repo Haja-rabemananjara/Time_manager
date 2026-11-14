@@ -117,35 +117,70 @@ npm run dev
 - Docker and Docker Compose v2+
 - A `.env` file at the project root (see `.env.example`)
 
-### Development (database only)
+### Three compose files
 
-Start PostgreSQL locally to code with `runserver` and `npm run dev`:
+| File | Project | What it runs |
+| --- | --- | --- |
+| `docker-compose.dev.yml` | `tm-local-dev` | Dependencies only: PostgreSQL, Redis, MailHog |
+| `docker-compose.yml` | `tm-local` | The whole stack, locally |
+| `docker-compose.prod.yml` | `tm-prod` | Production |
+
+Each file names its own project, so the three stacks never share a volume.
+
+### Development
+
+Start the dependencies, then run the servers on your machine with hot reload:
 
 ```bash
 docker compose -f docker-compose.dev.yml up -d
-```
-
-Then in separate terminals:
-
-```bash
 cd backend && python manage.py runserver
 cd frontend && npm run dev
 ```
 
-### Full stack
-
-Build and start all services (db, backend, frontend, mailhog, nginx):
+### Full stack, locally
 
 ```bash
 docker compose up --build -d
 ```
 
-The app is available at `http://localhost` (port 80).
+Available at `http://localhost`. Emails are captured by MailHog on
+`http://localhost:8025` — nothing leaves the machine.
+
+Rebuilding the backend recreates its container; nginx re-resolves the new
+address on its own, so there is nothing else to restart.
+
+### Production
+
+```bash
+cp .env.prod.example .env.prod 
+docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
+```
+
+`.env.prod` is never committed. Generate a fresh secret key for it:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(64))"
+```
+
+What differs from the local stack:
+
+- **PgBouncer** sits between Django and PostgreSQL. Gunicorn runs 2×CPU+1
+  workers with 4 threads each, which can ask for more connections than
+  PostgreSQL accepts; PgBouncer multiplexes them onto a pool of 20.
+- **An `init` service** migrates the database and collects the static files,
+  then exits. The backend only starts once it has succeeded, so several
+  replicas can never migrate at the same time.
+- **Static files are served by nginx** from a shared volume, not by Gunicorn.
+- **Mailjet** replaces MailHog. The sender address must be verified in
+  Mailjet, or every send is rejected.
+
+TLS is terminated upstream, by the cloud load balancer, so no certificate
+lives in Compose and nginx serves plain HTTP on port 80.
 
 ### Emails
 
 Development emails are captured by MailHog — nothing leaves the machine.
-Open http://localhost:8025 to read them.
+Open <http://localhost:8025> to read them.
 
 Production uses Mailjet. The variables are documented (commented out) in
 `.env.example`; the sender address must be verified in Mailjet or every
