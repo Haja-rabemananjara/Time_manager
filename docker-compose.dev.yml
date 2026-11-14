@@ -1,3 +1,5 @@
+name: tm-local-dev
+
 services:
   db:
     image: postgres:16-alpine
