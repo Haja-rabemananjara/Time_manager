@@ -1,4 +1,4 @@
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import primebankLogo from "@/assets/primebank-logo-white.png";
 
 import { LiquidOrb } from "@/components/shared/LiquidOrb";

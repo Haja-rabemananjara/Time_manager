@@ -1,4 +1,4 @@
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 type LiquidOrbProps = {
   /** Size and position, e.g. "size-72 -right-20 top-10". */
