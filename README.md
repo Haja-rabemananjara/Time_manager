@@ -76,11 +76,71 @@ Employees clock in/out and track their hours. Managers supervise teams through K
 
 ## Getting Started
 
-### With Docker (recommended)
+### Development (recommended)
+
+The dependencies run in Docker, the two servers run on your machine with hot
+reload.
 
 ```bash
 git clone https://github.com/<org>/Time_Manager.git
 cd Time_Manager
+cp .env.example .env
+
+# 1. Dependencies: PostgreSQL, Redis, MailHog
+docker compose -f docker-compose.dev.yml up -d
+
+# 2. Backend
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements/dev.txt
+python manage.py migrate        # creates the tables
+python manage.py seed_demo      # demo accounts and data
+python manage.py runserver      # http://localhost:8000
+
+# 3. Frontend, in another terminal
+cd frontend
+npm install
+npm run dev                     # http://localhost:5173
+```
+
+`migrate` is not optional on a fresh database: `seed_demo` only inserts rows,
+it does not create the tables. Skipping it fails with
+`relation "users_user" does not exist`.
+
+| Service              | URL                            |
+| -------------------- | ------------------------------ |
+| Frontend             | <http://localhost:5173>          |
+| API                  | <http://localhost:8000/api/v1/>  |
+| Swagger docs         | <http://localhost:8000/api/docs> |
+| MailHog (dev emails) | <http://localhost:8025>          |
+
+The frontend calls `/api` on its own origin and Vite forwards it to the
+backend, the same way nginx does in production. Both ends are set in
+`frontend/.env.local`:
+
+```
+VITE_API_URL=/api
+VITE_PROXY_TARGET=http://localhost:8000
+```
+
+#### Demo accounts
+
+Password for every account: `Demo-PrimeBank-2026`
+
+| Account                                  | Role     | What it shows                          |
+| ---------------------------------------- | -------- | -------------------------------------- |
+| `manager.it.001@demoprimebank.test`      | Manager  | A 19-member team, dashboards and KPIs  |
+| `user.demo.001` … `009@demoprimebank.test` | Employee | One case each: late arrivals, remote work, long absence, no schedule, overtime |
+
+`seed_demo` prints the full list and what each account demonstrates. Useful
+options: `--reset` wipes the demo data first, `--users 120` changes the
+headcount. Development only: the command refuses to run with `DEBUG=False`.
+
+### Full stack in Docker
+
+Everything in containers behind nginx, on a single port:
+
+```bash
 cp .env.example .env
 docker compose up --build
 ```
@@ -91,22 +151,6 @@ docker compose up --build
 | API                  | <http://localhost/api/v1/>  |
 | Swagger docs         | <http://localhost/api/docs> |
 | MailHog (dev emails) | <http://localhost:8025>     |
-
-### Local development (without Docker)
-
-```bash
-# Backend
-cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements/dev.txt
-python manage.py migrate
-python manage.py runserver
-
-# Frontend
-cd frontend
-npm install
-npm run dev
-```
 
 ---
 
