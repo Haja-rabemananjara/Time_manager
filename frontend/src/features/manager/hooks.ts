@@ -20,7 +20,8 @@ export const managerKeys = {
   absences: (from: string, to: string) =>
     ["manager", "absences", from, to] as const,
   contracts: ["manager", "contracts"] as const,
-  pendingRemote: ["manager", "pending-remote"] as const,
+  pendingRemote: (from: string, to: string) =>
+    ["manager", "pending-remote", from, to] as const,
 };
 
 /** Teams the user manages (all of them for an admin). */
@@ -72,10 +73,10 @@ export const useAbsences = (from: string, to: string) =>
 export const useContracts = () =>
   useQuery({ queryKey: managerKeys.contracts, queryFn: api.getContracts });
 
-export const usePendingRemote = () =>
+export const usePendingRemote = (from: string, to: string) =>
   useQuery({
-    queryKey: managerKeys.pendingRemote,
-    queryFn: api.getPendingRemote,
+    queryKey: managerKeys.pendingRemote(from, to),
+    queryFn: () => api.getPendingRemote(from, to),
   });
 
 /** Approves or rejects a request, then reloads the whole dashboard. */

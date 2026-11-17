@@ -293,8 +293,9 @@ describe("ManagerPage", () => {
     expect(toast.success).toHaveBeenCalledWith(
       "Télétravail accepté pour Inès Benali",
     );
+    // The window starts today: no more reading every pending request ever.
     expect(mockedFetch).toHaveBeenCalledWith(
-      expect.stringContaining("remote_status=pending"),
+      expect.stringContaining("remote_status=pending&date_from=2026-10-22"),
     );
   });
 
