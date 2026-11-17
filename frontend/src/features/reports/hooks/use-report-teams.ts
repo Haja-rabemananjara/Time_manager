@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { TokenClaims } from "@/features/auth/jwt";
-import { apiFetch } from "@/lib/api-client";
+import { fetchAll } from "@/features/planning/api";
 
 export type ReportTeam = { id: string; name: string };
 
@@ -18,12 +18,10 @@ export function useReportTeams(user: TokenClaims | null): ReportTeam[] {
   useEffect(() => {
     if (!canPickTeam(role)) return;
     let cancelled = false;
-    apiFetch("/v1/teams/")
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const body = (await response.json()) as
-          ApiTeam[] | { results?: ApiTeam[] };
-        const all = Array.isArray(body) ? body : (body.results ?? []);
+    // Every page: one page holds 100 teams at most and an admin can have more,
+    // so reading only the first one silently hid the rest from the picker.
+    fetchAll<ApiTeam>("/v1/teams/")
+      .then((all) => {
         const visible =
           role === "admin"
             ? all

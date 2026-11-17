@@ -135,7 +135,9 @@ describe("ReportsPage", () => {
     expect(
       await screen.findByRole("combobox", { name: "Périmètre" }),
     ).toBeInTheDocument();
-    expect(mockedFetch).toHaveBeenCalledWith("/v1/teams/");
+    expect(mockedFetch).toHaveBeenCalledWith(
+      "/v1/teams/?page=1&page_size=100",
+    );
   });
   it("adds the weekly chart, the direction sections and the collaborator table", async () => {
     auth.role = "manager";

@@ -35,7 +35,29 @@ describe("useReportTeams", () => {
     await waitFor(() =>
       expect(result.current).toEqual([{ id: "t1", name: "Support" }]),
     );
-    expect(mockedFetch).toHaveBeenCalledWith("/v1/teams/");
+    expect(mockedFetch).toHaveBeenCalledWith(
+      "/v1/teams/?page=1&page_size=100",
+    );
+  });
+
+  it("reads every page, not just the first", async () => {
+    const page = (next: string | null, team: unknown) =>
+      new Response(JSON.stringify({ next, results: [team] }));
+    mockedFetch
+      .mockImplementationOnce(async () =>
+        page("page-2", { id: "t1", name: "Support", manager: { id: "u1" } }),
+      )
+      .mockImplementationOnce(async () =>
+        page(null, { id: "t3", name: "IT", manager: { id: "u1" } }),
+      );
+    const { result } = renderHook(() => useReportTeams(claims("manager")));
+    await waitFor(() =>
+      expect(result.current).toEqual([
+        { id: "t1", name: "Support" },
+        { id: "t3", name: "IT" },
+      ]),
+    );
+    expect(mockedFetch).toHaveBeenCalledTimes(2);
   });
 
   it("gives an admin every team", async () => {
