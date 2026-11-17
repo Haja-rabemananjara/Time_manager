@@ -2,7 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
 
-import { createSlot, deleteSlot, fetchAll, SlotError, updateSlot } from "./api";
+import {
+  createSlot,
+  deleteSlot,
+  fetchAll,
+  SlotError,
+  TruncatedListError,
+  updateSlot,
+} from "./api";
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
 const mockedFetch = vi.mocked(apiFetch);
@@ -36,6 +43,16 @@ describe("planning api", () => {
       2,
       "/v1/schedules/?user=u1&page=2&page_size=100",
     );
+  });
+
+  it("fails rather than return a truncated list", async () => {
+    mockedFetch.mockImplementation(async () =>
+      json({ next: "more", results: [1] }),
+    );
+    const error = await fetchAll("/v1/schedules/").catch((caught) => caught);
+    expect(error).toBeInstanceOf(TruncatedListError);
+    expect(error.message).toContain("Réduisez la période demandée.");
+    expect(mockedFetch).toHaveBeenCalledTimes(20);
   });
 
   it("fails when a page cannot be read", async () => {
