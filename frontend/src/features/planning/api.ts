@@ -6,8 +6,20 @@ type Page<T> = { next: string | null; results: T[] };
 
 /** The backend never sends more than 100 rows per page. */
 const PAGE_SIZE = 100;
-/** Safety net: a week never needs more than this many pages. */
 const MAX_PAGES = 20;
+
+/**
+ * Thrown when the list does not fit in MAX_PAGES.
+ */
+export class TruncatedListError extends Error {
+  constructor(path: string) {
+    super(
+      `${path} : plus de ${MAX_PAGES * PAGE_SIZE} lignes à lire. ` +
+        "Réduisez la période demandée.",
+    );
+    this.name = "TruncatedListError";
+  }
+}
 
 /** Reads every page of a paginated list (?page=1, 2, ...) and returns all rows. */
 export async function fetchAll<T>(
@@ -25,9 +37,9 @@ export async function fetchAll<T>(
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = (await response.json()) as Page<T>;
     rows.push(...data.results);
-    if (!data.next) break;
+    if (!data.next) return rows;
   }
-  return rows;
+  throw new TruncatedListError(path);
 }
 
 /** Error with a message the page can show as it is. */

@@ -179,7 +179,7 @@ function TeamDashboard() {
   const report = useTeamReport(team?.id, range.from, range.to);
   const kpis = useTeamKpis(team?.id, range.from, range.to);
   const schedules = useSchedules(todayKey, horizonKey);
-  const pending = usePendingRemote();
+  const pending = usePendingRemote(todayKey, horizonKey);
   const upcoming = useAbsences(todayKey, horizonKey);
   const periodAbsences = useAbsences(range.from, range.to);
   const contracts = useContracts();

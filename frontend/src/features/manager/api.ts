@@ -65,9 +65,18 @@ export const getAbsences = (from: string, to: string) =>
 
 export const getContracts = () => fetchAll<Contract>("/v1/contracts/");
 
-/** Every remote-work request still waiting for an answer, whatever its date. */
-export const getPendingRemote = () =>
-  fetchAll<Schedule>("/v1/schedules/", { remote_status: "pending" });
+/**
+ * Remote-work requests still waiting for an answer, over a date window.
+ *
+ * Without the window this read every pending request of the company since
+ * the first one, then threw most of them away in the browser.
+ */
+export const getPendingRemote = (from: string, to: string) =>
+  fetchAll<Schedule>("/v1/schedules/", {
+    remote_status: "pending",
+    date_from: from,
+    date_to: to,
+  });
 
 /** Error whose message comes from the API and can be shown as it is. */
 export class DecisionError extends Error {}
