@@ -57,7 +57,9 @@ describe("NotificationBell", () => {
   });
 
   it("has no badge when everything is read", async () => {
-    vi.mocked(api.fetchNotifications).mockResolvedValue(page([make("1", true)]));
+    vi.mocked(api.fetchNotifications).mockResolvedValue(
+      page([make("1", true)]),
+    );
     vi.mocked(api.fetchUnreadCount).mockResolvedValue(0);
     renderBell();
 
@@ -89,7 +91,9 @@ describe("NotificationBell", () => {
   });
 
   it("marks one notification as read when clicked", async () => {
-    vi.mocked(api.fetchNotifications).mockResolvedValue(page([make("1", false)]));
+    vi.mocked(api.fetchNotifications).mockResolvedValue(
+      page([make("1", false)]),
+    );
     vi.mocked(api.fetchUnreadCount).mockResolvedValue(1);
     vi.mocked(api.markNotificationRead).mockResolvedValue(make("1", true));
     renderBell();

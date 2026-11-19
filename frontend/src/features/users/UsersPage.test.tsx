@@ -28,6 +28,14 @@ const marie: User = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
+const counts = (over: Record<string, unknown> = {}) => ({
+  total: 0,
+  active: 0,
+  inactive: 0,
+  by_role: { admin: 0, manager: 0, employee: 0 },
+  ...over,
+});
+
 function renderPage() {
   render(
     <MemoryRouter>
@@ -99,9 +107,11 @@ describe("UsersPage", () => {
     expect(await screen.findByText("Marie Dupont")).toBeInTheDocument();
   });
 
-  it("filters the list with the search field", async () => {
-    mockedFetch.mockResolvedValue(
-      json({ count: 1, next: null, previous: null, results: [marie] }),
+  it("hands the search to the API instead of filtering the page", async () => {
+    mockedFetch.mockImplementation(async (path) =>
+      String(path).includes("search=")
+        ? json({ count: 0, next: null, previous: null, results: [] })
+        : json({ count: 1, next: null, previous: null, results: [marie] }),
     );
     renderPage();
     await screen.findByText("Marie Dupont");
@@ -109,7 +119,49 @@ describe("UsersPage", () => {
       screen.getByRole("searchbox", { name: /Rechercher/ }),
       "inconnu",
     );
-    expect(screen.getByText("Aucun résultat")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenLastCalledWith(
+        "/v1/users/?page=1&ordering=last_name&search=inconnu",
+      ),
+    );
+    expect(await screen.findByText("Aucun résultat")).toBeInTheDocument();
+  });
+
+  it("asks the API for the selected role", async () => {
+    mockedFetch.mockResolvedValue(
+      json({ count: 1, next: null, previous: null, results: [marie] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    await userEvent.click(screen.getByRole("button", { name: /Managers/ }));
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenLastCalledWith(
+        "/v1/users/?page=1&ordering=last_name&role=manager",
+      ),
+    );
+  });
+
+  it("shows the counters given by the server, not the loaded page", async () => {
+    mockedFetch.mockResolvedValue(
+      json({
+        count: 607,
+        next: null,
+        previous: null,
+        results: [marie],
+        counts: counts({
+          total: 607,
+          active: 581,
+          inactive: 27,
+          by_role: { admin: 3, manager: 24, employee: 580 },
+        }),
+      }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    expect(screen.getByText("581")).toBeInTheDocument();
+    expect(screen.getByText("27")).toBeInTheDocument();
+    expect(screen.getAllByText("607")).toHaveLength(2);
+    expect(screen.getAllByText("24")).toHaveLength(2);
   });
 
   it("creates a user and reloads the list", async () => {
@@ -321,7 +373,7 @@ describe("UsersPage", () => {
       ),
     );
   });
-  it("shows counters and filters the list by role", async () => {
+  it("keeps the role tab selected and lets the API narrow the list", async () => {
     const paul: User = {
       ...marie,
       id: "u2",
@@ -331,13 +383,18 @@ describe("UsersPage", () => {
       role: "manager",
       is_active: false,
     };
-    mockedFetch.mockResolvedValue(
-      json({ count: 2, next: null, previous: null, results: [marie, paul] }),
+    mockedFetch.mockImplementation(async (path) =>
+      String(path).includes("role=manager")
+        ? json({ count: 1, next: null, previous: null, results: [paul] })
+        : json({
+            count: 2,
+            next: null,
+            previous: null,
+            results: [marie, paul],
+          }),
     );
     renderPage();
     await screen.findByText("Marie Dupont");
-
-    expect(screen.getByText("Comptes désactivés")).toBeInTheDocument();
     expect(
       screen.getByText("2 utilisateurs affichés sur 2"),
     ).toBeInTheDocument();
@@ -346,25 +403,22 @@ describe("UsersPage", () => {
     await userEvent.click(
       within(filters).getByRole("button", { name: /Managers/ }),
     );
-    expect(screen.queryByText("Marie Dupont")).not.toBeInTheDocument();
-    expect(screen.getByText("Paul Martin")).toBeInTheDocument();
+
+    expect(await screen.findByText("Paul Martin")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText("Marie Dupont")).not.toBeInTheDocument(),
+    );
     expect(
       within(filters).getByRole("button", { name: /Managers/ }),
     ).toHaveAttribute("aria-pressed", "true");
-
-    await userEvent.click(
-      within(filters).getByRole("button", { name: /Admins/ }),
-    );
-    expect(screen.getByText("Aucun résultat")).toBeInTheDocument();
   });
 
-  it("warns that counters only cover the loaded page", async () => {
+  it("says how many rows are shown out of the total", async () => {
     mockedFetch.mockResolvedValue(
       json({ count: 30, next: "page=2", previous: null, results: [marie] }),
     );
     renderPage();
     await screen.findByText("Marie Dupont");
-    expect(screen.getAllByText("Sur cette page")).toHaveLength(3);
     expect(
       screen.getByText(/1 utilisateur affiché sur 30 · page 1 sur 2/),
     ).toBeInTheDocument();

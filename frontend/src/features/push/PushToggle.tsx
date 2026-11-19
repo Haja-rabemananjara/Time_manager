@@ -46,7 +46,11 @@ export function PushToggle() {
           Notifications push
         </label>
       </div>
-      <p id="push-help" aria-live="polite" className="text-xs text-muted-foreground">
+      <p
+        id="push-help"
+        aria-live="polite"
+        className="text-xs text-muted-foreground"
+      >
         {help}
       </p>
       {error && (

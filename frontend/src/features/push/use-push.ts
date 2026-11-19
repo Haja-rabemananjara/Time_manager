@@ -70,9 +70,7 @@ export function usePush() {
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(publicKey),
       });
-      await subscribeOnServer(
-        subscription.toJSON() as PushSubscriptionPayload,
-      );
+      await subscribeOnServer(subscription.toJSON() as PushSubscriptionPayload);
       setStatus("subscribed");
     } catch {
       setError("Impossible d'activer les notifications. Réessayez plus tard.");
@@ -100,6 +98,3 @@ export function usePush() {
 
   return { status, isPending, error, enable, disable };
 }
-
-
-

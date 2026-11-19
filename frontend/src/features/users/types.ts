@@ -23,6 +23,15 @@ export type Page<T> = {
   results: T[];
 };
 
+export type UserCounts = {
+  total: number;
+  active: number;
+  inactive: number;
+  by_role: Record<Role, number>;
+};
+
+export type UserListPage = Page<User> & { counts: UserCounts };
+
 export const POLE_LABELS: Record<Pole, string> = {
   it: "IT",
   finance: "Finance",

@@ -16,7 +16,10 @@ const subscription = {
   unsubscribe: vi.fn().mockResolvedValue(true),
 };
 
-function stubBrowser(permission: NotificationPermission, requested = permission) {
+function stubBrowser(
+  permission: NotificationPermission,
+  requested = permission,
+) {
   const pushManager = {
     getSubscription: vi.fn().mockResolvedValue(null),
     subscribe: vi.fn().mockResolvedValue(subscription),

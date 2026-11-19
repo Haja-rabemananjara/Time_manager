@@ -81,7 +81,11 @@ export function NotificationBell() {
 
         <div className="max-h-96 overflow-y-auto">
           {list.isPending ? (
-            <div className="space-y-3 p-3" role="status" aria-label="Chargement">
+            <div
+              className="space-y-3 p-3"
+              role="status"
+              aria-label="Chargement"
+            >
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
@@ -116,7 +120,10 @@ export function NotificationBell() {
               {list.data.results.map((n) => {
                 const isUnread = n.read_at === null;
                 return (
-                  <li key={n.id} className="border-b border-border last:border-0">
+                  <li
+                    key={n.id}
+                    className="border-b border-border last:border-0"
+                  >
                     <button
                       type="button"
                       onClick={() => isUnread && onMarkOne(n.id)}
@@ -133,7 +140,9 @@ export function NotificationBell() {
                           />
                         )}
                         {n.title}
-                        {isUnread && <span className="sr-only"> (non lue)</span>}
+                        {isUnread && (
+                          <span className="sr-only"> (non lue)</span>
+                        )}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {n.body}
