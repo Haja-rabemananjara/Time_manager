@@ -50,7 +50,9 @@ describe("PushToggle", () => {
   it("is locked while a request is pending", () => {
     hookState.isPending = true;
     render(<PushToggle />);
-    expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 
   it("explains when push is unsupported", () => {

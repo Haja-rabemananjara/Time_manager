@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { personName, teamInitials } from "./format";
+import { personInitials, personName, teamInitials } from "./format";
 
 const person = { id: "u1", email: "a@pb.fr", first_name: "", last_name: "" };
 
@@ -13,6 +13,18 @@ describe("personName", () => {
 
   it("falls back to the e-mail when the name is empty", () => {
     expect(personName(person)).toBe("a@pb.fr");
+  });
+});
+
+describe("personInitials", () => {
+  it("takes the first letter of each name", () => {
+    expect(
+      personInitials({ ...person, first_name: "Amina", last_name: "Diallo" }),
+    ).toBe("AD");
+  });
+
+  it("falls back to the e-mail when the name is empty", () => {
+    expect(personInitials(person)).toBe("A");
   });
 });
 

@@ -1,7 +1,14 @@
-from django.db.models import Q
-from drf_spectacular.utils import OpenApiExample, extend_schema, extend_schema_view
+from django.db.models import Count, Q
+from drf_spectacular.utils import (
+    OpenApiExample,
+    OpenApiParameter,
+    extend_schema,
+    extend_schema_view,
+)
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -23,9 +30,20 @@ from core.permissions import IsAdmin, IsManager
         summary="Lister les utilisateurs",
         description=(
             "Admin : tous les utilisateurs. Manager : lui-même et les membres actifs "
-            "de ses équipes. Employé : lui-même uniquement."
+            "de ses équipes. Employé : lui-même uniquement.\n\n"
+            "La recherche, le filtre de rôle et les compteurs portent sur l'ensemble "
+            "visible, pas sur la page affichée. Le bloc `counts` décrit donc ce que "
+            "la sélection courante contient, page suivante incluse."
         ),
-        responses={200: UserSerializer(many=True), 401: None},
+        parameters=[
+            OpenApiParameter(
+                "role",
+                str,
+                enum=User.Role.values,
+                description="Ne garder que ce rôle.",
+            ),
+        ],
+        responses={200: UserSerializer(many=True), 400: None, 401: None},
     ),
     retrieve=extend_schema(
         tags=["Users"],
@@ -74,10 +92,18 @@ from core.permissions import IsAdmin, IsManager
 class UserViewSet(viewsets.ModelViewSet):
     pagination_class = StandardPagination
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    filter_backends = [SearchFilter, OrderingFilter]
+    search_fields = ["first_name", "last_name", "email"]
+    ordering_fields = ["last_name", "first_name", "role", "pole", "is_active"]
+    ordering = ["last_name", "first_name", "pk"]
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return User.objects.none()
+        return self._only_role(self._visible())
+
+    def _visible(self):
+        """Who the caller may see, before any filter they asked for."""
         user = self.request.user
         if user.role == User.Role.ADMIN:
             return User.objects.all()
@@ -91,6 +117,40 @@ class UserViewSet(viewsets.ModelViewSet):
                 )
             ).distinct()
         return User.objects.filter(pk=user.pk)
+
+    def _only_role(self, queryset):
+        """Narrows to one role, server side."""
+        role = self.request.query_params.get("role")
+        if not role:
+            return queryset
+        if role not in User.Role.values:
+            raise ValidationError({"role": "Rôle inconnu."})
+        return queryset.filter(role=role)
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        response.data["counts"] = self._counts()
+        return response
+
+    def _counts(self):
+        """Totals over the whole visible set."""
+        selected = self.filter_queryset(self.get_queryset()).aggregate(
+            total=Count("pk", distinct=True),
+            active=Count("pk", distinct=True, filter=Q(is_active=True)),
+            inactive=Count("pk", distinct=True, filter=Q(is_active=False)),
+        )
+        return {**selected, "by_role": self._by_role()}
+
+    def _by_role(self):
+        """How many users each role holds, ignoring the role filter itself."""
+        rows = (
+            self.filter_queryset(self._visible())
+            .order_by()
+            .values("role")
+            .annotate(total=Count("pk", distinct=True))
+        )
+        found = {row["role"]: row["total"] for row in rows}
+        return {role: found.get(role, 0) for role in User.Role.values}
 
     def get_permissions(self):
         if self.action == "create":

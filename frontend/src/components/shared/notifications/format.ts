@@ -1,4 +1,3 @@
-/** "il y a 5 min", "il y a 2 h", "il y a 3 j" (French, short). */
 export function timeAgo(iso: string, now: Date = new Date()): string {
   const minutes = Math.max(
     0,

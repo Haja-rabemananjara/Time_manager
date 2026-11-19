@@ -5,9 +5,6 @@ import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig(({ mode }) => {
-  // `process.env` holds shell variables only: Vite does not load .env files
-  // into it before the config runs. loadEnv reads them explicitly, so
-  // VITE_PROXY_TARGET can live in .env.local like every other setting.
   const env = loadEnv(mode, path.resolve(import.meta.dirname), "");
 
   return {
@@ -19,7 +16,6 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       proxy: {
-        // Same origin in dev as in production, where nginx serves /api.
         "/api": {
           target: env.VITE_PROXY_TARGET || "http://localhost:8000",
           changeOrigin: true,
@@ -30,10 +26,8 @@ export default defineConfig(({ mode }) => {
       environment: "jsdom",
       globals: true,
       setupFiles: "./src/test/setup.ts",
-      // Windows dev machines are slow: the 5 s default makes tests time out.
       env: { VITE_API_URL: "/api" },
       testTimeout: 20000,
-      // Fewer parallel workers so they all start in time on a busy machine.
       maxWorkers: 4,
       coverage: {
         provider: "v8",

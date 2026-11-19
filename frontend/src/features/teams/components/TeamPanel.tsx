@@ -3,14 +3,19 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
-import { initialsFromEmail } from "@/components/shared/nav-config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 import { TeamError } from "../api";
-import { avatarTone, formatHours, personName, teamInitials } from "../format";
+import {
+  avatarTone,
+  formatHours,
+  personInitials,
+  personName,
+  teamInitials,
+} from "../format";
 import { useMembers, useRemoveMember, useWeeklyHours } from "../hooks";
 import type { Team } from "../types";
 import { AddMemberPicker } from "./AddMemberPicker";
@@ -158,7 +163,7 @@ export function TeamPanel({ team, isAdmin, onDeleted }: Props) {
                   avatarTone(user.id),
                 )}
               >
-                {initialsFromEmail(user.email)}
+                {personInitials(user)}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">

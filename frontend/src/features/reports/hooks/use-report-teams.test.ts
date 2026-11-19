@@ -35,9 +35,7 @@ describe("useReportTeams", () => {
     await waitFor(() =>
       expect(result.current).toEqual([{ id: "t1", name: "Support" }]),
     );
-    expect(mockedFetch).toHaveBeenCalledWith(
-      "/v1/teams/?page=1&page_size=100",
-    );
+    expect(mockedFetch).toHaveBeenCalledWith("/v1/teams/?page=1&page_size=100");
   });
 
   it("reads every page, not just the first", async () => {

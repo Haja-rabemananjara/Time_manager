@@ -70,10 +70,82 @@ class ListTests(UserApiTestCase):
         response = self.client.get(URL)
         self.assertEqual(response.data["count"], 5)
 
+    def test_member_of_two_teams_is_listed_once(self):
+        second = Team.objects.create(name="Support nuit", manager=self.manager)
+        TeamMembership.objects.create(
+            team=second, user=self.member, joined_at=datetime.date.today()
+        )
+        self.client.force_authenticate(self.manager)
+        response = self.client.get(URL)
+        emails = [row["email"] for row in response.data["results"]]
+        self.assertEqual(emails.count(self.member.email), 1)
+        self.assertEqual(response.data["count"], 2)
+        self.assertEqual(response.data["counts"]["total"], 2)
+
     def test_password_is_never_returned(self):
         self.client.force_authenticate(self.admin)
         response = self.client.get(detail(self.member))
         self.assertNotIn("password", response.data)
+
+
+class FilterTests(UserApiTestCase):
+    """Search, role filter and counters must describe the whole visible set."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.admin)
+
+    def test_search_matches_name_or_email(self):
+        response = self.client.get(URL, {"search": "outsider"})
+        self.assertEqual(self.emails(response), {self.outsider.email})
+
+    def test_role_filter_keeps_only_that_role(self):
+        response = self.client.get(URL, {"role": User.Role.MANAGER})
+        self.assertEqual(self.emails(response), {self.manager.email})
+
+    def test_unknown_role_is_refused(self):
+        response = self.client.get(URL, {"role": "chef"})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_counts_cover_the_whole_set_not_the_page(self):
+        response = self.client.get(URL, {"page_size": 2})
+        self.assertEqual(len(response.data["results"]), 2)
+        counts = response.data["counts"]
+        self.assertEqual(counts["total"], 5)
+        self.assertEqual(counts["active"], 4)
+        self.assertEqual(counts["inactive"], 1)
+        self.assertEqual(counts["by_role"], {"admin": 1, "manager": 1, "employee": 3})
+
+    def test_totals_follow_the_role_filter(self):
+        response = self.client.get(URL, {"role": User.Role.EMPLOYEE})
+        self.assertEqual(response.data["counts"]["total"], 3)
+
+    def test_role_counts_ignore_the_role_filter(self):
+        response = self.client.get(URL, {"role": User.Role.EMPLOYEE})
+        self.assertEqual(
+            response.data["counts"]["by_role"],
+            {"admin": 1, "manager": 1, "employee": 3},
+        )
+
+    def test_role_counts_follow_the_search(self):
+        response = self.client.get(URL, {"search": "manager"})
+        self.assertEqual(
+            response.data["counts"]["by_role"],
+            {"admin": 0, "manager": 1, "employee": 0},
+        )
+
+    def test_paging_never_shows_the_same_row_twice(self):
+        first = self.client.get(URL, {"page_size": 2, "page": 1})
+        second = self.client.get(URL, {"page_size": 2, "page": 2})
+        self.assertTrue(self.emails(first).isdisjoint(self.emails(second)))
+
+    def test_ordering_can_be_reversed(self):
+        ascending = self.client.get(URL, {"ordering": "last_name"})
+        descending = self.client.get(URL, {"ordering": "-last_name"})
+        self.assertEqual(
+            [row["email"] for row in ascending.data["results"]],
+            [row["email"] for row in descending.data["results"]][::-1],
+        )
 
 
 class CreateTests(UserApiTestCase):
