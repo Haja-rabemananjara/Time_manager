@@ -15,7 +15,7 @@ from apps.reports.serializers import (
     ReportPeriodSerializer,
     TeamReportSerializer,
 )
-from apps.schedules.selectors import can_plan
+from apps.schedules.selectors import can_read_period
 from apps.teams.models import Team
 from apps.users.models import User
 from core.permissions import IsManager
@@ -44,9 +44,9 @@ class EmployeeReportView(APIView):
     )
     def get(self, request, user_id):
         employee = get_object_or_404(User, pk=user_id)
-        if not can_plan(request.user, employee):
-            raise PermissionDenied("Cet employé n'est pas dans vos équipes.")
         date_from, date_to = _period(request)
+        if not can_read_period(request.user, employee, date_from, date_to):
+            raise PermissionDenied("Cet employé n'était pas dans vos équipes sur cette période.")
         report = selectors.employee_hours(employee, date_from, date_to)
         report["violations"] = compliance.find_violations(employee, date_from, date_to)
         return Response(EmployeeReportSerializer({"user": employee, **report}).data)
@@ -108,8 +108,10 @@ def _target_users(request):
         users = selectors.team_members_during(team, date_from, date_to)
     else:
         employee = get_object_or_404(User, pk=target_id)
-        if employee != request.user and not can_plan(request.user, employee):
-            raise PermissionDenied("Cet employé n'est pas dans vos équipes.")
+        if employee != request.user and not can_read_period(
+            request.user, employee, date_from, date_to
+        ):
+            raise PermissionDenied("Cet employé n'était pas dans vos équipes sur cette période.")
         users = [employee]
     return f"{kind}:{target_id}", date_from, date_to, users
 

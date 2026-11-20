@@ -26,3 +26,29 @@ def can_plan(actor, user):
     if actor.role == User.Role.ADMIN:
         return True
     return team_members_of(actor).filter(pk=user.pk).exists()
+
+
+def managed_during(manager, date_from, date_to):
+    """People in the manager's teams at any point of the period.
+
+    Same rule as ``reports.selectors.team_members_during``, asked of a
+    manager instead of a team: what a report covers and what its reader may
+    open must be decided by one rule, not two.
+    """
+    return User.objects.filter(
+        Q(team_memberships__left_at__isnull=True) | Q(team_memberships__left_at__gte=date_from),
+        team_memberships__team__manager=manager,
+        team_memberships__joined_at__lte=date_to,
+    ).distinct()
+
+
+def can_read_period(actor, user, date_from, date_to):
+    """True if actor can read user's hours over this period.
+
+    Planning looks at today, because nobody plans a slot for someone who
+    left. Reading looks at the period: a manager keeps access to the hours
+    of the people they were managing then.
+    """
+    if actor.role == User.Role.ADMIN:
+        return True
+    return managed_during(actor, date_from, date_to).filter(pk=user.pk).exists()
