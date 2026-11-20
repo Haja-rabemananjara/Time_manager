@@ -58,7 +58,7 @@ def _completed_clocks(user, start: datetime, end: datetime) -> QuerySet[Clock]:
     )
 
 
-def _split_by_local_day(local_in: datetime, local_out: datetime) -> list[tuple[date, float]]:
+def split_by_local_day(local_in: datetime, local_out: datetime) -> list[tuple[date, float]]:
     """Split a worked interval into (local_day, hours) slices at midnight.
 
     A clock from 22:00 to 02:00 local produces two slices: 2h on day J
@@ -87,7 +87,7 @@ def get_daily_hours(user, start: datetime, end: datetime) -> list[dict]:
     for clock in _completed_clocks(user, start, end):
         local_in = clock.clock_in.astimezone(LOCAL_TZ)
         local_out = clock.clock_out.astimezone(LOCAL_TZ)  # pyright: ignore[reportOptionalMemberAccess]
-        for day, hours in _split_by_local_day(local_in, local_out):
+        for day, hours in split_by_local_day(local_in, local_out):
             totals[day] = totals.get(day, 0.0) + hours
 
     return [{"date": day, "hours": round(totals[day], 2)} for day in sorted(totals)]

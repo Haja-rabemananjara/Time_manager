@@ -7,7 +7,6 @@ import {
   markNotificationRead,
 } from "./api";
 
-
 export const NOTIFICATIONS_REFETCH_MS = 60_000;
 
 export const notificationKeys = {

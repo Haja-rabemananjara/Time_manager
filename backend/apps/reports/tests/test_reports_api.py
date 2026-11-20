@@ -122,6 +122,22 @@ class TestEmployeeReport:
         response = client_for(data["member"]).get(employee_url(data["member"]), PERIOD)
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
+    def test_manager_still_reads_someone_who_left_during_the_period(self, data):
+        """What the team report covers, its reader must be able to open."""
+        TeamMembership.objects.filter(team=data["team"], user=data["member"]).update(
+            left_at=MONDAY + datetime.timedelta(days=2)
+        )
+        response = client_for(data["manager"]).get(employee_url(data["member"]), PERIOD)
+        assert response.status_code == status.HTTP_200_OK
+
+    def test_manager_gets_403_for_someone_who_left_before_the_period(self, data):
+        TeamMembership.objects.filter(team=data["team"], user=data["member"]).update(
+            joined_at=MONDAY - datetime.timedelta(days=30),
+            left_at=MONDAY - datetime.timedelta(days=1),
+        )
+        response = client_for(data["manager"]).get(employee_url(data["member"]), PERIOD)
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+
     def test_anonymous_gets_401(self, data):
         response = APIClient().get(employee_url(data["member"]), PERIOD)
         assert response.status_code == status.HTTP_401_UNAUTHORIZED

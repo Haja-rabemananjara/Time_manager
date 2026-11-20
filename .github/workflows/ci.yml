@@ -39,7 +39,7 @@ jobs:
       - run: pip install pip-audit
       - name: Audit backend dependencies
         working-directory: backend
-        run: pip-audit -r requirements/base.txt --desc
+        run: pip-audit -r requirements/base.txt --cache-dir "${{ runner.temp }}/pip-audit-cache" --desc
 
   npm-audit:
     name: "Frontend Dependencies"
@@ -176,6 +176,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm run format:check
 
   frontend-test:
     name: "Frontend Test"

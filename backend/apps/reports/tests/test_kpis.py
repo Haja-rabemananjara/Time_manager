@@ -14,6 +14,8 @@ Reference week: Monday, January 5 to Friday, January 9, 2026.
 import datetime
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.clocks.models import Clock
 from apps.clocks.selectors import LOCAL_TZ
@@ -134,3 +136,34 @@ def test_team_value_is_the_mean_of_members_with_data(week):
     punctuality = next(kpi for kpi in report if kpi["key"] == "punctuality")
     assert punctuality["value"] == 50.0
     assert punctuality["trend"] == "flat"
+
+
+def test_group_report_agrees_with_the_single_user_functions(week):
+    """The grouped path must never drift from the functions the tests above pin."""
+    users = [week, UserFactory()]
+    for row in kpis.global_report(users, MONDAY, FRIDAY):
+        single = kpis.KPI_REGISTRY[row["key"]]["fn"]
+        assert row["value"] == kpis._mean(single(user, MONDAY, FRIDAY) for user in users)
+
+
+def test_query_count_does_not_grow_with_the_team(week):
+    """Same number of queries for one person and for five: no N+1 left."""
+    team = [week, *(UserFactory() for _ in range(4))]
+    with CaptureQueriesContext(connection) as alone:
+        kpis.global_report([week], MONDAY, FRIDAY)
+    with CaptureQueriesContext(connection) as crowd:
+        kpis.global_report(team, MONDAY, FRIDAY)
+    assert len(crowd) == len(alone) <= 8
+
+
+def test_hours_worked_after_midnight_leave_the_period():
+    """A night shift's spill belongs to the day it lands on, not to this period."""
+    user = UserFactory()
+    WorkContract.objects.create(user=user, start_date=MONDAY, weekly_hours=35)
+    Clock.objects.create(
+        user=user,
+        clock_in=at(MONDAY, 22, 0),
+        clock_out=at(MONDAY + datetime.timedelta(days=1), 2, 0),
+        work_mode="office",
+    )
+    assert kpis.hours_balance(user, MONDAY, MONDAY) == -5.0
