@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 
 import {
@@ -14,6 +14,19 @@ import { getCurrentUser } from "@/features/auth/token-storage";
 import { AppSidebar } from "./AppSidebar";
 import { AppTopbar } from "./AppTopbar";
 import { titleForPath } from "./nav-config";
+
+/** Shown while a page's own code is still downloading. */
+function PageLoading() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="py-16 text-center text-sm text-muted-foreground"
+    >
+      Chargement de la page…
+    </div>
+  );
+}
 
 /** Frame of every signed-in page: sidebar, top bar and the page itself. */
 export function AppLayout() {
@@ -51,7 +64,9 @@ export function AppLayout() {
             onOpenMenu={() => setMenuOpen(true)}
           />
           <main className="flex-1 p-4 sm:p-7">
-            <Outlet />
+            <Suspense fallback={<PageLoading />}>
+              <Outlet />
+            </Suspense>
           </main>
         </div>
       </div>
