@@ -39,8 +39,7 @@ jobs:
       - run: pip install pip-audit
       - name: Audit backend dependencies
         working-directory: backend
-        run: pip-audit -r requirements/base.txt --desc \
-            --cache-dir "${{ runner.temp }}/pip-audit-cache"
+        run: pip-audit -r requirements/base.txt --cache-dir "${{ runner.temp }}/pip-audit-cache" --desc
 
   npm-audit:
     name: "Frontend Dependencies"
