@@ -24,7 +24,7 @@ class ReportPeriodSerializer(serializers.Serializer):
 class ReportUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name"]
+        fields = ["id", "email", "first_name", "last_name", "pole"]
         read_only_fields = fields
 
 
@@ -72,6 +72,9 @@ class MemberStatsSerializer(serializers.Serializer):
     )
     gap_hours = serializers.FloatField(
         allow_null=True, help_text="Travaillé moins dû, null sans contrat."
+    )
+    weeks = WeekHoursSerializer(
+        many=True, help_text="Heures par semaine, pour éviter un appel par membre."
     )
 
 

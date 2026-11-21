@@ -1,55 +1,32 @@
-import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
-import type { User } from "@/features/users/types";
+import { getMembers } from "@/features/teams/api";
 
-import { fetchAll } from "../api";
 import type { Person } from "../types";
 
-type Loaded = { status: "error" } | { status: "ready"; people: Person[] };
-type State = { status: "idle" } | { status: "loading" } | Loaded;
+export const teamPeopleKey = (teamId: string) =>
+  ["planning", "team-people", teamId] as const;
 
 /**
- * People the viewer can plan, without the viewer: the active members of a
- * manager's teams, or every active account for an admin (GET /api/v1/users/).
- * Nothing is loaded while `enabled` is false.
+ * Active members of one team, the viewer left out.
+ *
+ * One request whatever the size of the company: the planning asks for a
+ * team, not for the whole directory.
  */
-export function useTeam(enabled: boolean, viewerId?: string) {
-  const [version, setVersion] = useState(0);
-  const [result, setResult] = useState<{ key: number; value: Loaded } | null>(
-    null,
-  );
-
-  useEffect(() => {
-    if (!enabled) return;
-    let cancelled = false;
-    fetchAll<User>("/v1/users/")
-      .then((users) => {
-        if (cancelled) return;
-        const people = users
-          .filter((user) => user.is_active && user.id !== viewerId)
-          .map(({ id, email, first_name, last_name, role }) => ({
-            id,
-            email,
-            first_name,
-            last_name,
-            role,
-          }));
-        setResult({ key: version, value: { status: "ready", people } });
-      })
-      .catch(() => {
-        if (!cancelled) setResult({ key: version, value: { status: "error" } });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, viewerId, version]);
-
-  const reload = useCallback(() => setVersion((value) => value + 1), []);
-
-  let state: State = { status: "idle" };
-  if (enabled) {
-    state = result?.key === version ? result.value : { status: "loading" };
-  }
-
-  return { state, reload };
+export function useTeamPeople(teamId: string | undefined, viewerId?: string) {
+  return useQuery({
+    queryKey: teamPeopleKey(teamId ?? ""),
+    queryFn: () => getMembers(teamId as string),
+    enabled: Boolean(teamId),
+    select: (members): Person[] =>
+      members
+        .filter(({ user }) => user.is_active && user.id !== viewerId)
+        .map(({ user }) => ({
+          id: user.id,
+          email: user.email,
+          first_name: user.first_name,
+          last_name: user.last_name,
+          role: user.role,
+        })),
+  });
 }

@@ -18,6 +18,14 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useManagedTeams } from "@/features/manager/hooks";
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -35,7 +43,7 @@ import { PersonalWeek } from "./components/PersonalWeek";
 import { SlotDetail } from "./components/SlotDetail";
 import { SlotDialog, type SlotTarget } from "./components/SlotDialog";
 import { TeamWeek } from "./components/TeamWeek";
-import { useTeam } from "./hooks/use-team";
+import { useTeamPeople } from "./hooks/use-team";
 import { useWeekPlanning } from "./hooks/use-week-planning";
 import { KIND_STYLES } from "./kinds";
 import { KIND_LABELS, slotKind, type SlotKind } from "./labels";
@@ -111,6 +119,7 @@ export function PlanningPage() {
   const [mode, setMode] = useState<Mode>("week");
   const [pickedDay, setPickedDay] = useState<number | null>(null);
   const [search, setSearch] = useState("");
+  const [pickedTeam, setPickedTeam] = useState<string>();
   const [hidden, setHidden] = useState<Set<SlotKind>>(new Set());
   const [target, setTarget] = useState<SlotTarget | null>(null);
   const [selected, setSelected] = useState<Schedule | null>(null);
@@ -124,18 +133,20 @@ export function PlanningPage() {
   const dayIndex = pickedDay ?? Math.max(todayIndex, 0);
   // "me": only the viewer's slots. "team": everyone the viewer may see.
   const week = useWeekPlanning(monday, showTeam ? undefined : viewerId);
-  const team = useTeam(showTeam, viewerId);
+  const teams = useManagedTeams(viewer);
+  const teamId = pickedTeam ?? teams.data?.[0]?.id;
+  const team = useTeamPeople(showTeam ? teamId : undefined, viewerId);
   const isCurrentWeek = toDateKey(monday) === toDateKey(startOfWeek(now));
   const chipViewer = { id: viewerId, role };
 
   const people = useMemo(() => {
-    if (team.state.status !== "ready") return [];
+    const members = team.data ?? [];
     const query = search.trim().toLowerCase();
-    if (!query) return team.state.people;
-    return team.state.people.filter((person) =>
+    if (!query) return members;
+    return members.filter((person) =>
       `${personName(person)} ${person.email}`.toLowerCase().includes(query),
     );
-  }, [team.state, search]);
+  }, [team.data, search]);
 
   // Slots of the people on screen, then without the types switched off.
   const shownSlots = useMemo(() => {
@@ -285,18 +296,21 @@ export function PlanningPage() {
   let body: ReactNode;
   if (
     week.state.status === "loading" ||
-    (showTeam && team.state.status === "loading")
+    (showTeam && (teams.isLoading || team.isLoading))
   ) {
     body = <Loading />;
   } else if (
     week.state.status === "error" ||
-    (showTeam && team.state.status === "error")
+    (showTeam && (teams.isError || team.isError))
   ) {
     body = (
       <Failed
         onRetry={() => {
           week.reload();
-          if (showTeam) team.reload();
+          if (showTeam) {
+            teams.refetch();
+            team.refetch();
+          }
         }}
       />
     );
@@ -515,6 +529,29 @@ export function PlanningPage() {
       >
         <section className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
           <div className="flex flex-wrap items-center gap-3 border-b border-border p-3">
+            {showTeam && (teams.data?.length ?? 0) > 1 && (
+              <Select
+                value={teamId ?? ""}
+                onValueChange={(next) => {
+                  setPickedTeam(next);
+                  setSearch("");
+                }}
+              >
+                <SelectTrigger
+                  className="w-full sm:w-56"
+                  aria-label="Équipe affichée"
+                >
+                  <SelectValue placeholder="Choisir une équipe" />
+                </SelectTrigger>
+                <SelectContent>
+                  {teams.data?.map((option) => (
+                    <SelectItem key={option.id} value={option.id}>
+                      {option.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             {showTeam && (
               <div className="relative w-full sm:w-64">
                 <SearchIcon

@@ -158,6 +158,7 @@ describe("ReportsPage", () => {
       email: "l@pb.fr",
       first_name: "Lucas",
       last_name: "Martin",
+      pole: "it",
     };
     mockedFetch.mockImplementation((path) => {
       const url = String(path);
@@ -177,15 +178,17 @@ describe("ReportsPage", () => {
           daily_avg: 0,
           weekly_avg: 0,
           per_member: [
-            { user: lucas, total_hours: 40, daily_avg: 0, weekly_avg: 0 },
+            {
+              user: lucas,
+              total_hours: 40,
+              daily_avg: 0,
+              weekly_avg: 0,
+              late_count: 0,
+              due_hours: 35,
+              gap_hours: 5,
+              weeks: [{ week_start: "2026-10-05", hours: 40 }],
+            },
           ],
-        });
-      }
-      if (url.startsWith("/v1/reports/employee/")) {
-        return respond({
-          user: lucas,
-          total_hours: 40,
-          weeks: [{ week_start: "2026-10-05", hours: 40 }],
         });
       }
       if (

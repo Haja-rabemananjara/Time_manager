@@ -9,6 +9,8 @@ const paul = {
   email: "paul@primebank.fr",
   first_name: "Paul",
   last_name: "Martin",
+  role: "manager" as const,
+  is_active: true,
 };
 
 describe("TeamForm", () => {

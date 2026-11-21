@@ -15,6 +15,15 @@ def _week_start(day: date) -> date:
     return day - timedelta(days=day.weekday())
 
 
+def _weeks(days):
+    """Hours per week, keyed by its Monday, in period order."""
+    totals: dict[date, float] = {}
+    for row in days:
+        week = _week_start(row["date"])
+        totals[week] = totals.get(week, 0.0) + row["hours"]
+    return [{"week_start": week, "hours": round(hours, 2)} for week, hours in totals.items()]
+
+
 def employee_hours(user, date_from, date_to):
     """Heures travaillées par jour et par semaine (lundi) sur la période, jours vides compris."""
     worked = {
@@ -24,16 +33,12 @@ def employee_hours(user, date_from, date_to):
     days = [
         {"date": day, "hours": worked.get(day, 0.0)} for day in _period_days(date_from, date_to)
     ]
-    weeks: dict[date, float] = {}
-    for row in days:
-        week = _week_start(row["date"])
-        weeks[week] = weeks.get(week, 0.0) + row["hours"]
     return {
         "date_from": date_from,
         "date_to": date_to,
         "total_hours": round(sum(row["hours"] for row in days), 2),
         "days": days,
-        "weeks": [{"week_start": week, "hours": round(hours, 2)} for week, hours in weeks.items()],
+        "weeks": _weeks(days),
     }
 
 
@@ -84,6 +89,7 @@ def team_hours(team, date_from, date_to):
                 "due_hours": due,
                 "gap_hours": None if due is None else round(stats["total_hours"] - due, 1),
                 "late_count": kpis.late_count(data, member),
+                "weeks": _weeks(days),
             }
         )
     count = len(per_member)

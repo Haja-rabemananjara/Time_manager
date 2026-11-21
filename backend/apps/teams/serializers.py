@@ -4,15 +4,21 @@ from apps.teams.models import Team, TeamMembership
 from apps.users.models import User
 
 
-class TeamManagerSerializer(serializers.ModelSerializer):
+class TeamPersonSerializer(serializers.ModelSerializer):
+    """A person as the teams API embeds them, manager or member.
+
+    role and is_active are here so the planning can list a team without
+    also downloading the whole directory to learn them.
+    """
+
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name"]
+        fields = ["id", "email", "first_name", "last_name", "role", "is_active"]
         read_only_fields = fields
 
 
 class TeamSerializer(serializers.ModelSerializer):
-    manager = TeamManagerSerializer(read_only=True)
+    manager = TeamPersonSerializer(read_only=True)
     member_count = serializers.IntegerField(read_only=True)
 
     class Meta:
@@ -49,7 +55,7 @@ class TeamWriteSerializer(serializers.ModelSerializer):
 
 
 class TeamMemberSerializer(serializers.ModelSerializer):
-    user = TeamManagerSerializer(read_only=True)
+    user = TeamPersonSerializer(read_only=True)
 
     class Meta:
         model = TeamMembership

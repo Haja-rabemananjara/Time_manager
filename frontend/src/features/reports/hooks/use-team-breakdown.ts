@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { getSchedules } from "@/features/manager/api";
-import { fetchAll } from "@/features/planning/api";
-import { POLE_LABELS, type User } from "@/features/users/types";
+import { POLE_LABELS } from "@/features/users/types";
 
 import * as api from "../api";
 import type { Breakdown, Direction } from "../breakdown";
@@ -31,7 +30,6 @@ export function useTeamBreakdown(
       if (teams.length === 0) {
         return {
           reports: [],
-          employees: [],
           contracts: [],
           absences: [],
           schedules: [],
@@ -41,33 +39,23 @@ export function useTeamBreakdown(
       const reports = await Promise.all(
         teams.map((team) => api.getTeamReport(team.id, from, to)),
       );
-      const ids = [
-        ...new Set(
-          reports.flatMap((report) => report.per_member.map((m) => m.user.id)),
-        ),
-      ];
-      const [employees, contracts, absences, schedules, users] =
-        await Promise.all([
-          Promise.all(ids.map((id) => api.getEmployeeReport(id, from, to))),
-          api.getContracts(),
-          api.getAbsences(from, to),
-          getSchedules(from, to),
-          fetchAll<User>("/v1/users/"),
-        ]);
+      const [contracts, absences, schedules] = await Promise.all([
+        api.getContracts(),
+        api.getAbsences(from, to),
+        getSchedules(from, to),
+      ]);
       const directions: Record<string, Direction> = {};
-      for (const user of users) {
-        if (user.pole) {
-          directions[user.id] = { id: user.pole, name: POLE_LABELS[user.pole] };
+      for (const report of reports) {
+        for (const { user } of report.per_member) {
+          if (user.pole) {
+            directions[user.id] = {
+              id: user.pole,
+              name: POLE_LABELS[user.pole],
+            };
+          }
         }
       }
-      return {
-        reports,
-        employees,
-        contracts,
-        absences,
-        schedules,
-        directions,
-      };
+      return { reports, contracts, absences, schedules, directions };
     }
     load()
       .then((data) => !cancelled && setResult({ key, data }))

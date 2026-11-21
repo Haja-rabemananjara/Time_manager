@@ -1,9 +1,13 @@
-/** A person as embedded by the teams API. */
+import type { Role } from "@/features/auth/jwt";
+
+/** A person as embedded by the teams API, manager or member. */
 export type TeamPerson = {
   id: string;
   email: string;
   first_name: string;
   last_name: string;
+  role: Role;
+  is_active: boolean;
 };
 
 /** One team of GET /v1/teams/. */
