@@ -67,6 +67,12 @@ class MemberStatsSerializer(serializers.Serializer):
     daily_avg = serializers.FloatField(help_text="Heures par jour travaillé.")
     weekly_avg = serializers.FloatField(help_text="Heures par semaine de la période.")
     late_count = serializers.IntegerField(help_text="Arrivées après la tolérance de ponctualité.")
+    due_hours = serializers.FloatField(
+        allow_null=True, help_text="Heures dues à ce jour, null sans contrat."
+    )
+    gap_hours = serializers.FloatField(
+        allow_null=True, help_text="Travaillé moins dû, null sans contrat."
+    )
 
 
 class TeamReportSerializer(serializers.Serializer):
@@ -113,6 +119,25 @@ class GlobalReportSerializer(serializers.Serializer):
     date_from = serializers.DateField()
     date_to = serializers.DateField()
     kpis = KpiSerializer(many=True)
+
+
+class AlertSerializer(serializers.Serializer):
+    kind = serializers.CharField(help_text="Rule or alert type, e.g. daily_max_exceeded.")
+    severity = serializers.ChoiceField(choices=["danger", "warning", "info"])
+    user = ReportUserSerializer()
+    title = serializers.CharField()
+    detail = serializers.CharField()
+    period_start = serializers.DateField()
+    period_end = serializers.DateField()
+    measured = serializers.FloatField(allow_null=True)
+    limit = serializers.FloatField(allow_null=True, help_text="null when the alert has no limit.")
+
+
+class AlertsReportSerializer(serializers.Serializer):
+    target = serializers.CharField(help_text="team:<id> or user:<id>.")
+    date_from = serializers.DateField()
+    date_to = serializers.DateField()
+    alerts = AlertSerializer(many=True)
 
 
 class ArrivalBucketSerializer(serializers.Serializer):

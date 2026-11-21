@@ -2,6 +2,8 @@ import datetime
 import uuid
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -9,6 +11,7 @@ from apps.clocks.models import Clock
 from apps.clocks.selectors import LOCAL_TZ
 from apps.schedules.models import Schedule
 from apps.teams.models import Team, TeamMembership
+from apps.users.models import WorkContract
 from apps.users.tests.factories import AdminFactory, ManagerFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
@@ -185,6 +188,30 @@ class TestTeamReport:
         assert members[str(data["colleague"].id)]["total_hours"] == 0.0
         assert response.data["daily_avg"] == 3.0
         assert response.data["weekly_avg"] == 6.0
+
+    def test_each_member_carries_the_hours_owed(self, data):
+        """The table reads the same hours owed as the KPI and the alerts."""
+        WorkContract.objects.create(
+            user=data["member"], start_date=MONDAY - datetime.timedelta(days=30), weekly_hours=35
+        )
+        work(data["member"], MONDAY, 9, 17)
+        response = client_for(data["manager"]).get(team_url(data["team"]), PERIOD)
+        members = {row["user"]["id"]: row for row in response.data["per_member"]}
+        member = members[str(data["member"].id)]
+        assert member["due_hours"] == 35.0
+        assert member["gap_hours"] == round(8.0 - 35.0, 1)
+        assert members[str(data["colleague"].id)]["due_hours"] is None
+
+    def test_query_count_does_not_grow_with_the_team(self, data):
+        """One more member must not cost one more round trip."""
+        client = client_for(data["manager"])
+        with CaptureQueriesContext(connection) as small:
+            client.get(team_url(data["team"]), PERIOD)
+        for _ in range(4):
+            TeamMembership.objects.create(team=data["team"], user=UserFactory(), joined_at=MONDAY)
+        with CaptureQueriesContext(connection) as large:
+            client.get(team_url(data["team"]), PERIOD)
+        assert len(large) == len(small)
 
     def test_counts_the_late_arrivals_of_each_member(self, data):
         tuesday = MONDAY + datetime.timedelta(days=1)

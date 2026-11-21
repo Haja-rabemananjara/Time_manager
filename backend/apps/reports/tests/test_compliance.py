@@ -3,12 +3,19 @@ from io import StringIO
 
 import pytest
 from django.core.management import call_command
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from apps.clocks.models import Clock
 from apps.clocks.selectors import LOCAL_TZ
 from apps.notifications.models import Notification
-from apps.reports.compliance import Rule, find_violations, recipients
+from apps.reports.compliance import (
+    Rule,
+    find_violations,
+    find_violations_bulk,
+    recipients,
+)
 from apps.teams.models import Team, TeamMembership
 from apps.users.tests.factories import ManagerFactory, UserFactory
 
@@ -53,6 +60,25 @@ def work(user, on, start, end, next_day=False, **extra):
 
 def rules(violations):
     return [v["rule"] for v in violations]
+
+
+class TestBulk:
+    def test_group_agrees_with_the_single_user_call(self, employee):
+        other = UserFactory()
+        work(employee, MONDAY, 8, 19)
+        work(other, day(1), 7, 20)
+        grouped = find_violations_bulk([employee, other], MONDAY, SUNDAY)
+        for user in (employee, other):
+            assert grouped[user.pk] == find_violations(user, MONDAY, SUNDAY)
+
+    def test_query_count_does_not_grow_with_the_group(self, employee):
+        group = [employee, *(UserFactory() for _ in range(4))]
+        work(employee, MONDAY, 8, 19)
+        with CaptureQueriesContext(connection) as alone:
+            find_violations_bulk([employee], MONDAY, SUNDAY)
+        with CaptureQueriesContext(connection) as crowd:
+            find_violations_bulk(group, MONDAY, SUNDAY)
+        assert len(crowd) == len(alone) == 1
 
 
 class TestDailyMax:

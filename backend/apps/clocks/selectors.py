@@ -9,6 +9,13 @@ BUSINESS_TZ = ZoneInfo("Europe/Paris")
 LOCAL_TZ = BUSINESS_TZ
 
 
+def period_bounds(date_from: date, date_to: date) -> tuple[datetime, datetime]:
+    """Local bounds of a period: [date_from 00:00, date_to + 1 day 00:00[."""
+    start = datetime.combine(date_from, time.min, tzinfo=LOCAL_TZ)
+    end = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=LOCAL_TZ)
+    return start, end
+
+
 def get_clock_history(user, start: datetime, end: datetime) -> QuerySet[Clock]:
     """All of the user's clocks overlapping [start, end], newest first.
 

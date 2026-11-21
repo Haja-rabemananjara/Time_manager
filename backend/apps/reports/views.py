@@ -6,8 +6,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.reports import compliance, kpis, selectors
+from apps.reports import alerts, compliance, kpis, selectors
 from apps.reports.serializers import (
+    AlertsReportSerializer,
     ArrivalsReportSerializer,
     EmployeeReportSerializer,
     GlobalReportParamsSerializer,
@@ -71,12 +72,10 @@ class TeamReportView(APIView):
             raise PermissionDenied("Vous ne gérez pas cette équipe.")
         date_from, date_to = _period(request)
         report = selectors.team_hours(team, date_from, date_to)
-        for row in report["per_member"]:
-            row["late_count"] = kpis.late_arrivals(row["user"], date_from, date_to)
+        members = [row["user"] for row in report["per_member"]]
+        grouped = compliance.find_violations_bulk(members, date_from, date_to)
         report["violations"] = [
-            {"user": member, **violation}
-            for member in selectors.team_members_during(team, date_from, date_to)
-            for violation in compliance.find_violations(member, date_from, date_to)
+            {"user": member, **violation} for member in members for violation in grouped[member.pk]
         ]
         team_data = {"id": str(team.id), "name": team.name}
 
@@ -147,6 +146,33 @@ class GlobalReportView(APIView):
             "kpis": kpis.global_report(users, date_from, date_to),
         }
         return Response(GlobalReportSerializer(report).data)
+
+
+class AlertsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Reports"],
+        summary="Ce qu'il faut regarder : dépassements, écarts au contrat, retours, oublis",
+        description=(
+            "Mêmes cibles et mêmes droits que le rapport global. Les dépassements légaux "
+            "viennent des mêmes règles que les e-mails de conformité, et les écarts au "
+            "contrat des mêmes nombres que le KPI Balance heures : l'écran ne peut pas "
+            "contredire la boîte mail. Les demandes de télétravail en retard sont "
+            "déduites à la lecture, jamais stockées."
+        ),
+        parameters=TARGET_PARAMETERS,
+        responses={200: AlertsReportSerializer, 400: None, 403: None, 404: None},
+    )
+    def get(self, request):
+        target, date_from, date_to, users = _target_users(request)
+        report = {
+            "target": target,
+            "date_from": date_from,
+            "date_to": date_to,
+            "alerts": alerts.build(users, date_from, date_to),
+        }
+        return Response(AlertsReportSerializer(report).data)
 
 
 class ArrivalsReportView(APIView):
