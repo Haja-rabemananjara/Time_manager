@@ -1,16 +1,30 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   fireEvent,
-  render,
+  render as renderDom,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
 
 import { ReportsPage } from "./ReportsPage";
 import type { GlobalReport } from "./types";
+
+/** A fresh cache per render: no test inherits another one's teams. */
+const render = (ui: ReactNode) =>
+  renderDom(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      {ui}
+    </QueryClientProvider>,
+  );
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
 const auth = vi.hoisted(() => ({ role: "employee" }));

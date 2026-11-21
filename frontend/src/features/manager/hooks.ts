@@ -15,6 +15,8 @@ export const managerKeys = {
     ["manager", "team-report", teamId, from, to] as const,
   teamKpis: (teamId: string, from: string, to: string) =>
     ["manager", "team-kpis", teamId, from, to] as const,
+  alerts: (teamId: string, from: string, to: string) =>
+    ["manager", "alerts", teamId, from, to] as const,
   schedules: (from: string, to: string) =>
     ["manager", "schedules", from, to] as const,
   absences: (from: string, to: string) =>
@@ -24,11 +26,16 @@ export const managerKeys = {
     ["manager", "pending-remote", from, to] as const,
 };
 
+/** Only these two roles have teams to report on. */
+export const canPickTeam = (role?: string) =>
+  role === "manager" || role === "admin";
+
 /** Teams the user manages (all of them for an admin). */
 export function useManagedTeams(user: TokenClaims | null) {
   return useQuery({
     queryKey: managerKeys.teams,
     queryFn: api.getTeams,
+    enabled: canPickTeam(user?.role),
     select: (teams) =>
       user?.role === "admin"
         ? teams
@@ -55,6 +62,18 @@ export const useTeamKpis = (
   useQuery({
     queryKey: managerKeys.teamKpis(teamId ?? "", from, to),
     queryFn: () => api.getTeamKpis(teamId as string, from, to),
+    enabled: Boolean(teamId),
+  });
+
+/** What the manager should look at. The server decides, the page displays. */
+export const useAlerts = (
+  teamId: string | undefined,
+  from: string,
+  to: string,
+) =>
+  useQuery({
+    queryKey: managerKeys.alerts(teamId ?? "", from, to),
+    queryFn: () => api.getAlerts(teamId as string, from, to),
     enabled: Boolean(teamId),
   });
 
