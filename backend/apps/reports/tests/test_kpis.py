@@ -17,6 +17,7 @@ import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+from apps.absences.models import Absence
 from apps.clocks.models import Clock
 from apps.clocks.selectors import LOCAL_TZ
 from apps.reports import kpis
@@ -136,6 +137,31 @@ def test_team_value_is_the_mean_of_members_with_data(week):
     punctuality = next(kpi for kpi in report if kpi["key"] == "punctuality")
     assert punctuality["value"] == 50.0
     assert punctuality["trend"] == "flat"
+
+
+def test_a_recorded_absence_is_not_owed():
+    """Paid leave is authorised, so the week owes nothing and raises no gap."""
+    user = UserFactory()
+    WorkContract.objects.create(user=user, start_date=MONDAY, weekly_hours=35)
+    Absence.objects.create(
+        user=user,
+        created_by=user,
+        type=Absence.Type.PAID_LEAVE,
+        start_date=MONDAY,
+        end_date=FRIDAY,
+    )
+    assert kpis.hours_balance(user, MONDAY, FRIDAY) == 0.0
+
+
+def test_days_not_yet_elapsed_are_not_due():
+    """A period running into the future owes only the days already gone."""
+    user = UserFactory()
+    WorkContract.objects.create(user=user, start_date=MONDAY, weekly_hours=35)
+    today = kpis._today()
+    start = today - datetime.timedelta(days=7)
+    with_future = kpis.hours_balance(user, start, today + datetime.timedelta(days=7))
+    elapsed_only = kpis.hours_balance(user, start, today - datetime.timedelta(days=1))
+    assert with_future == elapsed_only
 
 
 def test_group_report_agrees_with_the_single_user_functions(week):

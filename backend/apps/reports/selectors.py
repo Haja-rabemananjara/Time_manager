@@ -1,16 +1,10 @@
-from datetime import date, datetime, time, timedelta
+from datetime import date, timedelta
 
 from django.db.models import Q
 
-from apps.clocks.selectors import LOCAL_TZ, get_daily_hours
+from apps.clocks.selectors import get_daily_hours, period_bounds
+from apps.reports import kpis
 from apps.users.models import User
-
-
-def _period_bounds(date_from, date_to):
-    """Bornes locales [date_from 00:00, date_to + 1 jour 00:00[."""
-    start = datetime.combine(date_from, time.min, tzinfo=LOCAL_TZ)
-    end = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=LOCAL_TZ)
-    return start, end
 
 
 def _period_days(date_from, date_to):
@@ -21,25 +15,30 @@ def _week_start(day: date) -> date:
     return day - timedelta(days=day.weekday())
 
 
+def _weeks(days):
+    """Hours per week, keyed by its Monday, in period order."""
+    totals: dict[date, float] = {}
+    for row in days:
+        week = _week_start(row["date"])
+        totals[week] = totals.get(week, 0.0) + row["hours"]
+    return [{"week_start": week, "hours": round(hours, 2)} for week, hours in totals.items()]
+
+
 def employee_hours(user, date_from, date_to):
     """Heures travaillées par jour et par semaine (lundi) sur la période, jours vides compris."""
     worked = {
         row["date"]: row["hours"]
-        for row in get_daily_hours(user, *_period_bounds(date_from, date_to))
+        for row in get_daily_hours(user, *period_bounds(date_from, date_to))
     }
     days = [
         {"date": day, "hours": worked.get(day, 0.0)} for day in _period_days(date_from, date_to)
     ]
-    weeks: dict[date, float] = {}
-    for row in days:
-        week = _week_start(row["date"])
-        weeks[week] = weeks.get(week, 0.0) + row["hours"]
     return {
         "date_from": date_from,
         "date_to": date_to,
         "total_hours": round(sum(row["hours"] for row in days), 2),
         "days": days,
-        "weeks": [{"week_start": week, "hours": round(hours, 2)} for week, hours in weeks.items()],
+        "weeks": _weeks(days),
     }
 
 
@@ -67,13 +66,32 @@ def team_hours(team, date_from, date_to):
     """Team averages, computed as the mean of each member's own average.
 
     Every member weighs the same whatever their time in the team: the
-    question is what a typical member does, not what the team totals.
+    question is what a typical member does, not what the team totals. The
+    whole team is read in one PeriodData, so a larger team costs no more
+    queries.
     """
     period_length = (date_to - date_from).days + 1
+    days_of_period = _period_days(date_from, date_to)
+    members = list(team_members_during(team, date_from, date_to))
+    data = kpis.period_data(members, date_from, date_to)
+
     per_member = []
-    for member in team_members_during(team, date_from, date_to):
-        stats = _averages(employee_hours(member, date_from, date_to), period_length)
-        per_member.append({"user": member, **stats})
+    for member in members:
+        worked = kpis.daily_hours(data, member)
+        days = [{"date": day, "hours": worked.get(day, 0.0)} for day in days_of_period]
+        report = {"total_hours": round(sum(row["hours"] for row in days), 2), "days": days}
+        stats = _averages(report, period_length)
+        due = kpis._contract_hours(data, member)
+        per_member.append(
+            {
+                "user": member,
+                **stats,
+                "due_hours": due,
+                "gap_hours": None if due is None else round(stats["total_hours"] - due, 1),
+                "late_count": kpis.late_count(data, member),
+                "weeks": _weeks(days),
+            }
+        )
     count = len(per_member)
     return {
         "date_from": date_from,

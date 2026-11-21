@@ -1,17 +1,18 @@
-"""Alertes de conformité au droit du travail (hypothèse : droit français).
+"""Labour law alerts, assuming French law.
 
-Les dépassements sont calculés à partir des pointages, jamais stockés :
-le rapport manager et la commande check_compliance appellent la même
-fonction find_violations. Seules les notifications envoyées restent en base.
+Violations are computed from the clocks and never stored: the manager
+report and the check_compliance command call the same find_violations.
+Only the notifications that were sent are kept in the database.
 """
 
+from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from itertools import pairwise
 
 from django.db import transaction
 
 from apps.clocks.models import Clock
-from apps.clocks.selectors import LOCAL_TZ, get_daily_hours
+from apps.clocks.selectors import LOCAL_TZ, split_by_local_day
 from apps.notifications import services as notifications
 from apps.notifications.models import Notification
 from apps.users.models import User
@@ -64,28 +65,62 @@ def _violation(rule, start, end, measured, limit):
 
 
 def find_violations(user, date_from, date_to):
-    """Dépassements de user sur [date_from, date_to], bornes incluses.
+    """Violations of user over [date_from, date_to], bounds included."""
+    return find_violations_bulk([user], date_from, date_to).get(user.pk, [])
 
-    Les règles hebdomadaires portent sur les semaines (du lundi au dimanche)
-    qui touchent la période ; moyenne et repos hebdomadaire ne sont évalués
-    que pour les semaines terminées dans la période.
+
+def find_violations_bulk(users, date_from, date_to):
+    """Same rule for a whole group, in one query.
+
+    One more person costs no extra query: the clocks of the rolling window
+    are loaded once, then grouped in memory.
+    """
+    users = list(users)
+    daily, clocks = _window_data(users, date_from, date_to)
+    return {
+        user.pk: _violations_of(daily.get(user.pk, {}), clocks.get(user.pk, []), date_from, date_to)
+        for user in users
+    }
+
+
+def _window_data(users, date_from, date_to):
+    """Closed clocks of the rolling window, and hours per local day.
+
+    Both reads find_violations used to do hit the same rows, so one query
+    covers them.
     """
     window_start = _monday(date_from) - timedelta(weeks=AVERAGE_WEEKS - 1)
     window_end = _monday(date_to) + timedelta(weeks=2)
+    clocks = defaultdict(list)
+    totals = defaultdict(dict)
+    rows = Clock.objects.filter(
+        user_id__in=[user.pk for user in users],
+        status=Clock.Status.ACTIVE,
+        clock_out__isnull=False,
+        clock_in__gte=_local(window_start),
+        clock_in__lt=_local(window_end),
+    ).order_by("clock_in")
+    for clock in rows:
+        clocks[clock.user_id].append(clock)
+        by_day = totals[clock.user_id]
+        local_in = clock.clock_in.astimezone(LOCAL_TZ)
+        assert clock.clock_out is not None
+        local_out = clock.clock_out.astimezone(LOCAL_TZ)
+        for day, hours in split_by_local_day(local_in, local_out):
+            by_day[day] = by_day.get(day, 0.0) + hours
     daily = {
-        row["date"]: row["hours"]
-        for row in get_daily_hours(user, _local(window_start), _local(window_end))
+        user_id: {day: round(hours, 2) for day, hours in by_day.items()}
+        for user_id, by_day in totals.items()
     }
-    clocks = list(
-        Clock.objects.filter(
-            user=user,
-            status=Clock.Status.ACTIVE,
-            clock_out__isnull=False,
-            clock_in__gte=_local(window_start),
-            clock_in__lt=_local(window_end),
-        ).order_by("clock_in")
-    )
+    return daily, dict(clocks)
 
+
+def _violations_of(daily, clocks, date_from, date_to):
+    """Rules applied to the data already loaded for one person.
+
+    Weekly rules cover the weeks (Monday to Sunday) touching the period.
+    Average and weekly rest are only checked for weeks ending inside it.
+    """
     violations = []
     day = date_from
     while day <= date_to:
@@ -127,19 +162,19 @@ def _weekly_checks(daily, clocks, week):
 
 
 def _longest_rest_touching(clocks, start, end):
-    """Plus long repos (écart entre deux pointages) qui touche [start, end[."""
+    """Longest rest, meaning gap between two clocks, touching [start, end[."""
     longest = 0.0
     for previous, current in pairwise(clocks):
         if previous.clock_out < end and current.clock_in > start:
             longest = max(longest, _hours(current.clock_in - previous.clock_out))
-    # Avant le premier et après le dernier pointage connu : repos sans fin.
+    # Before the first clock and after the last one, the rest has no end.
     if clocks[0].clock_in > start or clocks[-1].clock_out < end:
         return float("inf")
     return longest
 
 
 def _daily_rest(clocks, date_from, date_to):
-    """Repos entre la fin d'une journée et le début de la journée travaillée suivante."""
+    """Rest between the end of a day and the start of the next worked day."""
     days = {}
     for clock in clocks:
         day = clock.clock_in.astimezone(LOCAL_TZ).date()
@@ -155,7 +190,7 @@ def _daily_rest(clocks, date_from, date_to):
 
 
 def recipients(user):
-    """L'employé et les managers de ses équipes actuelles."""
+    """The employee and the managers of their current teams."""
     managers = User.objects.filter(
         managed_teams__memberships__user=user,
         managed_teams__memberships__left_at__isnull=True,
@@ -166,7 +201,7 @@ def recipients(user):
 
 @transaction.atomic
 def notify(user, violation):
-    """Une notification par destinataire ; relancer la commande ne crée pas de doublon."""
+    """One notification per recipient; running the command twice adds none."""
     created = 0
     label = LABELS[violation["rule"]]
     name = f"{user.first_name} {user.last_name}".strip() or user.email

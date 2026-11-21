@@ -27,21 +27,14 @@ import { TodayTimeline } from "./components/TodayTimeline";
 import {
   managerKeys,
   useAbsences,
-  useContracts,
+  useAlerts,
   useManagedTeams,
   usePendingRemote,
   useSchedules,
   useTeamKpis,
   useTeamReport,
 } from "./hooks";
-import {
-  attentionPoints,
-  memberRows,
-  pendingRemote,
-  timelineRows,
-  weekRange,
-  type Range,
-} from "./insights";
+import { pendingRemote, timelineRows, weekRange, type Range } from "./insights";
 
 /** Days ahead read for pending requests and upcoming returns. */
 const HORIZON_DAYS = 30;
@@ -181,8 +174,7 @@ function TeamDashboard() {
   const schedules = useSchedules(todayKey, horizonKey);
   const pending = usePendingRemote(todayKey, horizonKey);
   const upcoming = useAbsences(todayKey, horizonKey);
-  const periodAbsences = useAbsences(range.from, range.to);
-  const contracts = useContracts();
+  const alerts = useAlerts(team?.id, range.from, range.to);
 
   const members = useMemo(
     () => today.data?.per_member.map((item) => item.user) ?? [],
@@ -215,22 +207,11 @@ function TeamDashboard() {
       ),
     [pending.data, memberIds, user?.user_id],
   );
-  const hoursRows = useMemo(
-    () =>
-      report.data && contracts.data && periodAbsences.data
-        ? memberRows(
-            report.data,
-            contracts.data,
-            periodAbsences.data,
-            range,
-            todayKey,
-          )
-        : [],
-    [report.data, contracts.data, periodAbsences.data, range, todayKey],
-  );
-  const points = useMemo(
-    () => attentionPoints(hoursRows, upcoming.data ?? [], todayKey),
-    [hoursRows, upcoming.data, todayKey],
+  const hoursRows = report.data?.per_member ?? [];
+  const points = useMemo(() => alerts.data?.alerts ?? [], [alerts.data]);
+  const flagged = useMemo(
+    () => new Set(points.map((alert) => alert.user.id)),
+    [points],
   );
 
   const longDate = now.toLocaleDateString("fr-FR", {
@@ -452,7 +433,10 @@ function TeamDashboard() {
                     <dt className="text-xs text-muted-foreground">Total</dt>
                     <dd className="font-medium">
                       {hours(
-                        hoursRows.reduce((sum, row) => sum + row.worked, 0),
+                        hoursRows.reduce(
+                          (sum, row) => sum + row.total_hours,
+                          0,
+                        ),
                       )}
                     </dd>
                   </div>
@@ -476,10 +460,10 @@ function TeamDashboard() {
               )
             }
           >
-            <Loaded queries={[report, contracts, periodAbsences]}>
+            <Loaded queries={[report, alerts]}>
               {() =>
                 hoursRows.length ? (
-                  <MemberHours rows={hoursRows} />
+                  <MemberHours rows={hoursRows} flagged={flagged} />
                 ) : (
                   <p className="py-6 text-center text-sm text-muted-foreground">
                     Aucun membre sur cette période.
@@ -489,8 +473,8 @@ function TeamDashboard() {
             </Loaded>
           </Panel>
           <Panel title="Points d'attention">
-            <Loaded queries={[report, contracts, periodAbsences, upcoming]}>
-              {() => <AttentionList points={points} />}
+            <Loaded queries={[alerts]}>
+              {() => <AttentionList alerts={points} />}
             </Loaded>
           </Panel>
         </div>

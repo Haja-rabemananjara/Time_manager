@@ -40,6 +40,26 @@ const member = (user: typeof lucas, total_hours: number) => ({
   total_hours,
   daily_avg: 0,
   weekly_avg: 0,
+  late_count: 0,
+  due_hours: 35,
+  gap_hours: Number((total_hours - 35).toFixed(1)),
+});
+
+const alert = (
+  user: typeof lucas,
+  kind: string,
+  severity: string,
+  title: string,
+) => ({
+  kind,
+  severity,
+  user,
+  title,
+  detail: `${user.first_name} ${user.last_name} : détail.`,
+  period_start: "2026-10-12",
+  period_end: "2026-10-18",
+  measured: null,
+  limit: null,
 });
 
 const slot = (
@@ -96,6 +116,22 @@ function backend({
         per_member: today
           ? [member(lucas, 0), member(ines, 0)]
           : [member(lucas, 40), member(ines, 0)],
+      });
+    }
+    if (url.startsWith("/v1/reports/alerts/")) {
+      return json({
+        target: "team:t1",
+        date_from: "",
+        date_to: "",
+        alerts: [
+          alert(ines, "no_clock", "danger", "Aucun pointage"),
+          alert(
+            lucas,
+            "over_contract",
+            "warning",
+            "Heures supplémentaires élevées",
+          ),
+        ],
       });
     }
     if (url.startsWith("/v1/reports/global/")) {
@@ -191,14 +227,15 @@ describe("ManagerPage", () => {
     expect(
       await screen.findByRole("heading", { name: "Taux de ponctualité" }),
     ).toBeInTheDocument();
-    expect(
-      await screen.findByText("Inès Benali n'a aucun pointage"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Aucun pointage")).toBeInTheDocument();
     expect(
       screen.getByText("Heures supplémentaires élevées"),
     ).toBeInTheDocument();
     expect(mockedFetch).toHaveBeenCalledWith(
       "/v1/reports/team/t1/?from=2026-10-12&to=2026-10-18",
+    );
+    expect(mockedFetch).not.toHaveBeenCalledWith(
+      expect.stringContaining("/v1/contracts/"),
     );
   });
 

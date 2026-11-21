@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { personInitials, personName, teamInitials } from "./format";
 
-const person = { id: "u1", email: "a@pb.fr", first_name: "", last_name: "" };
+const person = {
+  id: "u1",
+  email: "a@pb.fr",
+  first_name: "",
+  last_name: "",
+  role: "employee" as const,
+  is_active: true,
+};
 
 describe("personName", () => {
   it("joins the first and last names", () => {

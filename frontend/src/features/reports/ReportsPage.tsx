@@ -25,6 +25,7 @@ import {
   absenceReasons,
   collaboratorRows,
   directionCompletion,
+  members,
   overtimeLeaders,
   sitePresence,
   timeSplit,
@@ -178,7 +179,7 @@ export function ReportsPage() {
       reasons: absenceReasons(absences, { from, to }),
       overtime: overtimeLeaders(rows),
       weeks: weeklyTotals(
-        data.employees,
+        members(data),
         ids,
         { from, to },
         today,

@@ -1,14 +1,11 @@
 """Global report indicators (TM-37).
 
-Each KPI comes in two forms. The bulk form reads a ``PeriodData`` — the
-clocks, schedules and contracts of a whole group, fetched once — and
-returns ``float | None`` for one user. The single form keeps the
-``(user, start, end)`` signature and builds its own ``PeriodData``.
-``None`` means there isn't enough data over the period, and the front
-shows a dash.
+Each KPI has two forms. The bulk form reads a PeriodData, holding the
+clocks, schedules and contracts of a whole group, and returns a value for
+one user. The single form keeps the (user, start, end) signature and builds
+its own PeriodData. None means not enough data over the period.
 
-Adding a KPI = one bulk function here, one single wrapper, one line in
-KPI_REGISTRY. Neither the database nor the front needs to change.
+Adding a KPI: one bulk function, one wrapper, one line in KPI_REGISTRY.
 """
 
 from collections import defaultdict
@@ -18,9 +15,9 @@ from datetime import date, datetime, timedelta
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.absences.models import Absence
 from apps.clocks.models import Clock
-from apps.clocks.selectors import LOCAL_TZ, split_by_local_day
-from apps.reports.selectors import _period_bounds
+from apps.clocks.selectors import LOCAL_TZ, period_bounds, split_by_local_day
 from apps.schedules.models import Schedule
 from apps.users.models import WorkContract
 
@@ -39,7 +36,7 @@ def _today():
 
 @dataclass(frozen=True)
 class PeriodData:
-    """What the KPI need about a group over one period, fetched in three queries."""
+    """What the KPI need about a group over one period, fetched in four queries."""
 
     start: date
     end: date
@@ -51,13 +48,15 @@ class PeriodData:
 
 
 def period_data(users, start, end, today=None) -> PeriodData:
-    """The three queries every KPI reads from, indexed by user.
+    """The four queries every KPI reads from, indexed by user.
 
-    One round trip per table whatever the size of the group: this is what
-    keeps ``global_report`` from growing with the team.
+    One round trip per table whatever the group size, so global_report does
+    not grow with the team. A recorded absence is an authorised one, so its
+    days leave the hours owed; an unexplained gap has no record at all and
+    stays visible.
     """
     ids = [user.pk for user in users]
-    lo, hi = _period_bounds(start, end)
+    lo, hi = period_bounds(start, end)
 
     clocks = defaultdict(list)
     for clock in (
@@ -76,6 +75,15 @@ def period_data(users, start, end, today=None) -> PeriodData:
             schedules[schedule.user_id].append(schedule)
         elif schedule.type in NON_WORKING_TYPES:
             days_off[schedule.user_id].add(schedule.date)
+
+    for absence in Absence.objects.filter(
+        user_id__in=ids, start_date__lte=end, end_date__gte=start
+    ):
+        day = max(absence.start_date, start)
+        last = min(absence.end_date, end)
+        while day <= last:
+            days_off[absence.user_id].add(day)
+            day += timedelta(days=1)
 
     contracts = defaultdict(list)
     for contract in (
@@ -117,8 +125,8 @@ def _first_arrivals(data, user):
 def _planned_and_clocked(data, user):
     """One (planned start, first arrival) pair per day both planned and clocked.
 
-    A day with no clock at all is a completeness problem, not a punctuality
-    one, so it never reaches this list.
+    A day with no clock is a completeness problem, not a punctuality one, so
+    it never reaches this list.
     """
     first_arrival = _first_arrivals(data, user)
     pairs = []
@@ -173,8 +181,12 @@ def _completeness(data, user):
     return _percent(sum(complete_by_day.values()), len(complete_by_day))
 
 
-def _worked_hours(data, user):
-    """Hours worked inside the period, rounded day by day like the employee report."""
+def daily_hours(data, user):
+    """Hours worked per local day inside the period, rounded day by day.
+
+    A night shift pays its hours to each day it covers, and what spills past
+    the last day of the period belongs to the next one.
+    """
     totals = {}
     for clock in data.clocks.get(user.pk, ()):
         if clock.status != Clock.Status.ACTIVE or clock.clock_out is None:
@@ -183,12 +195,24 @@ def _worked_hours(data, user):
         local_out = clock.clock_out.astimezone(LOCAL_TZ)
         for day, hours in split_by_local_day(local_in, local_out):
             totals[day] = totals.get(day, 0.0) + hours
-    inside = (round(hours, 2) for day, hours in totals.items() if data.start <= day <= data.end)
-    return round(sum(inside), 2)
+    return {
+        day: round(hours, 2)
+        for day, hours in sorted(totals.items())
+        if data.start <= day <= data.end
+    }
+
+
+def _worked_hours(data, user):
+    return round(sum(daily_hours(data, user).values()), 2)
 
 
 def _contract_hours(data, user):
-    """Hours owed over the period, Monday to Friday, minus approved time off."""
+    """Hours owed so far: elapsed workdays of the period, minus approved time off.
+
+    A day that has not happened owes nothing, and neither does the day in
+    progress. Same cut-off as _completeness. Without it, a balance read on
+    Wednesday counts Thursday and Friday as missing hours.
+    """
     contracts = data.contracts.get(user.pk, ())
     if not contracts:
         return None
@@ -196,7 +220,7 @@ def _contract_hours(data, user):
     due = 0.0
     day = data.start
     while day <= data.end:
-        if day.weekday() < WORKDAYS_PER_WEEK and day not in days_off:
+        if day < data.today and day.weekday() < WORKDAYS_PER_WEEK and day not in days_off:
             for contract in contracts:
                 if contract.start_date <= day and (
                     contract.end_date is None or day <= contract.end_date
@@ -244,14 +268,9 @@ def _planning_compliance(data, user):
     return min(_percent(inside, planned), 100.0)
 
 
-def arrival_offsets(user, start, end):
-    """Minutes between the first arrival and the planned start, per planned and clocked day."""
-    return _offsets(period_data([user], start, end), user)
-
-
-def late_arrivals(user, start, end):
+def late_count(data, user):
     """Days where the first arrival comes after the planned start plus the tolerance."""
-    return sum(offset > PUNCTUALITY_WINDOW_MIN for offset in arrival_offsets(user, start, end))
+    return sum(offset > PUNCTUALITY_WINDOW_MIN for offset in _offsets(data, user))
 
 
 def punctuality_rate(user, start, end):

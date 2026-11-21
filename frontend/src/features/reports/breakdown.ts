@@ -4,21 +4,33 @@ import type { Schedule } from "@/features/planning/types";
 import type {
   AbsenceRow,
   Contract,
-  EmployeeReport,
+  MemberStats,
   ReportPerson,
   TeamReport,
+  WeekHours,
 } from "./api";
 
 /** Everything the team sections of the report page need. */
 export type Breakdown = {
   reports: TeamReport[];
-  employees: EmployeeReport[];
   contracts: Contract[];
   absences: AbsenceRow[];
   schedules: Schedule[];
   /** Direction (pole) of each visible user, by user id. */
   directions: Record<string, Direction>;
 };
+
+/** Every member of the loaded teams, once each.
+ */
+export function members(data: Breakdown): MemberStats[] {
+  const seen = new Map<string, MemberStats>();
+  for (const report of data.reports) {
+    for (const member of report.per_member) {
+      if (!seen.has(member.user.id)) seen.set(member.user.id, member);
+    }
+  }
+  return [...seen.values()];
+}
 
 export type Range = { from: string; to: string };
 
@@ -185,9 +197,12 @@ function isoWeek(monday: Date) {
   );
 }
 
+/** The weeks of one person, whichever report they come from. */
+type WeeklyPerson = { user: { id: string }; weeks: WeekHours[] };
+
 /** Hours per week for the given people (everyone when `ids` is null). */
 export function weeklyTotals(
-  employees: EmployeeReport[],
+  employees: WeeklyPerson[],
   ids: Set<string> | null,
   range: Range,
   today: string,

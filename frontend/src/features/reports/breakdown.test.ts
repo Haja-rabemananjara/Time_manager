@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import type { TeamReport } from "./api";
+import type { ReportPerson, TeamReport, WeekHours } from "./api";
 import type { Breakdown, CollaboratorRow } from "./breakdown";
 import {
   absenceReasons,
   collaboratorRows,
   directionCompletion,
+  members,
   sitePresence,
   timeSplit,
   overtimeLeaders,
@@ -14,39 +15,45 @@ import {
   weeklyTotals,
 } from "./breakdown";
 
-const lucas = {
+const lucas: ReportPerson = {
   id: "u1",
   email: "l@pb.fr",
   first_name: "Lucas",
   last_name: "Martin",
+  pole: "it",
 };
-const ines = {
+const ines: ReportPerson = {
   id: "u2",
   email: "i@pb.fr",
   first_name: "Inès",
   last_name: "Benali",
+  pole: "finance",
 };
 
 const team = (
   id: string,
   name: string,
-  members: [typeof lucas, number][],
+  people: [ReportPerson, number, WeekHours[]?][],
 ): TeamReport => ({
   team: { id, name },
   date_from: "2026-10-12",
   date_to: "2026-10-18",
   daily_avg: 0,
   weekly_avg: 0,
-  per_member: members.map(([user, total_hours]) => ({
+  per_member: people.map(([user, total_hours, weeks]) => ({
     user,
     total_hours,
     daily_avg: 0,
     weekly_avg: 0,
+    late_count: 0,
+    due_hours: null,
+    gap_hours: null,
+    weeks: weeks ?? [{ week_start: "2026-10-12", hours: total_hours }],
   })),
 });
 
 function slot(
-  user: typeof lucas,
+  user: ReportPerson,
   date: string,
   work_mode: "office" | "remote",
   remote_status: "" | "pending" | "rejected",
@@ -69,22 +76,16 @@ function slot(
 const DATA: Breakdown = {
   reports: [
     team("t1", "Support", [[lucas, 40]]),
-    team("t2", "Finance", [[ines, 14]]),
-  ],
-  employees: [
-    {
-      user: lucas,
-      total_hours: 40,
-      weeks: [{ week_start: "2026-10-12", hours: 40 }],
-    },
-    {
-      user: ines,
-      total_hours: 21,
-      weeks: [
-        { week_start: "2026-10-12", hours: 14 },
-        { week_start: "2026-10-19", hours: 7 },
+    team("t2", "Finance", [
+      [
+        ines,
+        14,
+        [
+          { week_start: "2026-10-12", hours: 14 },
+          { week_start: "2026-10-19", hours: 7 },
+        ],
       ],
-    },
+    ]),
   ],
   contracts: [lucas, ines].map((user) => ({
     id: `c-${user.id}`,
@@ -121,7 +122,7 @@ describe("collaboratorRows", () => {
       teamName: "Support",
       due: 35,
       overtime: 5,
-      late: null,
+      late: 0,
       absenceDays: 0,
     });
     expect(inesRow).toMatchObject({
@@ -155,7 +156,7 @@ describe("teamShares", () => {
 describe("weeklyTotals", () => {
   it("adds up the weeks and marks the ones cut short", () => {
     const weeks = weeklyTotals(
-      DATA.employees,
+      members(DATA),
       null,
       { from: "2026-10-12", to: "2026-10-22" },
       "2026-10-22",
@@ -175,7 +176,7 @@ describe("weeklyTotals", () => {
 
   it("keeps only the chosen people", () => {
     const weeks = weeklyTotals(
-      DATA.employees,
+      members(DATA),
       new Set(["u1"]),
       WEEK,
       "2026-10-22",
@@ -185,7 +186,7 @@ describe("weeklyTotals", () => {
 
   it("plans the contract hours of the days of each week", () => {
     const weeks = weeklyTotals(
-      DATA.employees,
+      members(DATA),
       null,
       { from: "2026-10-12", to: "2026-10-22" },
       "2026-10-22",
@@ -196,7 +197,7 @@ describe("weeklyTotals", () => {
   });
 
   it("plans nothing without contract", () => {
-    const weeks = weeklyTotals(DATA.employees, null, WEEK, "2026-10-22");
+    const weeks = weeklyTotals(members(DATA), null, WEEK, "2026-10-22");
     expect(weeks[0].planned).toBeNull();
   });
 });
@@ -225,8 +226,8 @@ describe("toCsv", () => {
     const csv = toCsv(collaboratorRows(DATA, WEEK, "2026-10-22"));
     expect(csv.split("\n")).toEqual([
       "Collaborateur;Équipe;Heures réalisées;Heures dues;Contrat (%);Heures sup;Retards;Absences (j)",
-      "Lucas Martin;Support;40,00;35,00;114;5,00;;0",
-      "Inès Benali;Finance;14,00;21,00;67;0,00;;2",
+      "Lucas Martin;Support;40,00;35,00;114;5,00;0;0",
+      "Inès Benali;Finance;14,00;21,00;67;0,00;0;2",
     ]);
   });
 });

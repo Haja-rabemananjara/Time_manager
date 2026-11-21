@@ -1,17 +1,11 @@
 import { toDateKey } from "@/features/dashboard/format";
 import type { Absence, PlannedUser, Schedule } from "@/features/planning/types";
 
-import type { Contract, TeamReport } from "./api";
-
 /** First and last hour shown on the day timeline. */
 export const DAY_START = 7;
 export const DAY_END = 20;
-/** Gap (hours) between worked and due hours that is worth a warning. */
-export const HOURS_GAP = 2;
 
 export type Range = { from: string; to: string };
-
-const WORKDAYS_PER_WEEK = 5;
 
 const parse = (iso: string) => new Date(`${iso}T00:00:00`);
 
@@ -60,144 +54,6 @@ export function daysOf({ from, to }: Range): string[] {
     days.push(toDateKey(day));
   }
   return days;
-}
-
-const isWeekday = (iso: string) => {
-  const weekday = parse(iso).getDay();
-  return weekday !== 0 && weekday !== 6;
-};
-
-/** Days of the range a person is absent. */
-export function absentDays(absences: Absence[], userId: string, range: Range) {
-  const days = new Set<string>();
-  for (const absence of absences) {
-    if (absence.user.id !== userId) continue;
-    for (const day of daysOf(range)) {
-      if (day >= absence.start_date && day <= absence.end_date) days.add(day);
-    }
-  }
-  return days;
-}
-
-/** Weekly hours of the contract running on `day`, per person. */
-export function contractHours(contracts: Contract[], day: string) {
-  const hours = new Map<string, number>();
-  for (const contract of contracts) {
-    const running =
-      contract.start_date <= day &&
-      (contract.end_date === null || contract.end_date >= day);
-    if (running) hours.set(contract.user.id, Number(contract.weekly_hours));
-  }
-  return hours;
-}
-
-export type MemberRow = {
-  id: string;
-  name: string;
-  /** Worked hours over the range. */
-  worked: number;
-  /** Hours due by the contract, without absence days; null without contract. */
-  due: number | null;
-  /** worked - due, null without contract. */
-  gap: number | null;
-};
-
-/** Worked hours against the contract for each member; days after `today` are not due yet. */
-export function memberRows(
-  report: TeamReport,
-  contracts: Contract[],
-  absences: Absence[],
-  range: Range,
-  today: string,
-): MemberRow[] {
-  const weekly = contractHours(contracts, range.to);
-  return report.per_member.map(({ user, total_hours }) => {
-    const hours = weekly.get(user.id);
-    let due: number | null = null;
-    if (hours !== undefined) {
-      const off = absentDays(absences, user.id, range);
-      const workdays = daysOf(range).filter(
-        (day) => day <= today && isWeekday(day) && !off.has(day),
-      ).length;
-      due = Math.round((hours / WORKDAYS_PER_WEEK) * workdays * 100) / 100;
-    }
-    return {
-      id: user.id,
-      name: fullName(user),
-      worked: total_hours,
-      due,
-      gap: due === null ? null : Math.round((total_hours - due) * 100) / 100,
-    };
-  });
-}
-
-export type Attention = {
-  id: string;
-  tone: "danger" | "warning" | "info";
-  title: string;
-  detail: string;
-};
-
-const formatHours = (hours: number) => {
-  const minutes = Math.round(Math.abs(hours) * 60);
-  const text = `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
-  return hours < 0 ? `-${text}` : `+${text}`;
-};
-
-const dayLabel = (iso: string) =>
-  parse(iso).toLocaleDateString("fr-FR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-
-/** Things a manager should look at, worst first. */
-export function attentionPoints(
-  rows: MemberRow[],
-  absences: Absence[],
-  today: string,
-): Attention[] {
-  const points: Attention[] = [];
-  for (const row of rows) {
-    if (row.worked === 0 && (row.due ?? 0) > 0) {
-      points.push({
-        id: `missing-${row.id}`,
-        tone: "danger",
-        title: `${row.name} n'a aucun pointage`,
-        detail: "Aucune heure enregistrée sur la période choisie.",
-      });
-    } else if (row.gap !== null && row.gap > HOURS_GAP) {
-      points.push({
-        id: `over-${row.id}`,
-        tone: "warning",
-        title: "Heures supplémentaires élevées",
-        detail: `${row.name} est à ${formatHours(row.gap)} au-dessus de son contrat.`,
-      });
-    } else if (row.gap !== null && row.gap < -HOURS_GAP) {
-      points.push({
-        id: `under-${row.id}`,
-        tone: "warning",
-        title: "Heures en dessous du contrat",
-        detail: `${row.name} est à ${formatHours(row.gap)} de son contrat.`,
-      });
-    }
-  }
-  const members = new Set(rows.map((row) => row.id));
-  for (const absence of absences) {
-    if (!members.has(absence.user.id) || absence.end_date < today) continue;
-    const back = parse(absence.end_date);
-    // Back on the next working day: Friday's return is Monday.
-    do back.setDate(back.getDate() + 1);
-    while (back.getDay() === 0 || back.getDay() === 6);
-    points.push({
-      id: `back-${absence.id}`,
-      tone: "info",
-      title: "Retour d'absence",
-      detail: `${fullName(absence.user)} revient le ${dayLabel(toDateKey(back))}.`,
-    });
-  }
-  const order = { danger: 0, warning: 1, info: 2 };
-  return points.sort((a, b) => order[a.tone] - order[b.tone]);
 }
 
 /** "09:30:00" -> minutes since midnight. */

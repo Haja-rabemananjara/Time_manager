@@ -1,4 +1,5 @@
 import { fetchAll } from "@/features/planning/api";
+import type { Pole } from "@/features/users/types";
 import { apiFetch } from "@/lib/api-client";
 
 /** Who a report line belongs to. */
@@ -7,7 +8,10 @@ export type ReportPerson = {
   email: string;
   first_name: string;
   last_name: string;
+  pole: Pole | null;
 };
+
+export type WeekHours = { week_start: string; hours: number };
 
 /** One member of GET /v1/reports/team/{id}/. Hours are decimal. */
 export type MemberStats = {
@@ -15,8 +19,13 @@ export type MemberStats = {
   total_hours: number;
   daily_avg: number;
   weekly_avg: number;
-  /** Late arrivals over the period, once the backend sends it. */
-  late_count?: number;
+  late_count: number;
+  /** Hours owed so far, null without a contract. */
+  due_hours: number | null;
+  /** Worked minus owed, null without a contract. */
+  gap_hours: number | null;
+  /** Hours week by week, so the charts need no call per member. */
+  weeks: WeekHours[];
 };
 
 /** GET /v1/reports/team/{id}/?from=&to= */
@@ -27,13 +36,6 @@ export type TeamReport = {
   daily_avg: number;
   weekly_avg: number;
   per_member: MemberStats[];
-};
-
-/** GET /v1/reports/employee/{id}/?from=&to= (weeks start on Monday). */
-export type EmployeeReport = {
-  user: ReportPerson;
-  total_hours: number;
-  weeks: { week_start: string; hours: number }[];
 };
 
 /** GET /v1/contracts/ */
@@ -65,11 +67,6 @@ const period = (from: string, to: string) =>
 
 export const getTeamReport = (teamId: string, from: string, to: string) =>
   getJson<TeamReport>(`/v1/reports/team/${teamId}/?${period(from, to)}`);
-
-export const getEmployeeReport = (userId: string, from: string, to: string) =>
-  getJson<EmployeeReport>(
-    `/v1/reports/employee/${userId}/?${period(from, to)}`,
-  );
 
 export const getContracts = () => fetchAll<Contract>("/v1/contracts/");
 
