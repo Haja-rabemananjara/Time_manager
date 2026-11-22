@@ -13,7 +13,6 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
-import { LiquidOrb } from "@/components/shared/LiquidOrb";
 import { SegmentedControl } from "@/components/shared/SegmentedControl";
 import { ViewTabs } from "@/components/shared/ViewTabs";
 import { Button } from "@/components/ui/button";
@@ -400,11 +399,6 @@ export function PlanningPage() {
         aria-hidden
         className="pointer-events-none absolute -top-16 -left-10 -z-10 h-56 w-[28rem] rounded-full bg-brand-mint/25 blur-3xl"
       />
-      <LiquidOrb
-        drift
-        className="top-1 right-[36%] -z-10 hidden size-20 opacity-60 lg:block"
-      />
-
       {canPlan && (
         <ViewTabs
           label="Vue du planning"
