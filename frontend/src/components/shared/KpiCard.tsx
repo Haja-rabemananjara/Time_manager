@@ -91,7 +91,11 @@ function GaugeRing({ value, status }: { value: number; status?: KpiStatus }) {
   );
 }
 
-/** Generic KPI tile, driven by the API payload plus optional display hints. */
+/** Generic KPI tile, driven by the API payload plus optional display hints.
+
+Every row keeps its height whether it is filled or not, so titles, figures and
+captions line up across the cards of a grid.
+*/
 export function KpiCard({
   label,
   value,
@@ -107,8 +111,8 @@ export function KpiCard({
     trend === "flat" ? null : (trend === "up") === higherIsBetter;
 
   return (
-    <article className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-4 shadow-soft sm:p-5">
-      <div className="flex items-center justify-between gap-2">
+    <article className="flex h-full flex-col gap-2.5 rounded-xl border border-border bg-card p-4 shadow-soft sm:p-5">
+      <div className="flex min-h-10 items-start justify-between gap-2">
         <h2 className="text-sm text-muted-foreground">{label}</h2>
         <span
           className={cn(
@@ -128,7 +132,7 @@ export function KpiCard({
           </span>
         </span>
       </div>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex min-h-14 items-center justify-between gap-3">
         <p className="text-2xl font-semibold tracking-tight tabular-nums">
           {value === null ? (
             <>
@@ -141,17 +145,15 @@ export function KpiCard({
         </p>
         {gauge !== undefined && <GaugeRing value={gauge} status={status} />}
       </div>
-      {(status || description) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {status && (
-            <span className={cn(PILL, STATUSES[status].className)}>
-              {STATUSES[status].label}
-            </span>
-          )}
-          {description && (
-            <p className="text-xs text-muted-foreground">{description}</p>
-          )}
-        </div>
+      <div className="min-h-6">
+        {status && (
+          <span className={cn(PILL, STATUSES[status].className)}>
+            {STATUSES[status].label}
+          </span>
+        )}
+      </div>
+      {description && (
+        <p className="mt-auto text-xs text-muted-foreground">{description}</p>
       )}
     </article>
   );

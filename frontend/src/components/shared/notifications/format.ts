@@ -14,3 +14,17 @@ export function timeAgo(iso: string, now: Date = new Date()): string {
 export function badgeText(count: number): string {
   return count > 99 ? "99+" : String(count);
 }
+
+/** The screen each notification opens. A type absent here has none yet. */
+const ROUTES: Record<string, string> = {
+  account_created: "/profil",
+  role_changed: "/profil",
+  team_changed: "/planning",
+  remote_decided: "/planning",
+  remote_requested: "/manager",
+  compliance_alert: "/manager",
+};
+
+export function routeFor(type: string): string | null {
+  return ROUTES[type] ?? null;
+}

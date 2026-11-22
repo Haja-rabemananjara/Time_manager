@@ -1,4 +1,6 @@
 import { BellIcon } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -10,7 +12,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-import { badgeText, timeAgo } from "./format";
+import { badgeText, routeFor, timeAgo } from "./format";
 import {
   useMarkAllRead,
   useMarkRead,
@@ -20,6 +22,7 @@ import {
 
 /** Bell of the top bar: unread badge, latest notifications, mark all as read. */
 export function NotificationBell() {
+  const [open, setOpen] = useState(false);
   const list = useNotifications();
   const unread = useUnreadCount();
   const markRead = useMarkRead();
@@ -46,7 +49,7 @@ export function NotificationBell() {
     });
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
@@ -119,38 +122,60 @@ export function NotificationBell() {
             <ul>
               {list.data.results.map((n) => {
                 const isUnread = n.read_at === null;
+                const route = routeFor(n.type);
+                const row = cn(
+                  "flex w-full flex-col gap-0.5 px-3 py-2.5 text-left transition-colors",
+                  isUnread && "bg-primary-soft",
+                );
+                const clickable =
+                  "hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+                const content = (
+                  <>
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                      {isUnread && (
+                        <span
+                          aria-hidden
+                          className="size-2 shrink-0 rounded-full bg-primary"
+                        />
+                      )}
+                      {n.title}
+                      {isUnread && <span className="sr-only"> (non lue)</span>}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {n.body}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {timeAgo(n.created_at)}
+                    </span>
+                  </>
+                );
                 return (
                   <li
                     key={n.id}
                     className="border-b border-border last:border-0"
                   >
-                    <button
-                      type="button"
-                      onClick={() => isUnread && onMarkOne(n.id)}
-                      className={cn(
-                        "flex w-full flex-col gap-0.5 px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                        isUnread && "bg-primary-soft",
-                      )}
-                    >
-                      <span className="flex items-center gap-2 text-sm font-medium">
-                        {isUnread && (
-                          <span
-                            aria-hidden
-                            className="size-2 shrink-0 rounded-full bg-primary"
-                          />
-                        )}
-                        {n.title}
-                        {isUnread && (
-                          <span className="sr-only"> (non lue)</span>
-                        )}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        {n.body}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        {timeAgo(n.created_at)}
-                      </span>
-                    </button>
+                    {route ? (
+                      <Link
+                        to={route}
+                        onClick={() => {
+                          if (isUnread) onMarkOne(n.id);
+                          setOpen(false);
+                        }}
+                        className={cn(row, clickable)}
+                      >
+                        {content}
+                      </Link>
+                    ) : isUnread ? (
+                      <button
+                        type="button"
+                        onClick={() => onMarkOne(n.id)}
+                        className={cn(row, clickable)}
+                      >
+                        {content}
+                      </button>
+                    ) : (
+                      <div className={row}>{content}</div>
+                    )}
                   </li>
                 );
               })}

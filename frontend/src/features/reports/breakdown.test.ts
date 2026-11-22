@@ -33,21 +33,21 @@ const ines: ReportPerson = {
 const team = (
   id: string,
   name: string,
-  people: [ReportPerson, number, WeekHours[]?][],
+  people: [ReportPerson, number, number | null, WeekHours[]?][],
 ): TeamReport => ({
   team: { id, name },
   date_from: "2026-10-12",
   date_to: "2026-10-18",
   daily_avg: 0,
   weekly_avg: 0,
-  per_member: people.map(([user, total_hours, weeks]) => ({
+  per_member: people.map(([user, total_hours, due_hours, weeks]) => ({
     user,
     total_hours,
     daily_avg: 0,
     weekly_avg: 0,
     late_count: 0,
-    due_hours: null,
-    gap_hours: null,
+    due_hours,
+    gap_hours: due_hours === null ? null : total_hours - due_hours,
     weeks: weeks ?? [{ week_start: "2026-10-12", hours: total_hours }],
   })),
 });
@@ -75,11 +75,12 @@ function slot(
 
 const DATA: Breakdown = {
   reports: [
-    team("t1", "Support", [[lucas, 40]]),
+    team("t1", "Support", [[lucas, 40, 35]]),
     team("t2", "Finance", [
       [
         ines,
         14,
+        21,
         [
           { week_start: "2026-10-12", hours: 14 },
           { week_start: "2026-10-19", hours: 7 },
@@ -114,10 +115,8 @@ const DATA: Breakdown = {
 const WEEK = { from: "2026-10-12", to: "2026-10-18" };
 
 describe("collaboratorRows", () => {
-  it("compares worked hours with the contract, absences left out", () => {
-    // Lucas: 5 x 7 h = 35 h due, 40 h worked, 5 h over.
-    // Inès: 2 days off, 3 x 7 h = 21 h due, 14 h worked (67 %).
-    const [lucasRow, inesRow] = collaboratorRows(DATA, WEEK, "2026-10-22");
+  it("passes on the hours the server owes and counts the absence days", () => {
+    const [lucasRow, inesRow] = collaboratorRows(DATA, WEEK);
     expect(lucasRow).toMatchObject({
       teamName: "Support",
       due: 35,
@@ -134,13 +133,28 @@ describe("collaboratorRows", () => {
     expect(inesRow.ratio).toBeCloseTo(0.667, 2);
   });
 
-  it("uses late_count when the backend sends it", () => {
-    const data = { ...DATA, reports: [team("t1", "Support", [[lucas, 40]])] };
+  it("leaves the contract figures empty for somebody without one", () => {
+    const data = {
+      ...DATA,
+      reports: [team("t1", "Support", [[lucas, 40, null]])],
+    };
+    expect(collaboratorRows(data, WEEK)[0]).toMatchObject({
+      due: null,
+      ratio: null,
+      overtime: null,
+    });
+  });
+
+  it("reports the late arrivals counted by the server", () => {
+    const data = {
+      ...DATA,
+      reports: [team("t1", "Support", [[lucas, 40, 35]])],
+    };
     data.reports[0].per_member[0] = {
       ...data.reports[0].per_member[0],
       late_count: 3,
     };
-    expect(collaboratorRows(data, WEEK, "2026-10-22")[0].late).toBe(3);
+    expect(collaboratorRows(data, WEEK)[0].late).toBe(3);
   });
 });
 
@@ -223,7 +237,7 @@ describe("timeSplit", () => {
 
 describe("toCsv", () => {
   it("writes an Excel-friendly table", () => {
-    const csv = toCsv(collaboratorRows(DATA, WEEK, "2026-10-22"));
+    const csv = toCsv(collaboratorRows(DATA, WEEK));
     expect(csv.split("\n")).toEqual([
       "Collaborateur;Équipe;Heures réalisées;Heures dues;Contrat (%);Heures sup;Retards;Absences (j)",
       "Lucas Martin;Support;40,00;35,00;114;5,00;0;0",
@@ -292,7 +306,7 @@ describe("directions", () => {
   const ORDER = ["it", "finance"];
 
   it("computes the completion of each direction, people without one last", () => {
-    const rows = collaboratorRows(DATA, WEEK, "2026-10-22");
+    const rows = collaboratorRows(DATA, WEEK);
     const result = directionCompletion(DATA, rows, ORDER);
 
     expect(result.map(({ id, name }) => [id, name])).toEqual([

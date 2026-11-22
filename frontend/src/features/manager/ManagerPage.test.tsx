@@ -286,9 +286,7 @@ describe("ManagerPage", () => {
     renderPage();
     const user = userEvent.setup();
 
-    await user.click(
-      screen.getByRole("button", { name: "Gestion de l'équipe" }),
-    );
+    await user.click(screen.getByRole("link", { name: "Gestion de l'équipe" }));
 
     expect(
       await screen.findByRole("button", { name: /Support/ }),
@@ -297,7 +295,7 @@ describe("ManagerPage", () => {
       screen.getByText("Gestion de l'équipe", { selector: "p" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Gestion de l'équipe" }),
+      screen.getByRole("link", { name: "Gestion de l'équipe" }),
     ).toHaveAttribute("aria-current", "page");
   });
 
@@ -374,5 +372,17 @@ describe("ManagerPage", () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Demande déjà traitée."),
     );
+  });
+
+  it("says so on a weekend instead of listing everybody as free", async () => {
+    vi.setSystemTime(new Date(2026, 9, 24, 10, 0)); // samedi 24 octobre 2026
+    backend();
+    renderPage();
+
+    expect(
+      await screen.findByText("Pas de journée travaillée aujourd'hui."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Week-end")).toBeInTheDocument();
+    expect(screen.queryByText("Rien de prévu")).toBeNull();
   });
 });

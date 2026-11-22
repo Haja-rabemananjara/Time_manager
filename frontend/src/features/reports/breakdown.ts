@@ -96,32 +96,26 @@ export type CollaboratorRow = {
   due: number | null;
   /** worked / due, null without contract or nothing due. */
   ratio: number | null;
-  /** Hours above the contract, 0 when below. */
+  /** Hours above the contract, 0 when below, null without contract. */
   overtime: number | null;
-  /** Late arrivals, null until the backend sends `late_count`. */
-  late: number | null;
+  /** Late arrivals over the period. */
+  late: number;
   absenceDays: number;
 };
 
-/** One line per member and team, as in the mockup table. */
+/** One line per member and team, as in the mockup table.
+
+Hours due and the gap to the contract come from the server, which owns the rule
+on which days count. Deriving them here gave a second answer on the same screen.
+*/
 export function collaboratorRows(
   data: Breakdown,
   range: Range,
-  today: string,
 ): CollaboratorRow[] {
-  const end = range.to < today ? range.to : today;
   return data.reports.flatMap((report) =>
     report.per_member.map((member) => {
       const id = member.user.id;
       const off = absentDays(data.absences, id, range);
-      const weekly = weeklyContract(data.contracts, id, end);
-      const workdays = daysOf({ from: range.from, to: end }).filter(
-        (day) => isWeekday(day) && !off.has(day),
-      ).length;
-      const due =
-        weekly === null || range.from > end
-          ? null
-          : Math.round((weekly / WORKDAYS_PER_WEEK) * workdays * 100) / 100;
       return {
         key: `${report.team.id}-${id}`,
         id,
@@ -131,13 +125,11 @@ export function collaboratorRows(
         teamId: report.team.id,
         teamName: report.team.name,
         worked: member.total_hours,
-        due,
-        ratio: due ? member.total_hours / due : null,
+        due: member.due_hours,
+        ratio: member.due_hours ? member.total_hours / member.due_hours : null,
         overtime:
-          due === null
-            ? null
-            : Math.max(0, Math.round((member.total_hours - due) * 100) / 100),
-        late: member.late_count ?? null,
+          member.gap_hours === null ? null : Math.max(0, member.gap_hours),
+        late: member.late_count,
         absenceDays: off.size,
       };
     }),
@@ -272,7 +264,7 @@ export function toCsv(rows: CollaboratorRow[]): string {
     row.due === null ? "" : decimal(row.due),
     row.ratio === null ? "" : String(Math.round(row.ratio * 100)),
     row.overtime === null ? "" : decimal(row.overtime),
-    row.late === null ? "" : String(row.late),
+    String(row.late),
     String(row.absenceDays),
   ]);
   const escape = (cell: string) =>

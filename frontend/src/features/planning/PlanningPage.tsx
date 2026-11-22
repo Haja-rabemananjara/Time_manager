@@ -9,11 +9,12 @@ import {
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { fr } from "react-day-picker/locale";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
-import { LiquidOrb } from "@/components/shared/LiquidOrb";
 import { SegmentedControl } from "@/components/shared/SegmentedControl";
+import { ViewTabs } from "@/components/shared/ViewTabs";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
@@ -115,8 +116,9 @@ export function PlanningPage() {
 
   const now = useNow(60_000);
   const [monday, setMonday] = useState(() => startOfWeek(new Date()));
-  const [view, setView] = useState<View>("me");
-  const [mode, setMode] = useState<Mode>("week");
+  const [params, setParams] = useSearchParams();
+  const view: View = params.get("vue") === "equipe" ? "team" : "me";
+  const mode: Mode = params.get("affichage") === "jour" ? "day" : "week";
   const [pickedDay, setPickedDay] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [pickedTeam, setPickedTeam] = useState<string>();
@@ -209,9 +211,25 @@ export function PlanningPage() {
     });
   }
 
-  function changeView(next: View) {
-    setView(next);
-    setSelected(null);
+  /** Views live in the address: a view worth announcing deserves a link. */
+  function setParam(key: string, value: string | null) {
+    const next = new URLSearchParams(params);
+    if (value === null) next.delete(key);
+    else next.set(key, value);
+    setParams(next);
+  }
+
+  /** Query string of a view, keeping whatever else is in the address. */
+  function viewSearch(next: View) {
+    const params2 = new URLSearchParams(params);
+    if (next === "team") params2.set("vue", "equipe");
+    else params2.delete("vue");
+    const query = params2.toString();
+    return query ? `?${query}` : "";
+  }
+
+  function changeMode(next: Mode) {
+    setParam("affichage", next === "day" ? "jour" : null);
   }
 
   function goTo(nextMonday: Date) {
@@ -381,12 +399,23 @@ export function PlanningPage() {
         aria-hidden
         className="pointer-events-none absolute -top-16 -left-10 -z-10 h-56 w-[28rem] rounded-full bg-brand-mint/25 blur-3xl"
       />
-      <LiquidOrb
-        drift
-        className="top-1 right-[36%] -z-10 hidden size-20 opacity-60 lg:block"
-      />
+      {canPlan && (
+        <ViewTabs
+          label="Vue du planning"
+          value={view}
+          onNavigate={() => setSelected(null)}
+          tabs={[
+            { value: "me", label: "Mon planning", search: viewSearch("me") },
+            {
+              value: "team",
+              label: role === "admin" ? "Collaborateurs" : "Mon équipe",
+              search: viewSearch("team"),
+            },
+          ]}
+        />
+      )}
 
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs text-muted-foreground">PrimeBank / Planning</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight">
@@ -394,20 +423,6 @@ export function PlanningPage() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {canPlan && (
-            <SegmentedControl
-              label="Vue du planning"
-              value={view}
-              onChange={changeView}
-              options={[
-                { value: "me", label: "Mon planning" },
-                {
-                  value: "team",
-                  label: role === "admin" ? "Collaborateurs" : "Mon équipe",
-                },
-              ]}
-            />
-          )}
           {showTeam && (
             <Button
               className={INK}
@@ -488,7 +503,7 @@ export function PlanningPage() {
           <SegmentedControl
             label="Affichage"
             value={mode}
-            onChange={setMode}
+            onChange={changeMode}
             options={[
               { value: "day", label: "Jour" },
               { value: "week", label: "Semaine" },
