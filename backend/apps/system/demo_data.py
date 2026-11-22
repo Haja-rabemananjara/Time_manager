@@ -1,10 +1,10 @@
 """Dataset for demonstration and load testing.
 
 Creates dummy accounts (all within the DEMO_DOMAIN), along with their teams,
-contracts, preferences, standard weekly schedules, time slots, absences, and time logs.
-The data is deterministic: two separate executions will produce the same result.
-Accounts are created directly in the database, bypassing the `create_user` function—
-this avoids generating 600 invitation emails or 600 audit log entries.
+contracts, preferences, standard weekly schedules, time slots, absences and
+time logs. The data is deterministic: two separate executions produce the same
+result. Accounts are created directly in the database, bypassing create_user,
+which avoids generating 600 invitation emails or 600 audit log entries.
 """
 
 import random
@@ -32,6 +32,9 @@ TEAM_SIZE = 20
 ADMIN_COUNT = 2
 BATCH = 2000
 
+# Keeps the managers' random draws away from the employees'.
+MANAGER_KEY_BASE = 1000
+
 PROFILE_WEIGHTS = [
     ("regular", 72),
     ("remote_partial", 14),
@@ -52,10 +55,19 @@ TEAM_ONE_PROFILES = {
     7: "remote_full",
     8: "no_schedule",
     9: "overtime",
+    10: "short_days",
+    11: "pending_remote",
+    12: "back_from_leave",
+    13: "long_hours",
 }
 
 # Remote days are not evenly spread: Monday and Friday are the most wanted.
 REMOTE_DAY_WEIGHTS = [(0, 25), (1, 15), (2, 15), (3, 15), (4, 30)]
+
+REMOTE_PROFILES = frozenset({"remote_partial", "pending_remote"})
+
+# Weekdays the long_hours profile goes past the 10 h legal limit.
+LONG_DAYS = (1, 3)
 
 SHORT_ABSENCE_TYPES = [
     Absence.Type.PAID_LEAVE,
@@ -165,10 +177,27 @@ def _profile_for(index):
     return _pick(random.Random(f"profile:{index}"), PROFILE_WEIGHTS)
 
 
+def _manager_profile(index):
+    """Managers work too, with some variety but no edge case to demonstrate."""
+    return "remote_partial" if index % 2 == 0 else "regular"
+
+
 def employee_email(index):
     """The address of employee N, as _make_users builds it."""
     slug = "demo" if index <= len(TEAM_ONE_PROFILES) else _profile_for(index).replace("_", "-")
     return f"user.{slug}.{index:03d}@{DEMO_DOMAIN}"
+
+
+def employee_emails(size):
+    """Every employee address of a run of that size, in order.
+
+    The load test cannot rebuild these on its own: past the scripted accounts
+    the address carries the profile, which comes out of a weighted draw. It
+    reads the list this returns instead.
+    """
+    workers = size - ADMIN_COUNT
+    teams = max(1, -(-workers // TEAM_SIZE))
+    return [employee_email(n) for n in range(1, workers - teams + 1)]
 
 
 # What each demo account is there to show, in the order they appear.
@@ -182,16 +211,20 @@ DEMO_ACCOUNTS = [
     (7, "télétravail permanent"),
     (8, "aucun planning : complétude indisponible"),
     (9, "heures supplémentaires élevées"),
+    (10, "heures en dessous du contrat"),
+    (11, "demandes de télétravail passées restées sans réponse"),
+    (12, "retour d'absence imminent"),
+    (13, "journées de plus de 10 h : alerte légale"),
 ]
 
 
-def _remote_days_for(index, profile):
+def _remote_days_for(key, profile):
     """A person keeps the same remote days every week."""
     if profile == "remote_full":
         return {0, 1, 2, 3, 4}
-    if profile != "remote_partial":
+    if profile not in REMOTE_PROFILES:
         return set()
-    rng = random.Random(f"remote:{index}")
+    rng = random.Random(f"remote:{key}")
     days = {_pick(rng, REMOTE_DAY_WEIGHTS)}
     if rng.random() < 0.45:
         days.add(_pick(rng, REMOTE_DAY_WEIGHTS))
@@ -265,7 +298,7 @@ def _make_teams(managers, employees, today):
     for index, manager in enumerate(managers):
         members = employees[index * per_team : (index + 1) * per_team]
         team = Team(
-            name=f"Démo · équipe {index + 1:02d}",
+            name=f"Équipe démo {index + 1:02d}",
             description=f"Pôle {manager.get_pole_display()}",
             manager=manager,
         )
@@ -305,14 +338,20 @@ def _make_contracts(admins, managers, employees, today):
     return rows
 
 
-def _absence_for(index, profile, history_start, history_end, today):
+def _absence_for(key, profile, history_start, history_end, today):
     """Long absences span the whole period; short ones are ordinary time off."""
-    rng = random.Random(f"absence:{index}")
+    rng = random.Random(f"absence:{key}")
     if profile == "long_absence":
-        kind = Absence.Type.SICK if index % 2 else Absence.Type.PAID_LEAVE
+        kind = Absence.Type.SICK if key % 2 else Absence.Type.PAID_LEAVE
         start = history_start - timedelta(days=rng.randint(20, 90))
         end = today + timedelta(days=rng.randint(10, 60))
         return kind, {start + timedelta(days=n) for n in range((end - start).days + 1)}
+    if profile == "back_from_leave":
+        start = today - timedelta(days=rng.randint(10, 25))
+        end = today + timedelta(days=rng.randint(0, 2))
+        return Absence.Type.PAID_LEAVE, {
+            start + timedelta(days=n) for n in range((end - start).days + 1)
+        }
     if rng.random() > 0.34:
         return None, set()
     kind = SHORT_ABSENCE_TYPES[rng.randrange(len(SHORT_ABSENCE_TYPES))]
@@ -322,11 +361,17 @@ def _absence_for(index, profile, history_start, history_end, today):
     return kind, {start + timedelta(days=n) for n in range(span)}
 
 
-def _remote_status(index, day, today, mode):
-    """Upcoming remote days carry a request: pending if close, decided otherwise."""
-    if mode != WorkMode.REMOTE or day <= today:
+def _remote_status(key, day, today, mode, profile):
+    """Upcoming remote days carry a request: pending if close, decided otherwise.
+
+    One profile keeps its past requests pending: nobody ever answered them, and
+    that is what the late request alert reports.
+    """
+    if mode != WorkMode.REMOTE:
         return ""
-    rng = random.Random(f"remote-status:{index}:{day.isoformat()}")
+    if day <= today:
+        return Schedule.RemoteStatus.PENDING if profile == "pending_remote" else ""
+    rng = random.Random(f"remote-status:{key}:{day.isoformat()}")
     if (day - today).days <= 14 and rng.random() < 0.30:
         return Schedule.RemoteStatus.PENDING
     if rng.random() < 0.08:
@@ -334,14 +379,27 @@ def _remote_status(index, day, today, mode):
     return Schedule.RemoteStatus.APPROVED
 
 
-def _plan_and_clock(employees, admin, history_start, history_end, plan_end):
+def _planned_people(employees, managers):
+    """Everyone who gets a planning, with their profile and their draw key.
+
+    Managers are planned too: a manager who opens his own planning and finds an
+    empty week has no reason to trust the rest of the screen.
+    """
+    people = [(user, _profile_for(n), n) for n, user in enumerate(employees, start=1)]
+    people += [
+        (user, _manager_profile(n), MANAGER_KEY_BASE + n)
+        for n, user in enumerate(managers, start=1)
+    ]
+    return people
+
+
+def _plan_and_clock(people, admin, history_start, history_end, plan_end):
     """Typical week, time slots, absences, and clock-ins/clock-outs, with realistic variations."""
     today = timezone.localdate()
     templates, schedules, absences, clocks = [], [], [], []
-    for index, user in enumerate(employees, start=1):
-        profile = _profile_for(index)
-        remote_days = _remote_days_for(index, profile)
-        kind, on_leave = _absence_for(index, profile, history_start, history_end, today)
+    for user, profile, key in people:
+        remote_days = _remote_days_for(key, profile)
+        kind, on_leave = _absence_for(key, profile, history_start, history_end, today)
         if kind is not None:
             absences.append(
                 Absence(
@@ -370,7 +428,7 @@ def _plan_and_clock(employees, admin, history_start, history_end, plan_end):
         for day in _weekdays(history_start, plan_end):
             mode = WorkMode.REMOTE if day.weekday() in remote_days else WorkMode.OFFICE
             day_type = Schedule.Type.LEAVE if day in on_leave else Schedule.Type.WORK
-            status = _remote_status(index, day, today, mode)
+            status = _remote_status(key, day, today, mode, profile)
             for start, end in SLOTS:
                 schedules.append(
                     Schedule(
@@ -386,7 +444,7 @@ def _plan_and_clock(employees, admin, history_start, history_end, plan_end):
                 )
             if day > history_end or day in on_leave:
                 continue
-            clocks += _day_of_clocks(user, index, day, mode, profile)
+            clocks += _day_of_clocks(user, day, mode, profile)
     ScheduleTemplate.objects.bulk_create(templates, batch_size=BATCH)
     Schedule.objects.bulk_create(schedules, batch_size=BATCH)
     Absence.objects.bulk_create(absences, batch_size=BATCH)
@@ -394,7 +452,18 @@ def _plan_and_clock(employees, admin, history_start, history_end, plan_end):
     return len(templates), len(schedules), len(absences), len(clocks)
 
 
-def _day_of_clocks(user, index, day, mode, profile):
+def _evening_offset(rng, profile, day):
+    """Minutes added to the planned end of the afternoon slot."""
+    if profile == "overtime":
+        return rng.randint(45, 110)
+    if profile == "short_days":
+        return -rng.randint(55, 95)
+    if profile == "long_hours" and day.weekday() in LONG_DAYS:
+        return rng.randint(200, 260)
+    return rng.randint(-10, 25)
+
+
+def _day_of_clocks(user, day, mode, profile):
     rng = random.Random(f"{user.email}:{day.isoformat()}")
     if profile == "late":
         late = rng.randint(12, 35) if rng.random() < 0.55 else rng.randint(-3, 6)
@@ -403,7 +472,6 @@ def _day_of_clocks(user, index, day, mode, profile):
     else:
         late = rng.randint(14, 30) if rng.random() < 0.08 else rng.randint(-6, 7)
 
-    evening = rng.randint(45, 110) if profile == "overtime" else rng.randint(-10, 25)
     morning = Clock(
         user=user,
         work_mode=mode,
@@ -414,7 +482,7 @@ def _day_of_clocks(user, index, day, mode, profile):
         user=user,
         work_mode=mode,
         clock_in=_at(day, SLOTS[1][0], rng.randint(-5, 10)),
-        clock_out=_at(day, SLOTS[1][1], evening),
+        clock_out=_at(day, SLOTS[1][1], _evening_offset(rng, profile, day)),
     )
     forgets = rng.random() < (0.22 if profile == "forgetful" else 0.015)
     if forgets:
@@ -443,7 +511,7 @@ def seed(*, size=600, weeks=4):
     )
     teams = _make_teams(managers, employees, today)
     templates, schedules, absences, clocks = _plan_and_clock(
-        employees,
+        _planned_people(employees, managers),
         admins[0],
         history_start,
         history_end=today - timedelta(days=1),

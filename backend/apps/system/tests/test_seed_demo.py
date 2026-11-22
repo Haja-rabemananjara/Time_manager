@@ -1,12 +1,15 @@
+from datetime import timedelta
 from io import StringIO
 
 import pytest
 from django.core.management import CommandError, call_command
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.absences.models import Absence
 from apps.audit.models import AuditLog
 from apps.clocks.models import Clock
+from apps.reports import alerts, compliance
 from apps.schedules.models import Schedule
 from apps.system import demo_data
 from apps.teams.models import Team
@@ -47,6 +50,61 @@ def test_pending_remote_requests_exist():
     """Le panneau des demandes doit avoir quelque chose à afficher."""
     seed()
     assert Schedule.objects.filter(remote_status=Schedule.RemoteStatus.PENDING).exists()
+
+
+def test_past_remote_requests_are_left_unanswered():
+    """L'alerte « demande en retard » a besoin d'un jour déjà passé."""
+    seed()
+    assert Schedule.objects.filter(
+        remote_status=Schedule.RemoteStatus.PENDING,
+        date__lt=timezone.localdate(),
+    ).exists()
+
+
+def test_every_alert_kind_has_a_demo_case():
+    """Le panneau d'alertes doit pouvoir montrer chaque règle.
+
+    Without this, a rule can be written, tested in isolation and still never
+    appear on screen, because no demo account triggers it.
+    """
+    seed()
+    members = User.objects.filter(team_memberships__team=Team.objects.first())
+    today = timezone.localdate()
+    kinds = {alert["kind"] for alert in alerts.build(members, today - timedelta(days=13), today)}
+    assert {
+        alerts.Kind.NO_CLOCK,
+        alerts.Kind.OVER_CONTRACT,
+        alerts.Kind.UNDER_CONTRACT,
+        alerts.Kind.ABSENCE_RETURN,
+        alerts.Kind.LATE_REMOTE,
+        compliance.Rule.DAILY_MAX,
+    } <= kinds
+
+
+def test_managers_have_their_own_planning():
+    """Un manager qui ouvre son planning ne doit pas voir une semaine vide."""
+    seed()
+    for manager in demo_data.demo_users().filter(role=User.Role.MANAGER):
+        assert Schedule.objects.filter(user=manager).exists()
+        assert Clock.objects.filter(user=manager).exists()
+
+
+def test_managers_do_not_all_sit_in_the_office():
+    """Les deux profils de manager servent, donc le planning montre deux cas."""
+    seed()
+    managers = demo_data.demo_users().filter(role=User.Role.MANAGER)
+    modes = set(Schedule.objects.filter(user__in=managers).values_list("work_mode", flat=True))
+    assert len(modes) == 2
+
+
+def test_writes_the_account_list_for_the_load_test(tmp_path):
+    """Locust lit ces adresses : il ne peut pas les reconstruire lui-même."""
+    destination = tmp_path / "loadtests" / "accounts.txt"
+    output = seed("--accounts-file", str(destination))
+    written = destination.read_text(encoding="utf-8").split()
+    assert "adresse(s) écrite(s)" in output
+    assert written[0] == demo_data.employee_email(1)
+    assert len(written) == demo_data.demo_users().filter(role=User.Role.EMPLOYEE).count()
 
 
 def test_absence_reasons_are_varied():

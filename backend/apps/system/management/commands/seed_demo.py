@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
@@ -20,6 +22,10 @@ class Command(BaseCommand):
         parser.add_argument(
             "--reset", action="store_true", help="Supprime d'abord les données de démo existantes."
         )
+        parser.add_argument(
+            "--accounts-file",
+            help="Écrit les adresses des employés dans ce fichier, pour les tests de charge.",
+        )
 
     def handle(self, *args, **options):
         if not settings.DEBUG:
@@ -35,8 +41,18 @@ class Command(BaseCommand):
             raise CommandError("Des données de démo existent déjà : relancez avec --reset.")
         summary = ", ".join(f"{value} {name}" for name, value in counts.items())
         self.stdout.write(self.style.SUCCESS(f"Créé : {summary}."))
+        if options["accounts_file"]:
+            self.stdout.write(self._write_accounts(options["accounts_file"], options["users"]))
         self.stdout.write(f"Mot de passe commun : {demo_data.DEMO_PASSWORD}")
         self.stdout.write(f"  admin001@{demo_data.DEMO_DOMAIN}")
         for index, description in demo_data.DEMO_ACCOUNTS:
             self.stdout.write(f"  {demo_data.employee_email(index):<40} {description}")
         self.stdout.write("Les autres comptes portent leur profil dans leur adresse.")
+
+    def _write_accounts(self, destination, size):
+        """One employee address per line, for the load test to read."""
+        path = Path(destination)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        addresses = demo_data.employee_emails(size)
+        path.write_text("\n".join(addresses) + "\n", encoding="utf-8")
+        return f"{len(addresses)} adresse(s) écrite(s) dans {path}."
