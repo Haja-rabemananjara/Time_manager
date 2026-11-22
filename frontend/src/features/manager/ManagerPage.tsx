@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarPlusIcon, RefreshCwIcon, UsersRoundIcon } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 
 import { KpiCard } from "@/components/shared/KpiCard";
 import { Button } from "@/components/ui/button";
@@ -114,6 +114,14 @@ function Panel({
       {children}
     </section>
   );
+}
+
+/** The first names of a list, then how many are left unnamed. */
+function peopleHint(names: string[], max = 3): string {
+  if (names.length === 0) return "Personne";
+  if (names.length <= max) return names.join(", ");
+  const rest = names.length - max;
+  return `${names.slice(0, max).join(", ")} et ${rest} autre${rest > 1 ? "s" : ""}`;
 }
 
 function TodayStat({
@@ -270,6 +278,7 @@ function TeamDashboard() {
     );
   }
 
+  const weekend = [0, 6].includes(now.getDay());
   const planned = rows.filter(
     (row) => row.tone === "office" || row.tone === "remote",
   );
@@ -320,27 +329,21 @@ function TeamDashboard() {
               label="Prévus aujourd'hui"
               value={planned.length}
               total={rows.length}
-              hint={`Dont ${remote.length} en télétravail`}
+              hint={
+                weekend ? "Week-end" : `Dont ${remote.length} en télétravail`
+              }
               dot="bg-success"
             />
             <TodayStat
               label="En télétravail"
               value={remote.length}
-              hint={
-                remote[0]
-                  ? remote.map((row) => row.name).join(", ")
-                  : "Personne"
-              }
+              hint={peopleHint(remote.map((row) => row.name))}
               dot="bg-info"
             />
             <TodayStat
               label="Absents"
               value={absent.length}
-              hint={
-                absent[0]
-                  ? `${absent[0].name}, ${absent[0].status.toLowerCase()}`
-                  : "Personne"
-              }
+              hint={absent.length ? "Congés et absences" : "Personne"}
               dot="bg-muted-foreground"
             />
             <TodayStat
@@ -362,7 +365,11 @@ function TeamDashboard() {
         >
           <Loaded queries={todayQueries}>
             {() =>
-              rows.length ? (
+              weekend ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  Pas de journée travaillée aujourd'hui.
+                </p>
+              ) : rows.length ? (
                 <TodayTimeline
                   rows={rows}
                   nowMinutes={now.getHours() * 60 + now.getMinutes()}
@@ -490,7 +497,8 @@ const VIEWS = [
 
 /** "Mon équipe": the team dashboard and the management of the manager's teams. */
 export function ManagerPage() {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const { pathname } = useLocation();
   const view = params.get("vue") === "gestion" ? "gestion" : "dashboard";
 
   return (
@@ -500,13 +508,13 @@ export function ManagerPage() {
         className="mx-auto flex max-w-6xl gap-6 border-b border-border"
       >
         {VIEWS.map((item) => (
-          <button
+          <Link
             key={item.key}
-            type="button"
+            to={{
+              pathname,
+              search: item.key === "gestion" ? "?vue=gestion" : "",
+            }}
             aria-current={view === item.key ? "page" : undefined}
-            onClick={() =>
-              setParams(item.key === "gestion" ? { vue: "gestion" } : {})
-            }
             className={cn(
               "-mb-px border-b-2 py-3 text-sm transition-colors",
               view === item.key
@@ -515,7 +523,7 @@ export function ManagerPage() {
             )}
           >
             {item.label}
-          </button>
+          </Link>
         ))}
       </nav>
       {view === "gestion" ? (

@@ -175,8 +175,8 @@ export function TeamPanel({ team, isAdmin, onDeleted }: Props) {
                   )}
                 </span>
                 <span className="block truncate text-xs text-muted-foreground">
+                  {hours !== undefined && `${formatHours(hours)} · `}
                   {user.email}
-                  {hours !== undefined && ` · ${formatHours(hours)}`}
                 </span>
               </span>
               <Button

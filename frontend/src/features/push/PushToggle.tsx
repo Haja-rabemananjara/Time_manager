@@ -1,3 +1,7 @@
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
+
 import { usePush } from "./use-push";
 
 export function PushToggle() {
@@ -17,47 +21,41 @@ export function PushToggle() {
   const help = denied
     ? "Les notifications sont bloquées. Autorisez-les dans les réglages de votre navigateur (icône à gauche de l'adresse), puis rechargez la page."
     : checked
-      ? "Vous recevez les notifications sur cet appareil."
-      : "Recevez vos notifications même quand l'application est fermée.";
+      ? "Activées sur cet appareil."
+      : "Alertes actives même app fermée.";
 
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-3">
-        <button
+    <div className="flex w-[220px] flex-col">
+      <div className="flex items-center justify-center gap-2">
+        <Switch
           id="push-switch"
-          type="button"
-          role="switch"
-          aria-checked={checked}
-          aria-describedby="push-help"
+          checked={checked}
           disabled={isPending || denied}
-          onClick={() => (checked ? disable() : enable())}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
-            checked ? "bg-primary" : "bg-muted"
-          }`}
+          onCheckedChange={(next) => (next ? enable() : disable())}
+          aria-labelledby="push-label"
+          aria-describedby="push-help"
+          className="scale-75 border border-input data-[state=unchecked]:bg-white"
+        />
+        <Label
+          id="push-label"
+          htmlFor="push-switch"
+          className="cursor-pointer leading-normal"
         >
-          <span
-            aria-hidden="true"
-            className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
-              checked ? "translate-x-6" : "translate-x-1"
-            }`}
-          />
-        </button>
-        <label htmlFor="push-switch" className="text-sm font-medium">
           Notifications push
-        </label>
+        </Label>
       </div>
+
       <p
         id="push-help"
-        aria-live="polite"
-        className="text-xs text-muted-foreground"
+        role={error ? "alert" : undefined}
+        aria-live={error ? undefined : "polite"}
+        className={cn(
+          "text-center text-xs leading-relaxed",
+          error ? "text-destructive" : "text-muted-foreground",
+        )}
       >
-        {help}
+        {error ?? help}
       </p>
-      {error && (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
     </div>
   );
 }

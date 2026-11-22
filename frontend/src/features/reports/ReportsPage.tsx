@@ -230,7 +230,7 @@ export function ReportsPage() {
         </div>
       </header>
 
-      <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-soft print:hidden">
+      <div className="sticky top-16 z-20 mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-soft print:hidden">
         {teams.length > 0 && (
           <div className="w-full sm:w-60">
             <Label htmlFor="report-target" className="sr-only">

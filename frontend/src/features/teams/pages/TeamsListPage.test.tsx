@@ -144,7 +144,7 @@ describe("TeamsListPage", () => {
     });
     expect(await within(panel).findByText("Fatou Simon")).toBeInTheDocument();
     expect(
-      await within(panel).findByText(/fatou\.simon@pb\.fr · 35/),
+      await within(panel).findByText(/^35.h · fatou\.simon@pb\.fr$/),
     ).toBeInTheDocument();
   });
 
