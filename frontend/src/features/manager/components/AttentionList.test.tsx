@@ -13,8 +13,6 @@ const alert = (title: string, name: string): Alert => ({
     email: `${name}@pb.fr`,
     first_name: name,
     last_name: "",
-    role: "employee",
-    is_active: true,
   },
   title,
   detail: `${name} n'a aucune heure enregistrée sur la période.`,

@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarPlusIcon, RefreshCwIcon, UsersRoundIcon } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { KpiCard } from "@/components/shared/KpiCard";
+import { ViewTabs } from "@/components/shared/ViewTabs";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -498,34 +499,21 @@ const VIEWS = [
 /** "Mon équipe": the team dashboard and the management of the manager's teams. */
 export function ManagerPage() {
   const [params] = useSearchParams();
-  const { pathname } = useLocation();
   const view = params.get("vue") === "gestion" ? "gestion" : "dashboard";
 
   return (
     <div className="space-y-6">
-      <nav
-        aria-label="Vues de mon équipe"
-        className="mx-auto flex max-w-6xl gap-6 border-b border-border"
-      >
-        {VIEWS.map((item) => (
-          <Link
-            key={item.key}
-            to={{
-              pathname,
-              search: item.key === "gestion" ? "?vue=gestion" : "",
-            }}
-            aria-current={view === item.key ? "page" : undefined}
-            className={cn(
-              "-mb-px border-b-2 py-3 text-sm transition-colors",
-              view === item.key
-                ? "border-primary font-medium text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {item.label}
-          </Link>
-        ))}
-      </nav>
+      <div className="mx-auto max-w-6xl">
+        <ViewTabs
+          label="Vues de mon équipe"
+          value={view}
+          tabs={VIEWS.map((item) => ({
+            value: item.key,
+            label: item.label,
+            search: item.key === "gestion" ? "?vue=gestion" : "",
+          }))}
+        />
+      </div>
       {view === "gestion" ? (
         <TeamsListPage title="Mon équipe" breadcrumb="Gestion de l'équipe" />
       ) : (

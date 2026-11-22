@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Role } from "@/features/auth/jwt";
@@ -23,13 +24,15 @@ const mockedFetch = vi.mocked(apiFetch);
 /** A fresh cache per render: no test inherits another one's team. */
 const render = (ui: ReactNode) =>
   renderDom(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
-      {ui}
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        {ui}
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 
 const ana = {
@@ -171,7 +174,7 @@ describe("PlanningPage", () => {
     expect(summary).toHaveTextContent("Jours travaillés1");
     expect(summary).toHaveTextContent("Congés et absences1 j");
     expect(
-      screen.queryByRole("button", { name: "Mon équipe" }),
+      screen.queryByRole("link", { name: "Mon équipe" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText("Ajouter")).not.toBeInTheDocument();
     expect(
@@ -240,7 +243,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     await screen.findByRole("table", { name: "Planning de l'équipe" });
     expect(calledPaths()).toContain("/v1/teams/t1/members/");
     expect(calledPaths().some((path) => path.startsWith("/v1/users/"))).toBe(
@@ -261,7 +264,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     await screen.findByRole("table", { name: "Planning de l'équipe" });
 
     await user.click(screen.getByRole("combobox", { name: "Équipe affichée" }));
@@ -285,7 +288,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     const grid = await screen.findByRole("table", {
       name: "Planning de l'équipe",
     });
@@ -331,7 +334,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     const grid = await screen.findByRole("table");
     await user.click(
       within(grid).getByRole("button", {
@@ -371,7 +374,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     const grid = await screen.findByRole("table");
     await user.click(
       within(grid).getByRole("button", {
@@ -424,7 +427,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     const grid = await screen.findByRole("table");
     // Two people, plus the "Total" row.
     expect(within(grid).getAllByRole("rowheader")).toHaveLength(3);
@@ -449,7 +452,7 @@ describe("PlanningPage", () => {
     });
     const user = userEvent.setup();
     render(<PlanningPage />);
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     const grid = await screen.findByRole("table");
     expect(within(grid).getByText("Télétravail")).toBeInTheDocument();
     expect(within(grid).getAllByText("1 personne")).toHaveLength(2);
@@ -470,7 +473,7 @@ describe("PlanningPage", () => {
     backend({});
     const user = userEvent.setup();
     render(<PlanningPage />);
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     expect(await screen.findByText("Personne à planifier")).toBeInTheDocument();
   });
 
@@ -482,7 +485,7 @@ describe("PlanningPage", () => {
     });
     const user = userEvent.setup();
     render(<PlanningPage />);
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     const grid = await screen.findByRole("table");
     expect(within(grid).getByText("Absence")).toBeInTheDocument();
     expect(within(grid).queryByText("Arrêt maladie")).not.toBeInTheDocument();
@@ -502,7 +505,7 @@ describe("PlanningPage", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Annuler" }));
 
-    await user.click(screen.getByRole("button", { name: "Collaborateurs" }));
+    await user.click(screen.getByRole("link", { name: "Collaborateurs" }));
     const picker = await screen.findByRole("group", {
       name: "Choisir le jour",
     });
@@ -534,7 +537,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     const chip = within(await screen.findByRole("table")).getByRole("button", {
       name: "Ana Bello, lundi 19 octobre, Bureau, de 09:00 à 17:00",
     });
@@ -565,7 +568,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     await screen.findByRole("table");
     await user.click(screen.getByRole("button", { name: "Nouveau créneau" }));
     const dialog = await screen.findByRole("dialog");
@@ -591,7 +594,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     await screen.findByRole("table");
     await user.click(screen.getByRole("button", { name: "Jour" }));
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
