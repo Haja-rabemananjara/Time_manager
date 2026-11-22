@@ -358,7 +358,7 @@ function TeamDashboard() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Panel
           title="Aujourd'hui"
-          description="Planning prévu de l'équipe. Les pointages en temps réel s'afficheront ici dès que l'API d'équipe sera prête."
+          description="Planning prévu de l'équipe pour aujourd'hui."
         >
           <Loaded queries={todayQueries}>
             {() =>

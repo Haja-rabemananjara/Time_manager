@@ -164,7 +164,7 @@ export function ReportsPage() {
   const sections = useMemo(() => {
     if (breakdown.state.status !== "ready") return null;
     const data = breakdown.state.data;
-    const allRows = collaboratorRows(data, { from, to }, today);
+    const allRows = collaboratorRows(data, { from, to });
     const rows =
       teamFilter === ALL
         ? allRows
