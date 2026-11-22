@@ -1,19 +1,23 @@
 """Load tests for clock-ins: rush, duplicate burst, and clock-in without login.
 
-Reads the accounts written by seed_demo, so it never has to guess an address:
-    python manage.py seed_demo --reset --accounts-file loadtests/accounts.txt
+Runs from the host against the port nginx publishes, so there is no Docker
+network name to keep in step with the compose project, and the Host header
+stays one that DJANGO_ALLOWED_HOSTS accepts.
 
-Only the standard library and what the locust image already ships are imported
-here, because this file runs inside locustio/locust, not inside Django.
+    docker compose up -d
+    docker compose exec backend python manage.py seed_demo --reset \
+        --accounts-file /tmp/accounts.txt
+    docker compose cp backend:/tmp/accounts.txt backend/loadtests/accounts.txt
+    DEMO_PASSWORD=... locust -f backend/loadtests/locustfile.py ClockUser \
+        --headless -u 600 -r 60 -t 2m --host http://localhost
 
-ClockOnlyUser needs tokens prepared first, from the host:
-    DEMO_PASSWORD=... LOADTEST_HOST=http://localhost:8000 python locustfile.py
+The accounts have to be seeded in the database the stack uses, which is not the
+one a local manage.py reaches: docker-compose.yml and docker-compose.dev.yml are
+two compose projects, each with its own pg_data volume.
 
-Then, from the root of the repository, all on one line:
-    docker run --rm --network t-dev-700-par-7-1-time_manager-73_default
-        -v "$PWD/backend/loadtests:/mnt/loadtests" locustio/locust:2.37.0
-        -f /mnt/loadtests/locustfile.py ClockUser --headless -u 600 -r 60 -t 2m
-        --host http://nginx --html /mnt/loadtests/report.html
+ClockOnlyUser needs its tokens prepared first, because refresh tokens are
+consumed:
+    DEMO_PASSWORD=... python backend/loadtests/locustfile.py
 """
 
 import itertools
@@ -29,8 +33,8 @@ HERE = os.path.dirname(__file__)
 ACCOUNTS_PATH = os.path.join(HERE, "accounts.txt")
 TOKENS_PATH = os.path.join(HERE, "tokens.json")
 
-PASSWORD = os.environ.get("DEMO_PASSWORD", default="Demo-PrimeBank-2026")
-HOST = os.environ.get("LOADTEST_HOST", "http://nginx")
+PASSWORD = os.environ.get("DEMO_PASSWORD", "Demo-PrimeBank-2026")
+HOST = os.environ.get("LOADTEST_HOST", "http://localhost")
 
 
 def _read_accounts():
