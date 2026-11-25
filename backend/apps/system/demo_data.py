@@ -139,14 +139,25 @@ class DemoDataExists(Exception):
     pass
 
 
+class DemoDataInAuditLog(Exception):
+    """Demo accounts appear in the audit log, which is append-only."""
+
+
 def demo_users():
     return User.objects.filter(email__endswith=f"@{DEMO_DOMAIN}")
 
 
 @transaction.atomic
 def reset():
-    """Deletes all data associated with demo accounts."""
+    """Deletes all data associated with demo accounts.
+
+    The audit log is append-only and never emptied here. If a demo account
+    has acted in the application, its lines would block the deletion of the
+    account: the demo database must then be recreated instead.
+    """
     users = demo_users()
+    if AuditLog.objects.filter(actor__in=users).exists():
+        raise DemoDataInAuditLog
     CorrectionRequest.objects.filter(Q(requester__in=users) | Q(reviewer__in=users)).delete()
     Clock.objects.filter(user__in=users).delete()
     Absence.objects.filter(Q(user__in=users) | Q(created_by__in=users)).delete()
@@ -155,7 +166,6 @@ def reset():
     WorkContract.objects.filter(user__in=users).delete()
     TeamMembership.objects.filter(Q(user__in=users) | Q(team__manager__in=users)).delete()
     Team.objects.filter(manager__in=users).delete()
-    AuditLog.objects.filter(actor__in=users).delete()
     count, _ = users.delete()
     return count
 

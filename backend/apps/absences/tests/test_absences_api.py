@@ -113,7 +113,20 @@ class TestCreate:
         assert response.status_code == status.HTTP_201_CREATED
         assert response.data["created_by"] == data["manager"].id
         log = AuditLog.objects.get(entity_type="Absence")
-        assert log.details == {"user": str(data["member"].id), "change": "created"}
+        assert log.action == AuditLog.Action.ABSENCE_CHANGED
+        assert log.actor == data["manager"]
+        assert log.details == {
+            "user": str(data["member"].id),
+            "change": "created",
+            "start_date": MONDAY.isoformat(),
+            "end_date": FRIDAY.isoformat(),
+        }
+
+    def test_the_reason_never_reaches_the_journal(self, data):
+        client_for(data["manager"]).post(URL, payload(data["member"], type="sick"))
+        log = AuditLog.objects.get(entity_type="Absence")
+        assert "sick" not in str(log.details)
+        assert not {"type", "reason"} & set(log.details)
 
     def test_manager_gets_403_outside_his_team(self, data):
         response = client_for(data["manager"]).post(URL, payload(data["outsider"]))
@@ -161,6 +174,15 @@ class TestUpdateDelete:
         )
         assert response.status_code == status.HTTP_200_OK
         assert response.data["end_date"] == new_end.isoformat()
+        log = AuditLog.objects.get(entity_type="Absence")
+        assert log.action == AuditLog.Action.ABSENCE_CHANGED
+        assert log.actor == data["manager"]
+        assert log.details == {
+            "user": str(data["member"].id),
+            "change": "updated",
+            "start_date": MONDAY.isoformat(),
+            "end_date": new_end.isoformat(),
+        }
 
     def test_update_into_an_overlap_gets_409(self, data):
         later = MONDAY + datetime.timedelta(days=7)
@@ -194,7 +216,14 @@ class TestUpdateDelete:
         assert response.status_code == status.HTTP_204_NO_CONTENT
         assert not Absence.objects.exists()
         log = AuditLog.objects.get(entity_type="Absence")
-        assert log.details["change"] == "deleted"
+        assert log.action == AuditLog.Action.ABSENCE_CHANGED
+        assert log.actor == data["manager"]
+        assert log.details == {
+            "user": str(data["member"].id),
+            "change": "deleted",
+            "start_date": MONDAY.isoformat(),
+            "end_date": FRIDAY.isoformat(),
+        }
 
     def test_employee_cannot_delete(self, data):
         absence = make_absence(data["member"])
