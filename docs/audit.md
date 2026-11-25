@@ -70,6 +70,14 @@ autre, compte comme une action de tiers. La création reste toujours journalisé
   `correction_decided` existe déjà dans `AuditLog.Action`) et ajouter leur `entity_type` à
   `ALLOWED_DETAILS`.
 
+## Filtering
+
+`GET /api/v1/audit?action=` filtre sur la valeur **interne** de l'action, en minuscules : par
+exemple `?action=role_changed`, et non `?action=ROLE_CHANGED`.
+
+- Une valeur inconnue (y compris la bonne action écrite en majuscules) renvoie `400`.
+- Les valeurs valides sont celles de `AuditLog.Action` (`apps/audit/models.py`).
+
 ## Ajout seul
 
 Le verrou est posé au niveau du modèle :
