@@ -143,6 +143,16 @@ describe("App routes", () => {
     expect(window.location.pathname).toBe("/accueil");
   });
 
+  it.each<Role>(["employee", "manager"])(
+    "keeps a %s out of the audit page",
+    async (role) => {
+      sessionStorage.setItem("tm.access", fakeToken(role));
+      openAt("/audit");
+      expect(await screen.findByText(/^(Bonjour|Bonsoir)/)).toBeInTheDocument();
+      expect(window.location.pathname).toBe("/accueil");
+    },
+  );
+
   it("keeps an admin out of the team page", async () => {
     sessionStorage.setItem("tm.access", fakeToken("admin"));
     openAt("/manager");
@@ -159,6 +169,7 @@ describe("App routes", () => {
     ["/equipes/nouvelle", "admin"],
     ["/equipes/t1/modifier", "admin"],
     ["/utilisateurs", "admin"],
+    ["/audit", "admin"],
   ])("loads %s for a %s and stays there", async (path, role) => {
     sessionStorage.setItem("tm.access", fakeToken(role));
     openAt(path);
