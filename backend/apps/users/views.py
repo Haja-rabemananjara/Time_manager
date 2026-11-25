@@ -187,7 +187,7 @@ class UserViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         user = self.get_object()
-        services.set_user_active(user=user, actor=request.user, is_active=False)
+        services.set_user_active(user=user, actor=request.user, is_active=False, deleted=True)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
@@ -221,7 +221,7 @@ class UserViewSet(viewsets.ModelViewSet):
     def me(self, request):
         user = request.user
         if request.method == "DELETE":
-            services.set_user_active(user=user, actor=user, is_active=False)
+            services.set_user_active(user=user, actor=user, is_active=False, deleted=True)
             return Response(status=status.HTTP_204_NO_CONTENT)
         if request.method == "PATCH":
             serializer = self.get_serializer(user, data=request.data, partial=True)

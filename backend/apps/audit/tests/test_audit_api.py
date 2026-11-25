@@ -1,4 +1,5 @@
 from datetime import datetime
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -26,11 +27,14 @@ def client_for(user):
 
 
 def make_log(actor=None, action=AuditLog.Action.USER_CREATED, at=None):
-    """Creates an audit line; 'at' overrides occurred_at (set by auto_now_add)."""
-    log = AuditLog.objects.create(actor=actor, action=action, entity_type="user")
-    if at is not None:
-        AuditLog.objects.filter(pk=log.pk).update(occurred_at=at)
-    return log
+    """Creates an audit line; 'at' fakes the clock read by auto_now_add.
+
+    The log is append-only, so a date cannot be patched afterwards.
+    """
+    if at is None:
+        return AuditLog.objects.create(actor=actor, action=action, entity_type="user")
+    with patch("django.utils.timezone.now", return_value=at):
+        return AuditLog.objects.create(actor=actor, action=action, entity_type="user")
 
 
 class TestAccess:

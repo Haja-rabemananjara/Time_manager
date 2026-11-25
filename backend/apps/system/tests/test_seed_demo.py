@@ -132,12 +132,38 @@ def test_running_twice_requires_reset():
 def test_reset_replaces_demo_data_only():
     real_user = UserFactory()
     seed()
-    demo_user = demo_data.demo_users().get(email=demo_data.employee_email(2))
-    AuditLog.objects.create(actor=demo_user, action=AuditLog.Action.USER_UPDATED, entity_type="X")
     output = seed("--reset")
     assert "supprimé" in output
     assert demo_data.demo_users().count() == 41
     assert User.objects.filter(pk=real_user.pk).exists()
+
+
+def test_seeding_writes_nothing_to_the_audit_log():
+    seed()
+    assert not AuditLog.objects.exists()
+
+
+def test_reset_leaves_other_peoples_audit_lines_alone():
+    real_user = UserFactory()
+    line = AuditLog.objects.create(
+        actor=real_user, action=AuditLog.Action.USER_UPDATED, entity_type="User"
+    )
+    seed()
+    seed("--reset")
+    assert AuditLog.objects.filter(pk=line.pk).exists()
+
+
+def test_reset_is_refused_when_a_demo_account_is_in_the_audit_log():
+    """The log is append-only: the demo database must be recreated instead."""
+    seed()
+    demo_user = demo_data.demo_users().get(email=demo_data.employee_email(2))
+    line = AuditLog.objects.create(
+        actor=demo_user, action=AuditLog.Action.USER_UPDATED, entity_type="User"
+    )
+    with pytest.raises(CommandError, match="ajout seul"):
+        seed("--reset")
+    assert AuditLog.objects.filter(pk=line.pk).exists()
+    assert demo_data.demo_users().count() == 41
 
 
 def test_refused_outside_development(settings):

@@ -2,6 +2,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from apps.audit.models import AuditLog
+from apps.audit.services import record
 from apps.notifications.models import Notification
 from apps.notifications.services import notify
 from apps.schedules.models import Schedule, ScheduleTemplate, WorkMode
@@ -24,7 +25,7 @@ def _lock_user(user):
 
 
 def _audit(*, actor, obj, change):
-    AuditLog.objects.create(
+    record(
         actor=actor,
         action=AuditLog.Action.SCHEDULE_CHANGED,
         entity_type=type(obj).__name__,
@@ -110,20 +111,28 @@ def create_slot(*, model, actor, **fields):
     return slot
 
 
+def _is_third_party(actor, *owner_ids):
+    """True unless the actor is the owner of the slot (before and after)."""
+    return set(owner_ids) != {actor.pk}
+
+
 @transaction.atomic
 def update_slot(*, slot, actor, **changes):
+    previous_owner_id = slot.user_id
     for field, value in changes.items():
         setattr(slot, field, value)
     _lock_user(slot.user)
     _CHECKS[type(slot)](slot)
     slot.save()
-    _audit(actor=actor, obj=slot, change="updated")
+    if _is_third_party(actor, previous_owner_id, slot.user_id):
+        _audit(actor=actor, obj=slot, change="updated")
     return slot
 
 
 @transaction.atomic
 def delete_slot(*, slot, actor):
-    _audit(actor=actor, obj=slot, change="deleted")
+    if _is_third_party(actor, slot.user_id):
+        _audit(actor=actor, obj=slot, change="deleted")
     slot.delete()
 
 

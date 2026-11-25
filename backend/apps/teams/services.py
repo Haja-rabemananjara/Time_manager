@@ -2,6 +2,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
+from apps.audit.services import record
 from apps.teams.models import Team, TeamMembership
 
 
@@ -9,30 +10,63 @@ class TeamNotEmptyError(Exception):
     pass
 
 
-def create_team(**fields):
-    return Team.objects.create(**fields)
+# Team fields whose change is journaled (by name, never by value).
+AUDITED_TEAM_FIELDS = ("name", "description")
+
+
+@transaction.atomic
+def create_team(*, actor, **fields):
+    team = Team.objects.create(**fields)
+    record(
+        actor=actor,
+        action=AuditLog.Action.TEAM_CREATED,
+        entity_type="Team",
+        entity_id=team.id,
+        details={"manager": str(team.manager_id)},
+    )
+    return team
 
 
 @transaction.atomic
 def update_team(*, team, actor, **changes):
     old_manager_id = team.manager_id
+    changed_fields = [
+        field
+        for field in AUDITED_TEAM_FIELDS
+        if field in changes and getattr(team, field) != changes[field]
+    ]
     for field, value in changes.items():
         setattr(team, field, value)
     team.save()
     if team.manager_id != old_manager_id:
-        AuditLog.objects.create(
+        record(
             actor=actor,
             action=AuditLog.Action.TEAM_MANAGER_REASSIGNED,
             entity_type="Team",
             entity_id=team.id,
             details={"from": str(old_manager_id), "to": str(team.manager_id)},
         )
+    if changed_fields:
+        record(
+            actor=actor,
+            action=AuditLog.Action.TEAM_UPDATED,
+            entity_type="Team",
+            entity_id=team.id,
+            details={"fields": changed_fields},
+        )
     return team
 
 
-def delete_team(*, team):
+@transaction.atomic
+def delete_team(*, team, actor):
     if team.memberships.filter(left_at__isnull=True).exists():
         raise TeamNotEmptyError
+    record(
+        actor=actor,
+        action=AuditLog.Action.TEAM_DELETED,
+        entity_type="Team",
+        entity_id=team.id,
+    )
     team.delete()
 
 
@@ -62,7 +96,7 @@ def remove_member(*, membership, actor):
 
 
 def _audit_membership(*, team, user, actor, change):
-    AuditLog.objects.create(
+    record(
         actor=actor,
         action=AuditLog.Action.TEAM_MEMBERSHIP_CHANGED,
         entity_type="Team",

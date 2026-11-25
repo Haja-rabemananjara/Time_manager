@@ -2,6 +2,7 @@ from django.db import transaction
 
 from apps.absences.models import Absence
 from apps.audit.models import AuditLog
+from apps.audit.services import record
 from apps.users.models import User
 
 
@@ -20,12 +21,18 @@ def _check_overlap(absence):
 
 
 def _audit(*, actor, absence, change):
-    AuditLog.objects.create(
+    """What changed and when: the type (the reason) is never recorded."""
+    record(
         actor=actor,
-        action=AuditLog.Action.SCHEDULE_CHANGED,
+        action=AuditLog.Action.ABSENCE_CHANGED,
         entity_type="Absence",
         entity_id=absence.id,
-        details={"user": str(absence.user_id), "change": change},
+        details={
+            "user": str(absence.user_id),
+            "change": change,
+            "start_date": absence.start_date.isoformat(),
+            "end_date": absence.end_date.isoformat(),
+        },
     )
 
 

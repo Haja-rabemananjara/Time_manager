@@ -120,7 +120,7 @@ class TeamViewSet(viewsets.ModelViewSet):
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        team = services.create_team(**serializer.validated_data)
+        team = services.create_team(actor=request.user, **serializer.validated_data)
         return self._render(team, status.HTTP_201_CREATED)
 
     def partial_update(self, request, *args, **kwargs):
@@ -133,7 +133,7 @@ class TeamViewSet(viewsets.ModelViewSet):
     def destroy(self, request, *args, **kwargs):
         team = self.get_object()
         try:
-            services.delete_team(team=team)
+            services.delete_team(team=team, actor=request.user)
         except services.TeamNotEmptyError:
             return Response(
                 {"detail": "Retirez d'abord les membres actifs de cette équipe."},

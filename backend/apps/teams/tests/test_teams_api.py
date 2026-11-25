@@ -164,6 +164,61 @@ class TestDelete:
         assert response.status_code == status.HTTP_204_NO_CONTENT
         assert not Team.objects.filter(pk=data["finance"].pk).exists()
 
+    def test_deletion_is_journaled_with_its_actor(self, data):
+        client_for(data["admin"]).delete(detail(data["finance"]))
+        log = AuditLog.objects.get(action=AuditLog.Action.TEAM_DELETED)
+        assert log.actor == data["admin"]
+        assert log.entity_id == data["finance"].id
+
+    def test_refused_deletion_leaves_no_trace_in_the_journal(self, data):
+        response = client_for(data["admin"]).delete(detail(data["support"]))
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert not AuditLog.objects.exists()
+
+    def test_refused_deletion_by_a_manager_leaves_no_trace(self, data):
+        client_for(data["manager"]).delete(detail(data["finance"]))
+        assert not AuditLog.objects.exists()
+
+
+class TestAudit:
+    def test_creation_is_journaled_with_its_actor(self, data):
+        response = client_for(data["admin"]).post(
+            URL, {"name": "Marketing", "manager_id": str(data["manager"].id)}
+        )
+        log = AuditLog.objects.get(action=AuditLog.Action.TEAM_CREATED)
+        assert log.actor == data["admin"]
+        assert str(log.entity_id) == response.data["id"]
+        assert log.details == {"manager": str(data["manager"].id)}
+
+    def test_refused_creation_leaves_no_trace(self, data):
+        client_for(data["admin"]).post(URL, {"name": "Support", "manager_id": "x"})
+        assert not AuditLog.objects.exists()
+
+    def test_name_and_description_changes_are_journaled_by_field_name(self, data):
+        client_for(data["manager"]).patch(
+            detail(data["support"]), {"name": "Service client", "description": "Nouveau"}
+        )
+        log = AuditLog.objects.get(action=AuditLog.Action.TEAM_UPDATED)
+        assert log.actor == data["manager"]
+        assert log.entity_id == data["support"].id
+        assert log.details == {"fields": ["name", "description"]}
+        assert "Service client" not in str(log.details)
+
+    def test_an_unchanged_value_leaves_no_line(self, data):
+        client_for(data["manager"]).patch(detail(data["support"]), {"name": "Support"})
+        assert not AuditLog.objects.exists()
+
+    def test_manager_and_name_changed_together_give_two_lines(self, data):
+        client_for(data["admin"]).patch(
+            detail(data["support"]),
+            {"name": "Autre", "manager_id": str(data["other_manager"].id)},
+        )
+        actions = set(AuditLog.objects.values_list("action", flat=True))
+        assert actions == {
+            AuditLog.Action.TEAM_MANAGER_REASSIGNED,
+            AuditLog.Action.TEAM_UPDATED,
+        }
+
 
 def test_queryset_is_empty_for_schema_generation():
     view = TeamViewSet()
