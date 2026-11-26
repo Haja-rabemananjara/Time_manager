@@ -282,6 +282,15 @@ docker compose build backend
 
 ---
 
+## Audit log
+
+Sensitive actions (role changes, account and team changes, failed logins...)
+are recorded in an append-only log: lines can be read, never edited or deleted.
+Admins read it on the audit screen, <http://localhost:5173/audit> in
+development, from the sidebar. Lines come newest first, in Paris time, and can
+be filtered by actor, action type and period; click a line to see its JSON
+payload. The API behind it is `GET /api/v1/audit`, documented in Swagger.
+
 ## Project Structure
 
 > _To be completed as the project grows._

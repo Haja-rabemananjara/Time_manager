@@ -4,6 +4,7 @@ import {
   CalendarDaysIcon,
   ClockIcon,
   LayoutGridIcon,
+  ScrollTextIcon,
   UserIcon,
   UsersIcon,
   UsersRoundIcon,
@@ -57,6 +58,12 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Utilisateurs",
         icon: UsersIcon,
         to: "/utilisateurs",
+        roles: ["admin"],
+      },
+      {
+        label: "Journal d'audit",
+        icon: ScrollTextIcon,
+        to: "/audit",
         roles: ["admin"],
       },
       {

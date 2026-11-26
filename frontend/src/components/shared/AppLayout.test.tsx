@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -118,6 +124,24 @@ describe("AppLayout", () => {
     expect(
       within(nav).queryByRole("link", { name: "Mon équipe" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows the audit log in the sidebar to admins only", () => {
+    const entry = () =>
+      within(
+        screen.getByRole("navigation", { name: "Navigation principale" }),
+      ).queryByRole("link", { name: "Journal d'audit" });
+
+    renderLayout("admin");
+    expect(entry()).toHaveAttribute("href", "/audit");
+    cleanup();
+
+    renderLayout("manager");
+    expect(entry()).not.toBeInTheDocument();
+    cleanup();
+
+    renderLayout("employee");
+    expect(entry()).not.toBeInTheDocument();
   });
 
   it("links to the clocks page", () => {
