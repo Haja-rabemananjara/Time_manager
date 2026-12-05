@@ -345,3 +345,7 @@ The frontend follows [UI_GUIDELINES.md](./UI_GUIDELINES.md) - palette, typograph
 ## License
 
 Academic project
+
+### Accessibility and dark patterns
+
+Every front-end PR ticks the checklist of the PR template. Accessibility rules and the dark patterns list are in [docs/UI_GUIDELINES.md](docs/UI_GUIDELINES.md) (sections 8 and 9). Each main page has an axe test (`*.a11y.test.tsx`) that runs in CI and blocks the PR on a violation.
