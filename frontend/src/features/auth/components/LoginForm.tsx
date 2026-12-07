@@ -175,21 +175,30 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         )}
       </Button>
 
-      <div className="flex items-center gap-4" role="presentation">
-        <span className="h-px flex-1 bg-border" />
-        <span className="text-xs text-muted-foreground">ou</span>
-        <span className="h-px flex-1 bg-border" />
-      </div>
+      {isMicrosoftLoginEnabled() && (
+        <>
+          <div className="flex items-center gap-4" role="presentation">
+            <span className="h-px flex-1 bg-border" />
+            <span className="text-xs text-muted-foreground">ou</span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
 
-      <Button
-        type="button"
-        variant="outline"
-        className="h-10 w-full"
-        onClick={onMicrosoftLogin}
-      >
-        <img src={microsoftLogo} alt="" className="size-4" />
-        Continuer avec Microsoft
-      </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 w-full"
+            disabled={isPending || microsoft.isPending}
+            onClick={onMicrosoftLogin}
+          >
+            {microsoft.isPending ? (
+              <Loader2Icon className="animate-spin" aria-hidden />
+            ) : (
+              <img src={microsoftLogo} alt="" className="size-4" />
+            )}
+            Continuer avec Microsoft
+          </Button>
+        </>
+      )}
     </form>
   );
 }
