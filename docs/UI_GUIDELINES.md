@@ -72,13 +72,34 @@ Icons come from `lucide-react`, at `size-4` in buttons and text. Purely decorati
 
 ## 8. Accessibility
 
-Every field has a visible label; the placeholder is only an example. You should be able to use every page with the keyboard alone, and the focus ring must stay visible. Buttons with only an icon need an `aria-label`, for example "Actions pour Marie Dupont". When you introduce a new color pair, check that the text contrast reaches 4.5:1.
+Every field has a visible label; the placeholder is only an example. Every page must be usable with the keyboard alone: Tab and Shift+Tab move between controls in a logical order, Enter or Space activates a button, and Esc closes any dialog, menu or popover without applying anything. The focus ring must stay visible, and a dialog never traps the focus without a way out.
+
+Buttons with only an icon need an `aria-label`, for example "Actions pour Marie Dupont". A dialog or popover needs an accessible name too (`aria-label` or `DialogTitle`).
+
+Contrast follows WCAG AA: 4.5:1 for normal text, 3:1 for large text (18 px bold or 24 px) and for UI components such as input borders and focus rings. Check every new color pair.
+
+**How it is checked.** Each main page has an axe test (`*.a11y.test.tsx`, helper `checkA11y` in `src/test/axe.ts`) that runs in the `frontend-test` CI job, so a violation blocks the PR. jsdom cannot compute colors, so contrast is checked separately. Automated tools find only part of the problems, which is why the keyboard check and the checklist below stay manual.
 
 ## Before opening a front-end PR
 
 - [ ] No hard-coded colors, only tokens
 - [ ] Loading, empty and error states are handled
 - [ ] Destructive actions use `ConfirmDialog`
-- [ ] The page works at 390 px and with the keyboard
-- [ ] Fields have labels, icon buttons have an `aria-label`
+- [ ] The page works at 390 px and with the keyboard (Tab, Enter, Esc)
+- [ ] Fields have labels, icon buttons and dialogs have an accessible name
+- [ ] Text contrast reaches AA (4.5:1, or 3:1 for large text and UI components)
+- [ ] An axe test covers any new page or dialog
+- [ ] Dark patterns checklist ticked (section 9, also in the PR template)
 - [ ] Compared with the mockup
+
+## 9. Dark patterns
+
+A dark pattern pushes people toward a choice they would not make with a clear view. Time tracking is sensitive (working hours, personal data, GDPR), so we avoid them. The same checklist is in the PR template.
+
+- **Consent.** Nothing is pre-checked. Refusing is as easy as accepting.
+- **Symmetry.** "Annuler" is as visible as "Confirmer" (same size and contrast). We never hide the way out.
+- **Honest labels.** A button says what it does ("Supprimer l'équipe", not "Continuer"). No guilt-tripping text.
+- **Destructive actions.** Always confirmed through `ConfirmDialog`, with the consequences written out.
+- **No hidden steps.** Account deletion and data export are easy to find, not buried.
+- **No pressure.** No fake urgency, no countdowns, no nagging pop-ups.
+- **Clock in and out.** The buttons never change meaning, and a mistaken action can be corrected and is logged.
