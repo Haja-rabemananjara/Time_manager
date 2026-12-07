@@ -10,7 +10,7 @@ export const PERIODS: { key: PeriodKey; label: string }[] = [
 ];
 
 /** What the KPIs are compared with, as the API names it. */
-export type CompareKey = "previous" | "year";
+export type CompareKey = "previous" | "year" | "custom";
 
 export const COMPARES: Record<
   CompareKey,
@@ -26,6 +26,16 @@ export const COMPARES: Record<
     short: "Même période N-1",
     long: "la même période l'an dernier",
   },
+  // Labels of a custom comparison are the chosen period's own name.
+  custom: { option: "Autre période", short: "", long: "" },
+};
+
+/** How far back the custom comparison list goes, per kind of period. */
+export const PAST_CHOICES: Record<PeriodKey, number> = {
+  week: 26,
+  month: 24,
+  quarter: 8,
+  year: 5,
 };
 
 /**
