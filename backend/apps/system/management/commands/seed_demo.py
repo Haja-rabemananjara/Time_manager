@@ -33,14 +33,7 @@ class Command(BaseCommand):
         if options["users"] < 2:
             raise CommandError("Il faut au moins 2 comptes (un admin et un employé).")
         if options["reset"]:
-            try:
-                removed = demo_data.reset()
-            except demo_data.DemoDataInAuditLog:
-                raise CommandError(
-                    "Refusé : des comptes de démo figurent dans le journal d'audit, qui est "
-                    "en ajout seul. Recréez la base de démo (docker compose down -v), "
-                    "puis relancez seed_demo."
-                )
+            removed = demo_data.reset()
             self.stdout.write(f"{removed} objet(s) de démo supprimé(s).")
         try:
             counts = demo_data.seed(size=options["users"], weeks=options["weeks"])
