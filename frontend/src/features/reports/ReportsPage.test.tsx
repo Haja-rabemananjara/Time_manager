@@ -181,6 +181,25 @@ describe("ReportsPage", () => {
     expect(await screen.findByText(`${label} : 90 %`)).toBeInTheDocument();
   });
 
+  it("loads twelve months of KPIs when the 12 mois view is opened", async () => {
+    mockedFetch.mockImplementation((path) =>
+      String(path).startsWith("/v1/reports/history/")
+        ? respond({ ...REPORT, months: [] })
+        : respond(REPORT),
+    );
+    render(<ReportsPage />);
+    await screen.findAllByRole("article");
+    const views = screen.getByRole("group", { name: "Vue de la comparaison" });
+
+    fireEvent.click(within(views).getByRole("button", { name: "12 mois" }));
+
+    await waitFor(() =>
+      expect(String(mockedFetch.mock.lastCall?.[0])).toMatch(
+        /^\/v1\/reports\/history\/\?from=\d{4}-\d{2}-01&to=/,
+      ),
+    );
+  });
+
   it("shows an error with a retry button", async () => {
     mockedFetch
       .mockImplementationOnce(() => respond({ detail: "boom" }, 500))
