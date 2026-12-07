@@ -205,6 +205,14 @@ class ArrivalsReportView(APIView):
 EXPORT_TYPES = {"csv": "text/csv; charset=utf-8", "pdf": "application/pdf"}
 
 
+def _export_subject(scope, target_id):
+    """Who the file is about, printed under the PDF title."""
+    if scope == "team":
+        return f"Équipe {Team.objects.get(pk=target_id).name}"
+    person = User.objects.get(pk=target_id)
+    return f"{person.first_name} {person.last_name}".strip()
+
+
 class ExportReportView(APIView):
     permission_classes = [IsManager]
 
@@ -224,12 +232,13 @@ class ExportReportView(APIView):
     def get(self, request, file_format):
         target, date_from, date_to, users = _target_users(request)
         per_member = selectors.members_stats(list(users), date_from, date_to)
+        scope, target_id = target.split(":")
         if file_format == "csv":
             content = exports.to_csv(per_member)
         else:
-            content = exports.to_pdf(per_member, date_from, date_to)
+            subject = _export_subject(scope, target_id)
+            content = exports.to_pdf(per_member, date_from, date_to, subject)
 
-        scope, target_id = target.split(":")
         record(
             actor=request.user,
             action=AuditLog.Action.DATA_EXPORTED,

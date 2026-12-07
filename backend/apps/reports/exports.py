@@ -4,8 +4,9 @@ import csv
 import io
 
 from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4, landscape
-from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 HEADER = [
@@ -51,13 +52,14 @@ def to_csv(per_member):
     return ("﻿" + buffer.getvalue()).encode("utf-8")
 
 
-def to_pdf(per_member, date_from, date_to):
-    """A4 landscape table, header repeated on every page."""
+def to_pdf(per_member, date_from, date_to, subject):
+    """A4 landscape table, header repeated on every page; subject names the team or person."""
     buffer = io.BytesIO()
     title = "Rapport des heures"
-    period = f"Du {date_from:%d/%m/%Y} au {date_to:%d/%m/%Y}"
-    document = SimpleDocTemplate(buffer, pagesize=landscape(A4), title=title)
+    period = f"{subject} · du {date_from:%d/%m/%Y} au {date_to:%d/%m/%Y}"
+    document = SimpleDocTemplate(buffer, pagesize=landscape(A4), title=f"{title}, {subject}")
     styles = getSampleStyleSheet()
+    centered = ParagraphStyle("Centered", parent=styles["Normal"], alignment=TA_CENTER)
     table = Table([HEADER, *rows(per_member)], repeatRows=1)
     table.setStyle(
         TableStyle(
@@ -74,7 +76,7 @@ def to_pdf(per_member, date_from, date_to):
     document.build(
         [
             Paragraph(title, styles["Title"]),
-            Paragraph(period, styles["Normal"]),
+            Paragraph(period, centered),
             Spacer(1, 12),
             table,
         ]
