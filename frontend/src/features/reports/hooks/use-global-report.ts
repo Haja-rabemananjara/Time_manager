@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { apiFetch } from "@/lib/api-client";
 
+import type { CompareKey } from "../period";
 import type { GlobalReport } from "../types";
 
 export type GlobalReportState =
@@ -20,9 +21,12 @@ export function useGlobalReport(
   to: string,
   target?: string,
   enabled = true,
+  compare: CompareKey = "previous",
 ) {
   const params = new URLSearchParams({ from, to });
   if (target) params.set("target", target);
+  // "previous" is the API default: the URL stays the same as before.
+  if (compare !== "previous") params.set("compare", compare);
   const query = params.toString();
 
   const [version, setVersion] = useState(0);

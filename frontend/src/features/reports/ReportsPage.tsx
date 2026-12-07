@@ -1,4 +1,10 @@
-import { DownloadIcon, FileTextIcon, RefreshCwIcon } from "lucide-react";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  FileTextIcon,
+  RefreshCwIcon,
+} from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { KpiCard } from "@/components/shared/KpiCard";
@@ -49,7 +55,15 @@ import {
   useTeamBreakdown,
   type BreakdownState,
 } from "./hooks/use-team-breakdown";
-import { formatDay, PERIODS, periodRange, type PeriodKey } from "./period";
+import {
+  COMPARES,
+  formatDay,
+  PERIODS,
+  periodLabel,
+  periodRange,
+  type CompareKey,
+  type PeriodKey,
+} from "./period";
 
 const SELF = "self";
 /** The five directions of the subject, in its order. */
@@ -128,18 +142,22 @@ export function ReportsPage() {
   const managedTeams = useReportTeams(user);
   const teams = managedTeams ?? [];
   const [period, setPeriod] = useState<PeriodKey>("month");
+  // 0 is the current period, 1 the one before, and so on.
+  const [offset, setOffset] = useState(0);
+  const [compare, setCompare] = useState<CompareKey>("previous");
   // Managers and admins land on their first team, as in the mockup.
   const [chosenTarget, setTarget] = useState<string | null>(null);
   const target =
     chosenTarget ?? (teams.length > 0 ? `team:${teams[0].id}` : SELF);
 
-  const { from, to } = periodRange(period);
+  const { from, to } = periodRange(period, new Date(), offset);
   // Waits for the teams: asking for the user's own report first is wasted.
   const { state, reload } = useGlobalReport(
     from,
     to,
     target === SELF ? undefined : target,
     managedTeams !== null,
+    compare,
   );
   const today = toDateKey(new Date());
   const [teamFilter, setTeamFilter] = useState(ALL);
@@ -213,8 +231,8 @@ export function ReportsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Rapports</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Du {formatDay(from)} au {formatDay(to)} · comparé à la période
-            précédente
+            Du {formatDay(from)} au {formatDay(to)} · comparé à{" "}
+            {COMPARES[compare].long}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
@@ -272,7 +290,44 @@ export function ReportsPage() {
           label="Période"
           value={period}
           options={PERIODS.map(({ key, label }) => ({ value: key, label }))}
-          onChange={setPeriod}
+          onChange={(value) => {
+            setPeriod(value);
+            setOffset(0);
+          }}
+        />
+        <div className="flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Remonter d'une période"
+            onClick={() => setOffset((value) => value + 1)}
+          >
+            <ChevronLeftIcon aria-hidden />
+          </Button>
+          <p
+            aria-live="polite"
+            className="min-w-32 text-center text-sm font-medium"
+          >
+            {periodLabel(period, from)}
+          </p>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Avancer d'une période"
+            disabled={offset === 0}
+            onClick={() => setOffset((value) => value - 1)}
+          >
+            <ChevronRightIcon aria-hidden />
+          </Button>
+        </div>
+        <SegmentedControl
+          label="Comparer à"
+          value={compare}
+          options={(Object.keys(COMPARES) as CompareKey[]).map((key) => ({
+            value: key,
+            label: COMPARES[key].option,
+          }))}
+          onChange={setCompare}
         />
         {sections && (
           <p className="text-sm text-muted-foreground sm:ml-auto">
@@ -282,7 +337,7 @@ export function ReportsPage() {
         )}
       </div>
 
-      <ReportBody state={state} onRetry={reload} />
+      <ReportBody state={state} onRetry={reload} compare={compare} />
 
       {teams.length > 0 && (
         <div className="mt-6 space-y-4">
@@ -392,9 +447,14 @@ export function ReportsPage() {
 
 const GRID = "grid gap-4 sm:grid-cols-2 xl:grid-cols-4";
 
-type ReportBodyProps = { state: GlobalReportState; onRetry: () => void };
+type ReportBodyProps = {
+  state: GlobalReportState;
+  onRetry: () => void;
+  /** Shows each KPI's compared value; left out, only the trend is shown. */
+  compare?: CompareKey;
+};
 
-export function ReportBody({ state, onRetry }: ReportBodyProps) {
+export function ReportBody({ state, onRetry, compare }: ReportBodyProps) {
   if (state.status === "loading") {
     return (
       <div aria-busy="true" className={GRID}>
@@ -433,10 +493,17 @@ export function ReportBody({ state, onRetry }: ReportBodyProps) {
 
   return (
     <section aria-label="Indicateurs clés" className={GRID}>
-      {state.report.kpis.map(({ key, ...kpi }) => (
+      {state.report.kpis.map(({ key, previous, ...kpi }) => (
         <KpiCard
           key={key}
           {...kpi}
+          comparison={
+            compare && {
+              short: COMPARES[compare].short,
+              long: COMPARES[compare].long,
+              value: previous,
+            }
+          }
           {...kpiHints(key, kpi.value)}
           gauge={
             kpi.unit === "%" && kpi.value !== null ? kpi.value / 100 : undefined

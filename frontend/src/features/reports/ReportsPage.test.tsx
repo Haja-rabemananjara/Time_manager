@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
 
+import { periodRange } from "./period";
 import { ReportsPage } from "./ReportsPage";
 import type { GlobalReport } from "./types";
 
@@ -43,12 +44,16 @@ const REPORT: GlobalReport = {
   target: "user:u1",
   date_from: "2026-10-01",
   date_to: "2026-10-22",
+  compare: "previous",
+  compare_from: "2026-09-09",
+  compare_to: "2026-09-30",
   kpis: [
     {
       key: "punctuality",
       label: "Taux de ponctualité",
       value: 94,
       unit: "%",
+      previous: 90,
       trend: "up",
     },
     {
@@ -56,6 +61,7 @@ const REPORT: GlobalReport = {
       label: "Indicateur ajouté côté back",
       value: 3,
       unit: "j",
+      previous: null,
       trend: "flat",
     },
   ],
@@ -93,6 +99,58 @@ describe("ReportsPage", () => {
     const [path] = mockedFetch.mock.calls[0];
     expect(path).toMatch(/^\/v1\/reports\/global\/\?from=\d{4}-\d{2}-01&to=/);
     expect(path).not.toContain("target=");
+  });
+
+  it("shows each KPI's value over the compared period", async () => {
+    mockedFetch.mockImplementation(() => respond(REPORT));
+    render(<ReportsPage />);
+
+    expect(
+      await screen.findByText("Période précédente : 90 %"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Période précédente : pas de données"),
+    ).toBeInTheDocument();
+  });
+
+  it("browses back to the previous month, then forward again", async () => {
+    mockedFetch.mockImplementation(() => respond(REPORT));
+    render(<ReportsPage />);
+    await screen.findAllByRole("article");
+    const next = screen.getByRole("button", { name: "Avancer d'une période" });
+    expect(next).toBeDisabled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remonter d'une période" }),
+    );
+
+    const before = periodRange("month", new Date(), 1);
+    await waitFor(() =>
+      expect(String(mockedFetch.mock.lastCall?.[0])).toContain(
+        `from=${before.from}&to=${before.to}`,
+      ),
+    );
+    expect(next).toBeEnabled();
+    fireEvent.click(next);
+    await waitFor(() => expect(next).toBeDisabled());
+  });
+
+  it("compares with the same period a year before", async () => {
+    mockedFetch.mockImplementation(() => respond(REPORT));
+    render(<ReportsPage />);
+    await screen.findAllByRole("article");
+
+    const compare = screen.getByRole("group", { name: "Comparer à" });
+    fireEvent.click(
+      within(compare).getByRole("button", { name: "Année précédente" }),
+    );
+
+    await waitFor(() =>
+      expect(String(mockedFetch.mock.lastCall?.[0])).toContain("compare=year"),
+    );
+    expect(
+      await screen.findByText("Même période N-1 : 90 %"),
+    ).toBeInTheDocument();
   });
 
   it("shows an error with a retry button", async () => {
