@@ -6,13 +6,9 @@ import { useMediaQuery } from "./hooks/use-media-query";
 
 type LoginPageProps = {
   onLoggedIn?: (tokens: LoginTokens, remember: boolean) => void;
-  onMicrosoftLogin?: () => void;
 };
 
-export function LoginPage({
-  onLoggedIn = () => {},
-  onMicrosoftLogin,
-}: LoginPageProps) {
+export function LoginPage({ onLoggedIn = () => {} }: LoginPageProps) {
   // Only one of the two brand areas is mounted: no hidden clock or weather request.
   const isDesktop = useMediaQuery("(min-width: 1024px)");
 
@@ -31,10 +27,7 @@ export function LoginPage({
             Accédez à votre espace avec vos identifiants PrimeBank.
           </p>
 
-          <LoginForm
-            onSuccess={onLoggedIn}
-            onMicrosoftLogin={onMicrosoftLogin}
-          />
+          <LoginForm onSuccess={onLoggedIn} />
 
           <p className="mt-8 text-center text-xs text-muted-foreground lg:mt-10">
             Un problème d'accès ? Contactez le support informatique.
