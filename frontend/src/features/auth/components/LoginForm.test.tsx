@@ -161,4 +161,11 @@ describe("LoginForm", () => {
       screen.queryByRole("button", { name: /Continuer avec Microsoft/ }),
     ).not.toBeInTheDocument();
   });
+
+  it("hides the Microsoft button while Microsoft sign-in is not wired", () => {
+    render(<LoginForm onSuccess={vi.fn()} />);
+    expect(
+      screen.queryByRole("button", { name: /Continuer avec Microsoft/ }),
+    ).not.toBeInTheDocument();
+  });
 });

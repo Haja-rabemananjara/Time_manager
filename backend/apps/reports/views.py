@@ -13,9 +13,11 @@ from apps.reports import alerts, compliance, exports, kpis, selectors
 from apps.reports.serializers import (
     AlertsReportSerializer,
     ArrivalsReportSerializer,
+    CompareParamsSerializer,
     EmployeeReportSerializer,
     GlobalReportParamsSerializer,
     GlobalReportSerializer,
+    KpiHistorySerializer,
     ReportPeriodSerializer,
     TeamReportSerializer,
 )
@@ -137,16 +139,41 @@ class GlobalReportView(APIView):
                 required=False,
                 description="team:<uuid> ou user:<uuid>. Par défaut : soi-même.",
             ),
+            OpenApiParameter(
+                "compare",
+                OpenApiTypes.STR,
+                required=False,
+                enum=["previous", "year", "custom"],
+                description=(
+                    "previous : période précédente (défaut). year : mêmes dates à N-1. "
+                    "custom : la période donnée par compare_from et compare_to."
+                ),
+            ),
+            OpenApiParameter("compare_from", OpenApiTypes.DATE, required=False),
+            OpenApiParameter("compare_to", OpenApiTypes.DATE, required=False),
         ],
         responses={200: GlobalReportSerializer, 400: None, 403: None, 404: None},
     )
     def get(self, request):
         target, date_from, date_to, users = _target_users(request)
+        params = CompareParamsSerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        compare = params.validated_data["compare"]
+        if compare == "custom":
+            compare_from = params.validated_data["compare_from"]
+            compare_to = params.validated_data["compare_to"]
+        else:
+            compare_from, compare_to = kpis.comparison_period(date_from, date_to, compare)
         report = {
             "target": target,
             "date_from": date_from,
             "date_to": date_to,
-            "kpis": kpis.global_report(users, date_from, date_to),
+            "compare": compare,
+            "compare_from": compare_from,
+            "compare_to": compare_to,
+            "kpis": kpis.global_report(
+                users, date_from, date_to, compare, (compare_from, compare_to)
+            ),
         }
         return Response(GlobalReportSerializer(report).data)
 
@@ -200,6 +227,30 @@ class ArrivalsReportView(APIView):
             **kpis.arrivals_histogram(users, date_from, date_to),
         }
         return Response(ArrivalsReportSerializer(report).data)
+
+
+class KpiHistoryView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Reports"],
+        summary="KPI mois par mois sur une période (366 jours au plus)",
+        description=(
+            "Mêmes cibles et mêmes droits que le rapport global. Le premier et le "
+            "dernier mois sont coupés aux bornes de la période."
+        ),
+        parameters=TARGET_PARAMETERS,
+        responses={200: KpiHistorySerializer, 400: None, 403: None, 404: None},
+    )
+    def get(self, request):
+        target, date_from, date_to, users = _target_users(request)
+        history = {
+            "target": target,
+            "date_from": date_from,
+            "date_to": date_to,
+            "months": kpis.monthly_history(users, date_from, date_to),
+        }
+        return Response(KpiHistorySerializer(history).data)
 
 
 EXPORT_TYPES = {"csv": "text/csv; charset=utf-8", "pdf": "application/pdf"}

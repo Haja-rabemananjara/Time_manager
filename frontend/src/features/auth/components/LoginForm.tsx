@@ -119,7 +119,9 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground"
+            // Centred with margins, not a transform: the button's active state also
+            // translates, and the jump moved it away from the cursor in Firefox.
+            className="absolute inset-y-0 right-1.5 my-auto text-muted-foreground"
             onClick={() => setShowPassword((visible) => !visible)}
             aria-label={
               showPassword
@@ -173,30 +175,21 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         )}
       </Button>
 
-      {isMicrosoftLoginEnabled() && (
-        <>
-          <div className="flex items-center gap-4" role="presentation">
-            <span className="h-px flex-1 bg-border" />
-            <span className="text-xs text-muted-foreground">ou</span>
-            <span className="h-px flex-1 bg-border" />
-          </div>
+      <div className="flex items-center gap-4" role="presentation">
+        <span className="h-px flex-1 bg-border" />
+        <span className="text-xs text-muted-foreground">ou</span>
+        <span className="h-px flex-1 bg-border" />
+      </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 w-full"
-            disabled={isPending || microsoft.isPending}
-            onClick={onMicrosoftLogin}
-          >
-            {microsoft.isPending ? (
-              <Loader2Icon className="animate-spin" aria-hidden />
-            ) : (
-              <img src={microsoftLogo} alt="" className="size-4" />
-            )}
-            Continuer avec Microsoft
-          </Button>
-        </>
-      )}
+      <Button
+        type="button"
+        variant="outline"
+        className="h-10 w-full"
+        onClick={onMicrosoftLogin}
+      >
+        <img src={microsoftLogo} alt="" className="size-4" />
+        Continuer avec Microsoft
+      </Button>
     </form>
   );
 }

@@ -93,3 +93,24 @@ export async function downloadExport(
   link.click();
   URL.revokeObjectURL(url);
 }
+
+/** One KPI value, without trend: a point of the history. */
+export type KpiValue = {
+  key: string;
+  label: string;
+  unit: string;
+  value: number | null;
+};
+
+/** GET /v1/reports/history/?from=&to=&target=: KPIs month by month. */
+export type KpiHistory = {
+  target: string;
+  date_from: string;
+  date_to: string;
+  months: {
+    month: string;
+    date_from: string;
+    date_to: string;
+    kpis: KpiValue[];
+  }[];
+};
