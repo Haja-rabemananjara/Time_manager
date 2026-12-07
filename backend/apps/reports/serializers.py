@@ -190,3 +190,24 @@ class ArrivalsReportSerializer(serializers.Serializer):
     total = serializers.IntegerField(help_text="Planned and clocked days.")
     late = serializers.IntegerField(help_text="Days beyond the tolerance.")
     buckets = ArrivalBucketSerializer(many=True)
+
+
+class KpiValueSerializer(serializers.Serializer):
+    key = serializers.CharField()
+    label = serializers.CharField()
+    unit = serializers.CharField()
+    value = serializers.FloatField(allow_null=True, help_text="null = pas assez de données.")
+
+
+class MonthKpisSerializer(serializers.Serializer):
+    month = serializers.DateField(help_text="Premier jour du mois.")
+    date_from = serializers.DateField()
+    date_to = serializers.DateField()
+    kpis = KpiValueSerializer(many=True)
+
+
+class KpiHistorySerializer(serializers.Serializer):
+    target = serializers.CharField(help_text="team:<id> ou user:<id>.")
+    date_from = serializers.DateField()
+    date_to = serializers.DateField()
+    months = MonthKpisSerializer(many=True)

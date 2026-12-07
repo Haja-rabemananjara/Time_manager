@@ -17,6 +17,7 @@ from apps.reports.serializers import (
     EmployeeReportSerializer,
     GlobalReportParamsSerializer,
     GlobalReportSerializer,
+    KpiHistorySerializer,
     ReportPeriodSerializer,
     TeamReportSerializer,
 )
@@ -226,6 +227,30 @@ class ArrivalsReportView(APIView):
             **kpis.arrivals_histogram(users, date_from, date_to),
         }
         return Response(ArrivalsReportSerializer(report).data)
+
+
+class KpiHistoryView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Reports"],
+        summary="KPI mois par mois sur une période (366 jours au plus)",
+        description=(
+            "Mêmes cibles et mêmes droits que le rapport global. Le premier et le "
+            "dernier mois sont coupés aux bornes de la période."
+        ),
+        parameters=TARGET_PARAMETERS,
+        responses={200: KpiHistorySerializer, 400: None, 403: None, 404: None},
+    )
+    def get(self, request):
+        target, date_from, date_to, users = _target_users(request)
+        history = {
+            "target": target,
+            "date_from": date_from,
+            "date_to": date_to,
+            "months": kpis.monthly_history(users, date_from, date_to),
+        }
+        return Response(KpiHistorySerializer(history).data)
 
 
 EXPORT_TYPES = {"csv": "text/csv; charset=utf-8", "pdf": "application/pdf"}
