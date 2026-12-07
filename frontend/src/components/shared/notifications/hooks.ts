@@ -7,7 +7,6 @@ import {
   markNotificationRead,
 } from "./api";
 
-/** Polling delay: a new notification shows up within a minute. */
 export const NOTIFICATIONS_REFETCH_MS = 60_000;
 
 export const notificationKeys = {
@@ -32,7 +31,6 @@ export function useUnreadCount() {
   });
 }
 
-/** Refreshes the list and the badge once the server has answered. */
 function useRefreshOnSuccess<TArg, TResult>(
   mutationFn: (arg: TArg) => Promise<TResult>,
 ) {

@@ -1,9 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarPlusIcon, RefreshCwIcon, UsersRoundIcon } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { KpiCard } from "@/components/shared/KpiCard";
+import { ViewTabs } from "@/components/shared/ViewTabs";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -16,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/features/auth/hooks/use-now";
 import { getCurrentUser } from "@/features/auth/token-storage";
 import { formatMinutes, toDateKey } from "@/features/dashboard/format";
+import TeamsListPage from "@/features/teams/pages/TeamsListPage";
 import { cn } from "@/lib/utils";
 
 import { AttentionList } from "./components/AttentionList";
@@ -26,20 +28,14 @@ import { TodayTimeline } from "./components/TodayTimeline";
 import {
   managerKeys,
   useAbsences,
-  useContracts,
+  useAlerts,
   useManagedTeams,
+  usePendingRemote,
   useSchedules,
   useTeamKpis,
   useTeamReport,
 } from "./hooks";
-import {
-  attentionPoints,
-  memberRows,
-  pendingRemote,
-  timelineRows,
-  weekRange,
-  type Range,
-} from "./insights";
+import { pendingRemote, timelineRows, weekRange, type Range } from "./insights";
 
 /** Days ahead read for pending requests and upcoming returns. */
 const HORIZON_DAYS = 30;
@@ -121,6 +117,14 @@ function Panel({
   );
 }
 
+/** The first names of a list, then how many are left unnamed. */
+function peopleHint(names: string[], max = 3): string {
+  if (names.length === 0) return "Personne";
+  if (names.length <= max) return names.join(", ");
+  const rest = names.length - max;
+  return `${names.slice(0, max).join(", ")} et ${rest} autre${rest > 1 ? "s" : ""}`;
+}
+
 function TodayStat({
   label,
   value,
@@ -156,8 +160,8 @@ function TodayStat({
 
 const hours = (value: number) => formatMinutes(Math.round(value * 60));
 
-/** Manager dashboard: today's team, pending requests and figures over a period (issue #75). */
-export function ManagerPage() {
+/** Team dashboard: today, pending requests and figures over a period (issue #75). */
+function TeamDashboard() {
   const user = getCurrentUser();
   const now = useNow(60_000);
   const queryClient = useQueryClient();
@@ -177,9 +181,9 @@ export function ManagerPage() {
   const report = useTeamReport(team?.id, range.from, range.to);
   const kpis = useTeamKpis(team?.id, range.from, range.to);
   const schedules = useSchedules(todayKey, horizonKey);
+  const pending = usePendingRemote(todayKey, horizonKey);
   const upcoming = useAbsences(todayKey, horizonKey);
-  const periodAbsences = useAbsences(range.from, range.to);
-  const contracts = useContracts();
+  const alerts = useAlerts(team?.id, range.from, range.to);
 
   const members = useMemo(
     () => today.data?.per_member.map((item) => item.user) ?? [],
@@ -205,25 +209,18 @@ export function ManagerPage() {
     [members, schedules.data, upcoming.data, todayKey],
   );
   const requests = useMemo(
-    () => pendingRemote(schedules.data ?? [], memberIds),
-    [schedules.data, memberIds],
-  );
-  const hoursRows = useMemo(
+    // A manager declares their own remote days: no answer is expected from them.
     () =>
-      report.data && contracts.data && periodAbsences.data
-        ? memberRows(
-            report.data,
-            contracts.data,
-            periodAbsences.data,
-            range,
-            todayKey,
-          )
-        : [],
-    [report.data, contracts.data, periodAbsences.data, range, todayKey],
+      pendingRemote(pending.data ?? [], memberIds).filter(
+        (request) => request.user.id !== user?.user_id,
+      ),
+    [pending.data, memberIds, user?.user_id],
   );
-  const points = useMemo(
-    () => attentionPoints(hoursRows, upcoming.data ?? [], todayKey),
-    [hoursRows, upcoming.data, todayKey],
+  const hoursRows = report.data?.per_member ?? [];
+  const points = useMemo(() => alerts.data?.alerts ?? [], [alerts.data]);
+  const flagged = useMemo(
+    () => new Set(points.map((alert) => alert.user.id)),
+    [points],
   );
 
   const longDate = now.toLocaleDateString("fr-FR", {
@@ -282,6 +279,7 @@ export function ManagerPage() {
     );
   }
 
+  const weekend = [0, 6].includes(now.getDay());
   const planned = rows.filter(
     (row) => row.tone === "office" || row.tone === "remote",
   );
@@ -325,34 +323,28 @@ export function ManagerPage() {
         </div>
       </header>
 
-      <Loaded queries={todayQueries} height="h-28">
+      <Loaded queries={[...todayQueries, pending]} height="h-28">
         {() => (
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <TodayStat
               label="Prévus aujourd'hui"
               value={planned.length}
               total={rows.length}
-              hint={`Dont ${remote.length} en télétravail`}
+              hint={
+                weekend ? "Week-end" : `Dont ${remote.length} en télétravail`
+              }
               dot="bg-success"
             />
             <TodayStat
               label="En télétravail"
               value={remote.length}
-              hint={
-                remote[0]
-                  ? remote.map((row) => row.name).join(", ")
-                  : "Personne"
-              }
+              hint={peopleHint(remote.map((row) => row.name))}
               dot="bg-info"
             />
             <TodayStat
               label="Absents"
               value={absent.length}
-              hint={
-                absent[0]
-                  ? `${absent[0].name}, ${absent[0].status.toLowerCase()}`
-                  : "Personne"
-              }
+              hint={absent.length ? "Congés et absences" : "Personne"}
               dot="bg-muted-foreground"
             />
             <TodayStat
@@ -370,11 +362,15 @@ export function ManagerPage() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Panel
           title="Aujourd'hui"
-          description="Planning prévu de l'équipe. Les pointages en temps réel s'afficheront ici dès que l'API d'équipe sera prête."
+          description="Planning prévu de l'équipe pour aujourd'hui."
         >
           <Loaded queries={todayQueries}>
             {() =>
-              rows.length ? (
+              weekend ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  Pas de journée travaillée aujourd'hui.
+                </p>
+              ) : rows.length ? (
                 <TodayTimeline
                   rows={rows}
                   nowMinutes={now.getHours() * 60 + now.getMinutes()}
@@ -389,9 +385,9 @@ export function ManagerPage() {
         </Panel>
         <Panel
           title="Demandes à valider"
-          description="Jours de télétravail en attente sur les 30 prochains jours."
+          description="Jours de télétravail en attente de votre réponse."
         >
-          <Loaded queries={[today, schedules]}>
+          <Loaded queries={[today, pending]}>
             {() => <PendingRequests requests={requests} />}
           </Loaded>
         </Panel>
@@ -445,7 +441,10 @@ export function ManagerPage() {
                     <dt className="text-xs text-muted-foreground">Total</dt>
                     <dd className="font-medium">
                       {hours(
-                        hoursRows.reduce((sum, row) => sum + row.worked, 0),
+                        hoursRows.reduce(
+                          (sum, row) => sum + row.total_hours,
+                          0,
+                        ),
                       )}
                     </dd>
                   </div>
@@ -469,10 +468,10 @@ export function ManagerPage() {
               )
             }
           >
-            <Loaded queries={[report, contracts, periodAbsences]}>
+            <Loaded queries={[report, alerts]}>
               {() =>
                 hoursRows.length ? (
-                  <MemberHours rows={hoursRows} />
+                  <MemberHours rows={hoursRows} flagged={flagged} />
                 ) : (
                   <p className="py-6 text-center text-sm text-muted-foreground">
                     Aucun membre sur cette période.
@@ -482,12 +481,44 @@ export function ManagerPage() {
             </Loaded>
           </Panel>
           <Panel title="Points d'attention">
-            <Loaded queries={[report, contracts, periodAbsences, upcoming]}>
-              {() => <AttentionList points={points} />}
+            <Loaded queries={[alerts]}>
+              {() => <AttentionList alerts={points} />}
             </Loaded>
           </Panel>
         </div>
       </section>
+    </div>
+  );
+}
+
+const VIEWS = [
+  { key: "dashboard", label: "Tableau de bord" },
+  { key: "gestion", label: "Gestion de l'équipe" },
+] as const;
+
+/** "Mon équipe": the team dashboard and the management of the manager's teams. */
+export function ManagerPage() {
+  const [params] = useSearchParams();
+  const view = params.get("vue") === "gestion" ? "gestion" : "dashboard";
+
+  return (
+    <div className="space-y-6">
+      <div className="mx-auto max-w-6xl">
+        <ViewTabs
+          label="Vues de mon équipe"
+          value={view}
+          tabs={VIEWS.map((item) => ({
+            value: item.key,
+            label: item.label,
+            search: item.key === "gestion" ? "?vue=gestion" : "",
+          }))}
+        />
+      </div>
+      {view === "gestion" ? (
+        <TeamsListPage title="Mon équipe" breadcrumb="Gestion de l'équipe" />
+      ) : (
+        <TeamDashboard />
+      )}
     </div>
   );
 }

@@ -5,6 +5,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
+from apps.schedules import services
 from apps.schedules.models import Schedule, ScheduleTemplate
 from apps.schedules.views import ScheduleTemplateViewSet, ScheduleViewSet
 from apps.teams.models import Team, TeamMembership
@@ -293,6 +294,77 @@ class TestScheduleTemplates:
 
     def test_str(self, data):
         assert str(make_template(data["member"], weekday=3)).endswith("jour 3")
+
+
+class TestThirdPartyAudit:
+    """Edits and deletions are journaled only when someone else makes them."""
+
+    def audit_lines(self):
+        return AuditLog.objects.filter(action=AuditLog.Action.SCHEDULE_CHANGED)
+
+    def test_update_by_a_third_party_is_journaled(self, data):
+        slot = make_slot(data["member"])
+        client_for(data["manager"]).patch(f"{SCHEDULES}{slot.id}/", {"planned_end": "13:00"})
+        log = self.audit_lines().get()
+        assert log.actor == data["manager"]
+        assert log.entity_type == "Schedule"
+        assert log.details == {"user": str(data["member"].id), "change": "updated"}
+
+    def test_update_by_the_owner_is_not_journaled(self, data):
+        slot = make_slot(data["member"])
+        services.update_slot(slot=slot, actor=data["member"], planned_end="13:00")
+        assert not self.audit_lines().exists()
+
+    def test_delete_by_a_third_party_is_journaled(self, data):
+        slot = make_slot(data["member"])
+        services.delete_slot(slot=slot, actor=data["admin"])
+        log = self.audit_lines().get()
+        assert log.actor == data["admin"]
+        assert log.details["change"] == "deleted"
+
+    def test_delete_by_the_owner_is_not_journaled(self, data):
+        slot = make_slot(data["member"])
+        services.delete_slot(slot=slot, actor=data["member"])
+        assert not Schedule.objects.exists()
+        assert not self.audit_lines().exists()
+
+    def test_moving_my_own_slot_to_someone_else_is_journaled(self, data):
+        slot = make_slot(data["manager"])
+        services.update_slot(slot=slot, actor=data["manager"], user=data["member"])
+        log = self.audit_lines().get()
+        assert log.details == {"user": str(data["member"].id), "change": "updated"}
+
+    def test_taking_over_someone_elses_slot_is_journaled(self, data):
+        slot = make_slot(data["member"])
+        services.update_slot(slot=slot, actor=data["manager"], user=data["manager"])
+        assert self.audit_lines().count() == 1
+
+    def test_template_edit_by_a_third_party_is_journaled_not_by_the_owner(self, data):
+        template = make_template(data["member"])
+        services.update_slot(slot=template, actor=data["member"], end_time="18:00")
+        assert not self.audit_lines().exists()
+        services.update_slot(slot=template, actor=data["manager"], end_time="19:00")
+        log = self.audit_lines().get()
+        assert log.entity_type == "ScheduleTemplate"
+        services.delete_slot(slot=template, actor=data["manager"])
+        assert self.audit_lines().count() == 2
+
+    def test_creation_stays_journaled_even_for_ones_own_slot(self, data):
+        services.create_slot(
+            model=Schedule, actor=data["member"], **_own_slot_fields(data["member"])
+        )
+        log = self.audit_lines().get()
+        assert log.actor == data["member"]
+        assert log.details["change"] == "created"
+
+
+def _own_slot_fields(user):
+    return {
+        "user": user,
+        "date": DAY,
+        "planned_start": datetime.time(9),
+        "planned_end": datetime.time(12),
+    }
 
 
 @pytest.mark.parametrize("viewset", [ScheduleViewSet, ScheduleTemplateViewSet])

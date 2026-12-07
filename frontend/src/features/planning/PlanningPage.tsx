@@ -9,14 +9,23 @@ import {
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { fr } from "react-day-picker/locale";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
-import { LiquidOrb } from "@/components/shared/LiquidOrb";
 import { SegmentedControl } from "@/components/shared/SegmentedControl";
+import { ViewTabs } from "@/components/shared/ViewTabs";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useManagedTeams } from "@/features/manager/hooks";
 import {
   Popover,
   PopoverContent,
@@ -35,7 +44,7 @@ import { PersonalWeek } from "./components/PersonalWeek";
 import { SlotDetail } from "./components/SlotDetail";
 import { SlotDialog, type SlotTarget } from "./components/SlotDialog";
 import { TeamWeek } from "./components/TeamWeek";
-import { useTeam } from "./hooks/use-team";
+import { useTeamPeople } from "./hooks/use-team";
 import { useWeekPlanning } from "./hooks/use-week-planning";
 import { KIND_STYLES } from "./kinds";
 import { KIND_LABELS, slotKind, type SlotKind } from "./labels";
@@ -107,10 +116,12 @@ export function PlanningPage() {
 
   const now = useNow(60_000);
   const [monday, setMonday] = useState(() => startOfWeek(new Date()));
-  const [view, setView] = useState<View>("me");
-  const [mode, setMode] = useState<Mode>("week");
+  const [params, setParams] = useSearchParams();
+  const view: View = params.get("vue") === "equipe" ? "team" : "me";
+  const mode: Mode = params.get("affichage") === "jour" ? "day" : "week";
   const [pickedDay, setPickedDay] = useState<number | null>(null);
   const [search, setSearch] = useState("");
+  const [pickedTeam, setPickedTeam] = useState<string>();
   const [hidden, setHidden] = useState<Set<SlotKind>>(new Set());
   const [target, setTarget] = useState<SlotTarget | null>(null);
   const [selected, setSelected] = useState<Schedule | null>(null);
@@ -124,18 +135,20 @@ export function PlanningPage() {
   const dayIndex = pickedDay ?? Math.max(todayIndex, 0);
   // "me": only the viewer's slots. "team": everyone the viewer may see.
   const week = useWeekPlanning(monday, showTeam ? undefined : viewerId);
-  const team = useTeam(showTeam, viewerId);
+  const teams = useManagedTeams(viewer);
+  const teamId = pickedTeam ?? teams.data?.[0]?.id;
+  const team = useTeamPeople(showTeam ? teamId : undefined, viewerId);
   const isCurrentWeek = toDateKey(monday) === toDateKey(startOfWeek(now));
   const chipViewer = { id: viewerId, role };
 
   const people = useMemo(() => {
-    if (team.state.status !== "ready") return [];
+    const members = team.data ?? [];
     const query = search.trim().toLowerCase();
-    if (!query) return team.state.people;
-    return team.state.people.filter((person) =>
+    if (!query) return members;
+    return members.filter((person) =>
       `${personName(person)} ${person.email}`.toLowerCase().includes(query),
     );
-  }, [team.state, search]);
+  }, [team.data, search]);
 
   // Slots of the people on screen, then without the types switched off.
   const shownSlots = useMemo(() => {
@@ -198,9 +211,25 @@ export function PlanningPage() {
     });
   }
 
-  function changeView(next: View) {
-    setView(next);
-    setSelected(null);
+  /** Views live in the address: a view worth announcing deserves a link. */
+  function setParam(key: string, value: string | null) {
+    const next = new URLSearchParams(params);
+    if (value === null) next.delete(key);
+    else next.set(key, value);
+    setParams(next);
+  }
+
+  /** Query string of a view, keeping whatever else is in the address. */
+  function viewSearch(next: View) {
+    const params2 = new URLSearchParams(params);
+    if (next === "team") params2.set("vue", "equipe");
+    else params2.delete("vue");
+    const query = params2.toString();
+    return query ? `?${query}` : "";
+  }
+
+  function changeMode(next: Mode) {
+    setParam("affichage", next === "day" ? "jour" : null);
   }
 
   function goTo(nextMonday: Date) {
@@ -285,18 +314,21 @@ export function PlanningPage() {
   let body: ReactNode;
   if (
     week.state.status === "loading" ||
-    (showTeam && team.state.status === "loading")
+    (showTeam && (teams.isLoading || team.isLoading))
   ) {
     body = <Loading />;
   } else if (
     week.state.status === "error" ||
-    (showTeam && team.state.status === "error")
+    (showTeam && (teams.isError || team.isError))
   ) {
     body = (
       <Failed
         onRetry={() => {
           week.reload();
-          if (showTeam) team.reload();
+          if (showTeam) {
+            teams.refetch();
+            team.refetch();
+          }
         }}
       />
     );
@@ -367,12 +399,23 @@ export function PlanningPage() {
         aria-hidden
         className="pointer-events-none absolute -top-16 -left-10 -z-10 h-56 w-[28rem] rounded-full bg-brand-mint/25 blur-3xl"
       />
-      <LiquidOrb
-        drift
-        className="top-1 right-[36%] -z-10 hidden size-20 opacity-60 lg:block"
-      />
+      {canPlan && (
+        <ViewTabs
+          label="Vue du planning"
+          value={view}
+          onNavigate={() => setSelected(null)}
+          tabs={[
+            { value: "me", label: "Mon planning", search: viewSearch("me") },
+            {
+              value: "team",
+              label: role === "admin" ? "Collaborateurs" : "Mon équipe",
+              search: viewSearch("team"),
+            },
+          ]}
+        />
+      )}
 
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs text-muted-foreground">PrimeBank / Planning</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight">
@@ -380,20 +423,6 @@ export function PlanningPage() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {canPlan && (
-            <SegmentedControl
-              label="Vue du planning"
-              value={view}
-              onChange={changeView}
-              options={[
-                { value: "me", label: "Mon planning" },
-                {
-                  value: "team",
-                  label: role === "admin" ? "Collaborateurs" : "Mon équipe",
-                },
-              ]}
-            />
-          )}
           {showTeam && (
             <Button
               className={INK}
@@ -474,7 +503,7 @@ export function PlanningPage() {
           <SegmentedControl
             label="Affichage"
             value={mode}
-            onChange={setMode}
+            onChange={changeMode}
             options={[
               { value: "day", label: "Jour" },
               { value: "week", label: "Semaine" },
@@ -515,6 +544,29 @@ export function PlanningPage() {
       >
         <section className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
           <div className="flex flex-wrap items-center gap-3 border-b border-border p-3">
+            {showTeam && (teams.data?.length ?? 0) > 1 && (
+              <Select
+                value={teamId ?? ""}
+                onValueChange={(next) => {
+                  setPickedTeam(next);
+                  setSearch("");
+                }}
+              >
+                <SelectTrigger
+                  className="w-full sm:w-56"
+                  aria-label="Équipe affichée"
+                >
+                  <SelectValue placeholder="Choisir une équipe" />
+                </SelectTrigger>
+                <SelectContent>
+                  {teams.data?.map((option) => (
+                    <SelectItem key={option.id} value={option.id}>
+                      {option.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             {showTeam && (
               <div className="relative w-full sm:w-64">
                 <SearchIcon

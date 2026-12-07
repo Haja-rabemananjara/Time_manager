@@ -6,8 +6,6 @@ db.sqlite3
 
 # Environment
 .env
-.env.local
-.env.*.local
 .venv/
 venv/
 
@@ -36,7 +34,14 @@ frontend/.prettierignore
 # Generated OpenAPI schema
 schema.yml
 
-# Load tests (tokens et resultats locaux)
-loadtest/tokens.json
-loadtest/*.csv
+# Load tests (comptes, jetons et resultats locaux)
+backend/loadtests/accounts.txt
+backend/loadtests/tokens.json
+backend/loadtests/*.csv
+backend/loadtests/report.html
 logs_backend_rush_etendu.txt
+.env.local
+.env.bak
+
+# Prod
+.env.prod

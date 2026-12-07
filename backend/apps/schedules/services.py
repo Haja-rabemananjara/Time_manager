@@ -2,7 +2,10 @@ from django.db import transaction
 from django.db.models import Q
 
 from apps.audit.models import AuditLog
-from apps.schedules.models import Schedule, ScheduleTemplate
+from apps.audit.services import record
+from apps.notifications.models import Notification
+from apps.notifications.services import notify
+from apps.schedules.models import Schedule, ScheduleTemplate, WorkMode
 from apps.users.models import User
 
 
@@ -10,12 +13,19 @@ class ScheduleOverlapError(Exception):
     pass
 
 
+class RemoteDecisionError(Exception):
+    """Raised when a remote request cannot be decided."""
+
+
+DECIDABLE_STATUSES = (Schedule.RemoteStatus.PENDING,)
+
+
 def _lock_user(user):
     User.objects.select_for_update().get(pk=user.pk)
 
 
 def _audit(*, actor, obj, change):
-    AuditLog.objects.create(
+    record(
         actor=actor,
         action=AuditLog.Action.SCHEDULE_CHANGED,
         entity_type=type(obj).__name__,
@@ -48,6 +58,41 @@ def _check_template_overlap(template):
         raise ScheduleOverlapError
 
 
+def _managers_of(user):
+    """Managers of the user's active teams, who decide on their requests."""
+    return list(
+        User.objects.filter(
+            managed_teams__memberships__user=user,
+            managed_teams__memberships__left_at__isnull=True,
+        )
+        .exclude(pk=user.pk)
+        .distinct()
+    )
+
+
+def _settle_remote_request(schedule):
+    """Notifies the deciders, or approves outright when there is nobody to ask.
+
+    A request only makes sense if someone can rule on it. A manager has no
+    one above them, so their remote day is a declaration, not a request.
+    """
+    managers = _managers_of(schedule.user)
+    if not managers:
+        schedule.remote_status = Schedule.RemoteStatus.APPROVED
+        schedule.save(update_fields=["remote_status"])
+        return
+    for manager in managers:
+        notify(
+            manager,
+            Notification.Type.REMOTE_REQUESTED,
+            {
+                "employee_name": f"{schedule.user.first_name} {schedule.user.last_name}".strip(),
+                "date": schedule.date.isoformat(),
+            },
+            dedup_key=f"remote_requested:{schedule.id}:{manager.id}",
+        )
+
+
 _CHECKS = {
     Schedule: _check_schedule_overlap,
     ScheduleTemplate: _check_template_overlap,
@@ -61,21 +106,56 @@ def create_slot(*, model, actor, **fields):
     _CHECKS[model](slot)
     slot.save()
     _audit(actor=actor, obj=slot, change="created")
+    if getattr(slot, "remote_status", "") == Schedule.RemoteStatus.PENDING:
+        _settle_remote_request(slot)
     return slot
+
+
+def _is_third_party(actor, *owner_ids):
+    """True unless the actor is the owner of the slot (before and after)."""
+    return set(owner_ids) != {actor.pk}
 
 
 @transaction.atomic
 def update_slot(*, slot, actor, **changes):
+    previous_owner_id = slot.user_id
     for field, value in changes.items():
         setattr(slot, field, value)
     _lock_user(slot.user)
     _CHECKS[type(slot)](slot)
     slot.save()
-    _audit(actor=actor, obj=slot, change="updated")
+    if _is_third_party(actor, previous_owner_id, slot.user_id):
+        _audit(actor=actor, obj=slot, change="updated")
     return slot
 
 
 @transaction.atomic
 def delete_slot(*, slot, actor):
-    _audit(actor=actor, obj=slot, change="deleted")
+    if _is_third_party(actor, slot.user_id):
+        _audit(actor=actor, obj=slot, change="deleted")
     slot.delete()
+
+
+@transaction.atomic
+def decide_remote(*, schedule, actor, status):
+    """Approve or reject a remote-work request.
+
+    The decider is the manager of the requester's team: nobody decides on
+    their own slot, and a manager's own remote day needs no approval.
+    """
+    if schedule.work_mode != WorkMode.REMOTE:
+        raise RemoteDecisionError("Ce créneau n'est pas en télétravail.")
+    if schedule.remote_status not in DECIDABLE_STATUSES:
+        raise RemoteDecisionError("Cette demande a déjà été traitée.")
+
+    schedule.remote_status = status
+    schedule.save(update_fields=["remote_status"])
+
+    _audit(actor=actor, obj=schedule, change=f"remote_{status}")
+    notify(
+        schedule.user,
+        Notification.Type.REMOTE_DECIDED,
+        {"date": schedule.date.isoformat(), "decision": status},
+        dedup_key=f"remote_decided:{schedule.id}",
+    )
+    return schedule

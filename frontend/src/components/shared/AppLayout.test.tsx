@@ -1,4 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -101,6 +107,10 @@ describe("AppLayout", () => {
     expect(
       within(nav).queryByRole("link", { name: "Utilisateurs" }),
     ).not.toBeInTheDocument();
+    // Team management is a tab of "Mon équipe" for managers.
+    expect(
+      within(nav).queryByRole("link", { name: "Équipes" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows the users page, not the team page, to admins", () => {
@@ -116,10 +126,30 @@ describe("AppLayout", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("announces pages that are not ready yet", () => {
+  it("shows the audit log in the sidebar to admins only", () => {
+    const entry = () =>
+      within(
+        screen.getByRole("navigation", { name: "Navigation principale" }),
+      ).queryByRole("link", { name: "Journal d'audit" });
+
+    renderLayout("admin");
+    expect(entry()).toHaveAttribute("href", "/audit");
+    cleanup();
+
+    renderLayout("manager");
+    expect(entry()).not.toBeInTheDocument();
+    cleanup();
+
     renderLayout("employee");
-    const item = screen.getByText("Mes pointages").closest("[aria-disabled]");
-    expect(item).toHaveAttribute("aria-disabled", "true");
+    expect(entry()).not.toBeInTheDocument();
+  });
+
+  it("links to the clocks page", () => {
+    renderLayout("employee");
+    expect(screen.getByRole("link", { name: "Mes pointages" })).toHaveAttribute(
+      "href",
+      "/pointages",
+    );
   });
 
   it("opens the account menu with a logout action", async () => {
@@ -134,6 +164,18 @@ describe("AppLayout", () => {
 });
 
 describe("nav helpers", () => {
+  it("opens the phone menu and closes it after a click on a link", async () => {
+    renderLayout("employee");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Ouvrir le menu" }),
+    );
+    const menu = await screen.findByRole("dialog");
+    await userEvent.click(within(menu).getAllByRole("link")[0]);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  });
+
   it("builds initials from an email", () => {
     expect(initialsFromEmail("marie.dupont@primebank.fr")).toBe("MD");
     expect(initialsFromEmail("admin@admin.com")).toBe("AD");

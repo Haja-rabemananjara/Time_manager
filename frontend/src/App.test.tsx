@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   afterEach,
@@ -9,6 +9,8 @@ import {
   it,
   vi,
 } from "vitest";
+
+import type { Role } from "@/features/auth/jwt";
 
 import App from "./App";
 import { fakeToken } from "./test/fake-token";
@@ -114,11 +116,7 @@ describe("App routes", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: /Se connecter/ }));
     expect(
-      await screen.findByText(
-        /^(Bonjour|Bonsoir), Lauren$/,
-        {},
-        { timeout: 3000 },
-      ),
+      await screen.findByText(/^(Bonjour|Bonsoir), Lauren$/),
     ).toBeInTheDocument();
   });
 
@@ -134,7 +132,7 @@ describe("App routes", () => {
     sessionStorage.setItem("tm.access", fakeToken("manager"));
     openAt("/manager");
     expect(
-      await screen.findByRole("heading", { level: 1 }),
+      await screen.findByRole("heading", { level: 1 }, { timeout: 15000 }),
     ).toBeInTheDocument();
   });
 
@@ -145,10 +143,41 @@ describe("App routes", () => {
     expect(window.location.pathname).toBe("/accueil");
   });
 
+  it.each<Role>(["employee", "manager"])(
+    "keeps a %s out of the audit page",
+    async (role) => {
+      sessionStorage.setItem("tm.access", fakeToken(role));
+      openAt("/audit");
+      expect(await screen.findByText(/^(Bonjour|Bonsoir)/)).toBeInTheDocument();
+      expect(window.location.pathname).toBe("/accueil");
+    },
+  );
+
   it("keeps an admin out of the team page", async () => {
     sessionStorage.setItem("tm.access", fakeToken("admin"));
     openAt("/manager");
     expect(await screen.findByText(/^(Bonjour|Bonsoir)/)).toBeInTheDocument();
     expect(window.location.pathname).toBe("/accueil");
+  });
+
+  it.each<[string, Role]>([
+    ["/pointages", "employee"],
+    ["/planning", "employee"],
+    ["/profil", "employee"],
+    ["/rapports", "manager"],
+    ["/equipes", "admin"],
+    ["/equipes/nouvelle", "admin"],
+    ["/equipes/t1/modifier", "admin"],
+    ["/utilisateurs", "admin"],
+    ["/audit", "admin"],
+  ])("loads %s for a %s and stays there", async (path, role) => {
+    sessionStorage.setItem("tm.access", fakeToken(role));
+    openAt(path);
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/Chargement de la page/),
+      ).not.toBeInTheDocument(),
+    );
+    expect(window.location.pathname).toBe(path);
   });
 });

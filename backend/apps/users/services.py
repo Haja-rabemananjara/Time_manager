@@ -1,11 +1,14 @@
 import secrets
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
+from apps.audit.services import record
 from apps.notifications.models import Channel, Notification
+from apps.notifications.services import notify
 from apps.system.models import SystemSettings
 from apps.users.models import User, UserPreferences
 
@@ -17,16 +20,18 @@ def create_user(*, actor, password=None, **fields):
         password = secrets.token_urlsafe(16)
     user = User.objects.create_user(password=password, **fields)
     UserPreferences.objects.create(user=user)
-    Notification.objects.create(
-        user=user,
-        type=Notification.Type.ACCOUNT_CREATED,
-        title="Bienvenue sur Time Manager",
-        body="Votre compte a été créé. Définissez votre mot de passe pour vous connecter.",
-        payload={"password_generated": password_generated},
+    payload = {
+        "password_generated": password_generated,
+        "login_url": f"{settings.FRONTEND_URL}/login",
+    }
+    notify(
+        user,
+        Notification.Type.ACCOUNT_CREATED,
+        payload,
         channels=[Channel.EMAIL, Channel.IN_APP],
         dedup_key=f"account_created:{user.id}",
     )
-    AuditLog.objects.create(
+    record(
         actor=actor,
         action=AuditLog.Action.USER_CREATED,
         entity_type="User",
@@ -37,7 +42,12 @@ def create_user(*, actor, password=None, **fields):
 
 
 @transaction.atomic
-def set_user_active(*, user, actor, is_active):
+def set_user_active(*, user, actor, is_active, deleted=False):
+    """Activates or deactivates an account.
+
+    'deleted' marks a deactivation that comes from a DELETE request: the
+    journal then records a deletion rather than a plain update.
+    """
     if user.is_active == is_active:
         return user
     user.is_active = is_active
@@ -49,9 +59,9 @@ def set_user_active(*, user, actor, is_active):
         if user.avatar:
             user.avatar.delete(save=False)
     user.save(update_fields=["is_active", "deactivated_at", "phone", "avatar"])
-    AuditLog.objects.create(
+    record(
         actor=actor,
-        action=AuditLog.Action.USER_UPDATED,
+        action=AuditLog.Action.USER_DELETED if deleted else AuditLog.Action.USER_UPDATED,
         entity_type="User",
         entity_id=user.id,
         details={"is_active": is_active},
@@ -59,20 +69,38 @@ def set_user_active(*, user, actor, is_active):
     return user
 
 
+# Personal fields whose change is journaled by name only, never by value.
+# Email and phone are deliberately absent: they never reach the journal.
+AUDITED_USER_FIELDS = ("first_name", "last_name", "pole")
+
+
 @transaction.atomic
 def update_user(*, user, actor, **changes):
     is_active = changes.pop("is_active", None)
     old_role = user.role
+    changed_fields = [
+        field
+        for field in AUDITED_USER_FIELDS
+        if field in changes and getattr(user, field) != changes[field]
+    ]
     for field, value in changes.items():
         setattr(user, field, value)
     user.save()
     if user.role != old_role:
-        AuditLog.objects.create(
+        record(
             actor=actor,
             action=AuditLog.Action.ROLE_CHANGED,
             entity_type="User",
             entity_id=user.id,
             details={"from": old_role, "to": user.role},
+        )
+    if changed_fields:
+        record(
+            actor=actor,
+            action=AuditLog.Action.USER_UPDATED,
+            entity_type="User",
+            entity_id=user.id,
+            details={"fields": changed_fields},
         )
     if is_active is not None:
         set_user_active(user=user, actor=actor, is_active=is_active)
@@ -97,7 +125,7 @@ def anonymize_user(*, user, actor=None):
     user.set_unusable_password()
     user.save()
     user.push_subscriptions.all().delete()
-    AuditLog.objects.create(
+    record(
         actor=actor,
         action=AuditLog.Action.USER_ANONYMIZED,
         entity_type="User",

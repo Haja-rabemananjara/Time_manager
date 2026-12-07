@@ -23,6 +23,8 @@ export type KpiCardProps = {
   /** Optional verdict, spelled out so it never relies on colour alone. */
   status?: KpiStatus;
   description?: string;
+  /** Progress between 0 and 1, drawn as a ring next to the value. */
+  gauge?: number;
 };
 
 const TRENDS: Record<KpiTrend, { label: string; icon: LucideIcon }> = {
@@ -47,7 +49,53 @@ const NUMBER_FORMAT = new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 1,
 });
 
-/** Generic KPI tile, driven by the API payload plus optional display hints. */
+const RING_TONES: Record<KpiStatus, string> = {
+  good: "text-primary",
+  warning: "text-warning",
+  critical: "text-danger",
+};
+
+/** Small progress ring; decorative, the value is already written next to it. */
+function GaugeRing({ value, status }: { value: number; status?: KpiStatus }) {
+  const ratio = Math.min(Math.max(value, 0), 1);
+  const radius = 22;
+  const length = 2 * Math.PI * radius;
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 56 56"
+      className={cn(
+        "size-14 shrink-0 -rotate-90",
+        status ? RING_TONES[status] : "text-primary",
+      )}
+    >
+      <circle
+        cx="28"
+        cy="28"
+        r={radius}
+        fill="none"
+        strokeWidth="6"
+        className="stroke-muted"
+      />
+      <circle
+        cx="28"
+        cy="28"
+        r={radius}
+        fill="none"
+        strokeWidth="6"
+        strokeLinecap="round"
+        stroke="currentColor"
+        strokeDasharray={`${ratio * length} ${length}`}
+      />
+    </svg>
+  );
+}
+
+/** Generic KPI tile, driven by the API payload plus optional display hints.
+
+Every row keeps its height whether it is filled or not, so titles, figures and
+captions line up across the cards of a grid.
+*/
 export function KpiCard({
   label,
   value,
@@ -56,14 +104,15 @@ export function KpiCard({
   higherIsBetter = true,
   status,
   description,
+  gauge,
 }: KpiCardProps) {
   const { label: trendLabel, icon: TrendIcon } = TRENDS[trend];
   const favorable =
     trend === "flat" ? null : (trend === "up") === higherIsBetter;
 
   return (
-    <article className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-4 shadow-soft sm:p-5">
-      <div className="flex items-center justify-between gap-2">
+    <article className="flex h-full flex-col gap-2.5 rounded-xl border border-border bg-card p-4 shadow-soft sm:p-5">
+      <div className="flex min-h-10 items-start justify-between gap-2">
         <h2 className="text-sm text-muted-foreground">{label}</h2>
         <span
           className={cn(
@@ -83,27 +132,28 @@ export function KpiCard({
           </span>
         </span>
       </div>
-      <p className="text-2xl font-semibold tracking-tight tabular-nums">
-        {value === null ? (
-          <>
-            <span aria-hidden>–</span>
-            <span className="sr-only">Pas assez de données</span>
-          </>
-        ) : (
-          `${NUMBER_FORMAT.format(value)}${NBSP}${unit}`
+      <div className="flex min-h-14 items-center justify-between gap-3">
+        <p className="text-2xl font-semibold tracking-tight tabular-nums">
+          {value === null ? (
+            <>
+              <span aria-hidden>–</span>
+              <span className="sr-only">Pas assez de données</span>
+            </>
+          ) : (
+            `${NUMBER_FORMAT.format(value)}${NBSP}${unit}`
+          )}
+        </p>
+        {gauge !== undefined && <GaugeRing value={gauge} status={status} />}
+      </div>
+      <div className="min-h-6">
+        {status && (
+          <span className={cn(PILL, STATUSES[status].className)}>
+            {STATUSES[status].label}
+          </span>
         )}
-      </p>
-      {(status || description) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {status && (
-            <span className={cn(PILL, STATUSES[status].className)}>
-              {STATUSES[status].label}
-            </span>
-          )}
-          {description && (
-            <p className="text-xs text-muted-foreground">{description}</p>
-          )}
-        </div>
+      </div>
+      {description && (
+        <p className="mt-auto text-xs text-muted-foreground">{description}</p>
       )}
     </article>
   );

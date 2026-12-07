@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -33,9 +34,11 @@ function renderBell() {
     defaultOptions: { queries: { retry: false } },
   });
   return render(
-    <QueryClientProvider client={client}>
-      <NotificationBell />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <NotificationBell />
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -57,7 +60,9 @@ describe("NotificationBell", () => {
   });
 
   it("has no badge when everything is read", async () => {
-    vi.mocked(api.fetchNotifications).mockResolvedValue(page([make("1", true)]));
+    vi.mocked(api.fetchNotifications).mockResolvedValue(
+      page([make("1", true)]),
+    );
     vi.mocked(api.fetchUnreadCount).mockResolvedValue(0);
     renderBell();
 
@@ -89,7 +94,9 @@ describe("NotificationBell", () => {
   });
 
   it("marks one notification as read when clicked", async () => {
-    vi.mocked(api.fetchNotifications).mockResolvedValue(page([make("1", false)]));
+    vi.mocked(api.fetchNotifications).mockResolvedValue(
+      page([make("1", false)]),
+    );
     vi.mocked(api.fetchUnreadCount).mockResolvedValue(1);
     vi.mocked(api.markNotificationRead).mockResolvedValue(make("1", true));
     renderBell();
@@ -129,5 +136,37 @@ describe("NotificationBell", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Réessayer" }));
     expect(await screen.findByText("Titre 1")).toBeInTheDocument();
+  });
+
+  it("opens the screen a notification is about, and marks it read", async () => {
+    const decided = { ...make("1", false), type: "remote_decided" };
+    vi.mocked(api.fetchNotifications).mockResolvedValue(page([decided]));
+    vi.mocked(api.fetchUnreadCount).mockResolvedValue(1);
+    vi.mocked(api.markNotificationRead).mockResolvedValue(make("1", true));
+    renderBell();
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Notifications, 1 non lue/ }),
+    );
+    const link = await screen.findByRole("link", { name: /Titre 1/ });
+    expect(link).toHaveAttribute("href", "/planning");
+
+    await userEvent.click(link);
+    await waitFor(() => expect(api.markNotificationRead).toHaveBeenCalled());
+  });
+
+  it("stops pretending a read notification is clickable when it leads nowhere", async () => {
+    vi.mocked(api.fetchNotifications).mockResolvedValue(
+      page([make("1", true)]),
+    );
+    vi.mocked(api.fetchUnreadCount).mockResolvedValue(0);
+    renderBell();
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Notifications" }),
+    );
+    expect(await screen.findByText("Titre 1")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Titre 1/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Titre 1/ })).toBeNull();
   });
 });

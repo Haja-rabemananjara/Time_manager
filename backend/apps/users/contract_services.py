@@ -4,6 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
+from apps.audit.services import record
 from apps.users.models import User, WorkContract
 
 
@@ -39,7 +40,7 @@ def start_contract(*, actor, user, start_date, weekly_hours):
     contract = WorkContract.objects.create(
         user=user, start_date=start_date, weekly_hours=weekly_hours
     )
-    AuditLog.objects.create(
+    record(
         actor=actor,
         action=AuditLog.Action.USER_UPDATED,
         entity_type="WorkContract",

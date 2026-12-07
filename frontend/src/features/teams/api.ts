@@ -1,29 +1,52 @@
-import { getAccessToken } from "@/features/auth/token-storage";
-import type { Team, TeamFormValues, User } from "./schema";
+import { fetchAll } from "@/features/planning/api";
+import type { User } from "@/features/users/types";
+import { apiFetch } from "@/lib/api-client";
 
-const API_URL = import.meta.env.VITE_API_URL ?? "/api";
-const BASE_URL = `${API_URL}/v1`;
+import type { Team, TeamInput, TeamMember } from "./types";
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const token = getAccessToken();
-  const res = await fetch(`${BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...init?.headers,
-    },
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.status === 204 ? (undefined as T) : res.json();
+/** Error whose message the page can show as it is. */
+export class TeamError extends Error {}
+
+async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await apiFetch(path, init);
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    // Errors come as {"error": {"message"}} (exception handler) or {"detail"}.
+    throw new TeamError(
+      body.error?.message ?? body.detail ?? "L'opération a échoué. Réessayez.",
+    );
+  }
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
 }
 
-export const getTeams = () => request<Team[]>("/teams");
-export const getTeam = (id: string) => request<Team>(`/teams/${id}`);
-export const getUsers = () => request<User[]>("/users");
-export const createTeam = (body: TeamFormValues) =>
-  request<Team>("/teams", { method: "POST", body: JSON.stringify(body) });
-export const updateTeam = ({ id, ...body }: { id: string } & TeamFormValues) =>
-  request<Team>(`/teams/${id}`, { method: "PUT", body: JSON.stringify(body) });
+export const getTeams = () => fetchAll<Team>("/v1/teams/");
+export const getTeam = (id: string) => send<Team>(`/v1/teams/${id}/`);
+
+export const getMembers = (teamId: string) =>
+  send<TeamMember[]>(`/v1/teams/${teamId}/members/`);
+
+export const getUsers = () => fetchAll<User>("/v1/users/");
+
+export const createTeam = (input: TeamInput) =>
+  send<Team>("/v1/teams/", { method: "POST", body: JSON.stringify(input) });
+
+export const updateTeam = ({ id, ...input }: { id: string } & TeamInput) =>
+  send<Team>(`/v1/teams/${id}/`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+
 export const deleteTeam = (id: string) =>
-  request<void>(`/teams/${id}`, { method: "DELETE" });
+  send<void>(`/v1/teams/${id}/`, { method: "DELETE" });
+
+export const addMember = ({ teamId, userId }: MemberChange) =>
+  send<TeamMember>(`/v1/teams/${teamId}/members/`, {
+    method: "POST",
+    body: JSON.stringify({ user_id: userId }),
+  });
+
+export const removeMember = ({ teamId, userId }: MemberChange) =>
+  send<void>(`/v1/teams/${teamId}/members/${userId}/`, { method: "DELETE" });
+
+type MemberChange = { teamId: string; userId: string };

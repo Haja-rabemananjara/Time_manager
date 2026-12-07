@@ -7,7 +7,6 @@ import {
 
 const API_URL = import.meta.env.VITE_API_URL ?? "/api";
 
-/** Pending refresh promise, shared by all concurrent requests. */
 let refreshPromise: Promise<string | null> | null = null;
 
 function redirectToLogin(): void {
@@ -17,12 +16,10 @@ function redirectToLogin(): void {
   }
 }
 
-/** Determines whether "stay logged in" was active (tokens in localStorage). */
 function wasRemembered(): boolean {
   return localStorage.getItem("tm.refresh") !== null;
 }
 
-/** Try a refresh. Returns the new access token, or null if it fails. */
 async function refreshAccessToken(): Promise<string | null> {
   const refresh = getRefreshToken();
   if (!refresh) return null;
@@ -40,7 +37,6 @@ async function refreshAccessToken(): Promise<string | null> {
   return tokens.access;
 }
 
-/** Single entry point for all authenticated requests.*/
 export async function apiFetch(
   path: string,
   options: RequestInit = {},
@@ -56,7 +52,6 @@ export async function apiFetch(
 
   let response = await makeRequest(getAccessToken());
 
-  // Access expired : try a REFRES, shared between request concurrences.
   if (response.status === 401) {
     if (!refreshPromise) {
       refreshPromise = refreshAccessToken().finally(() => {

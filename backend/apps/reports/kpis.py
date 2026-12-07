@@ -1,22 +1,23 @@
 """Global report indicators (TM-37).
 
-Each KPI is a pure function ``(user, start, end) -> float | None``: it reads
-the database and writes nothing. ``start`` and ``end`` are local dates,
-both included. ``None`` means there isn't enough data over the period, and
-the front shows a dash.
+Each KPI has two forms. The bulk form reads a PeriodData, holding the
+clocks, schedules and contracts of a whole group, and returns a value for
+one user. The single form keeps the (user, start, end) signature and builds
+its own PeriodData. None means not enough data over the period.
 
-Adding a KPI = one function here + one line in KPI_REGISTRY. Neither the
-database nor the front needs to change.
+Adding a KPI: one bulk function, one wrapper, one line in KPI_REGISTRY.
 """
 
-from datetime import datetime, timedelta
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
 
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.absences.models import Absence
 from apps.clocks.models import Clock
-from apps.clocks.selectors import LOCAL_TZ
-from apps.reports.selectors import _period_bounds, employee_hours
+from apps.clocks.selectors import LOCAL_TZ, period_bounds, split_by_local_day
 from apps.schedules.models import Schedule
 from apps.users.models import WorkContract
 
@@ -29,26 +30,77 @@ def _percent(part, total):
     return None if total == 0 else round(100 * part / total, 1)
 
 
-def _clocks(user, start, end):
-    """Clocks over the period, minus the ones a correction replaced."""
-    lo, hi = _period_bounds(start, end)
-    return Clock.objects.filter(user=user, clock_in__gte=lo, clock_in__lt=hi).exclude(
-        status=Clock.Status.SUPERSEDED
-    )
+def _today():
+    return timezone.now().astimezone(LOCAL_TZ).date()
 
 
-def _work_schedules(user, start, end):
-    return Schedule.objects.filter(
-        user=user, date__range=(start, end), type=Schedule.Type.WORK
-    ).order_by("date", "planned_start")
+@dataclass(frozen=True)
+class PeriodData:
+    """What the KPI need about a group over one period, fetched in four queries."""
+
+    start: date
+    end: date
+    today: date
+    clocks: dict
+    schedules: dict
+    days_off: dict
+    contracts: dict
 
 
-def _days_off(user, start, end):
-    """Days with approved leave or sick time, which no KPI holds against the user."""
-    return set(
-        Schedule.objects.filter(
-            user=user, date__range=(start, end), type__in=NON_WORKING_TYPES
-        ).values_list("date", flat=True)
+def period_data(users, start, end, today=None) -> PeriodData:
+    """The four queries every KPI reads from, indexed by user.
+
+    One round trip per table whatever the group size, so global_report does
+    not grow with the team. A recorded absence is an authorised one, so its
+    days leave the hours owed; an unexplained gap has no record at all and
+    stays visible.
+    """
+    ids = [user.pk for user in users]
+    lo, hi = period_bounds(start, end)
+
+    clocks = defaultdict(list)
+    for clock in (
+        Clock.objects.filter(user_id__in=ids, clock_in__gte=lo, clock_in__lt=hi)
+        .exclude(status=Clock.Status.SUPERSEDED)
+        .order_by("clock_in")
+    ):
+        clocks[clock.user_id].append(clock)
+
+    schedules = defaultdict(list)
+    days_off = defaultdict(set)
+    for schedule in Schedule.objects.filter(user_id__in=ids, date__range=(start, end)).order_by(
+        "date", "planned_start"
+    ):
+        if schedule.type == Schedule.Type.WORK:
+            schedules[schedule.user_id].append(schedule)
+        elif schedule.type in NON_WORKING_TYPES:
+            days_off[schedule.user_id].add(schedule.date)
+
+    for absence in Absence.objects.filter(
+        user_id__in=ids, start_date__lte=end, end_date__gte=start
+    ):
+        day = max(absence.start_date, start)
+        last = min(absence.end_date, end)
+        while day <= last:
+            days_off[absence.user_id].add(day)
+            day += timedelta(days=1)
+
+    contracts = defaultdict(list)
+    for contract in (
+        WorkContract.objects.filter(user_id__in=ids, start_date__lte=end)
+        .filter(Q(end_date__isnull=True) | Q(end_date__gte=start))
+        .order_by("start_date")
+    ):
+        contracts[contract.user_id].append(contract)
+
+    return PeriodData(
+        start=start,
+        end=end,
+        today=today or _today(),
+        clocks=dict(clocks),
+        schedules=dict(schedules),
+        days_off=dict(days_off),
+        contracts=dict(contracts),
     )
 
 
@@ -59,55 +111,64 @@ def _planned_interval(schedule):
     )
 
 
-def punctuality_rate(user, start, end):
-    """% of planned days where the first arrival lands within 10 min of the start.
-
-    Only days both planned and clocked count: a day with no clock at all is
-    a completeness problem, not a punctuality one.
-    """
+def _first_arrivals(data, user):
+    """Earliest local clock-in of each day."""
     first_arrival = {}
-    for clock in _clocks(user, start, end):
+    for clock in data.clocks.get(user.pk, ()):
         local_in = clock.clock_in.astimezone(LOCAL_TZ)
         day = local_in.date()
         if day not in first_arrival or local_in < first_arrival[day]:
             first_arrival[day] = local_in
+    return first_arrival
 
-    window = timedelta(minutes=PUNCTUALITY_WINDOW_MIN)
-    on_time = counted = 0
+
+def _planned_and_clocked(data, user):
+    """One (planned start, first arrival) pair per day both planned and clocked.
+
+    A day with no clock is a completeness problem, not a punctuality one, so
+    it never reaches this list.
+    """
+    first_arrival = _first_arrivals(data, user)
+    pairs = []
     seen_days = set()
-    for schedule in _work_schedules(user, start, end):
+    for schedule in data.schedules.get(user.pk, ()):
         arrival = first_arrival.get(schedule.date)
         if arrival is None or schedule.date in seen_days:
             continue
         seen_days.add(schedule.date)
-        counted += 1
         planned_start, _ = _planned_interval(schedule)
-        if abs(arrival - planned_start) <= window:
-            on_time += 1
-    return _percent(on_time, counted)
+        pairs.append((planned_start, arrival))
+    return pairs
 
 
-def completeness_rate(user, start, end, today=None):
-    """% of planned work days with both a clock-in and a clock-out.
+def _offsets(data, user):
+    """Minutes between the first arrival and the planned start. Negative = early."""
+    return [
+        round((arrival - planned_start).total_seconds() / 60)
+        for planned_start, arrival in _planned_and_clocked(data, user)
+    ]
 
-    The denominator is the planned days, not the days that happen to have a
-    clock: a day someone forgot entirely counts as incomplete instead of
-    disappearing from the ratio.
-    """
-    if today is None:
-        today = timezone.now().astimezone(LOCAL_TZ).date()
 
-    days_off = _days_off(user, start, end)
+def _punctuality(data, user):
+    window = timedelta(minutes=PUNCTUALITY_WINDOW_MIN)
+    pairs = _planned_and_clocked(data, user)
+    on_time = sum(abs(arrival - planned_start) <= window for planned_start, arrival in pairs)
+    return _percent(on_time, len(pairs))
+
+
+def _completeness(data, user):
+    """The denominator is the planned days, not the days that happen to have a clock."""
+    days_off = data.days_off.get(user.pk, set())
     planned_days = {
         schedule.date
-        for schedule in _work_schedules(user, start, end)
-        if schedule.date < today and schedule.date not in days_off
+        for schedule in data.schedules.get(user.pk, ())
+        if schedule.date < data.today and schedule.date not in days_off
     }
     if not planned_days:
         return None
 
     complete_by_day = {}
-    for clock in _clocks(user, start, end):
+    for clock in data.clocks.get(user.pk, ()):
         day = clock.clock_in.astimezone(LOCAL_TZ).date()
         if day not in planned_days:
             continue
@@ -120,23 +181,46 @@ def completeness_rate(user, start, end, today=None):
     return _percent(sum(complete_by_day.values()), len(complete_by_day))
 
 
-def _contract_hours(user, start, end):
-    """Hours owed over the period, Monday to Friday, minus approved time off.
+def daily_hours(data, user):
+    """Hours worked per local day inside the period, rounded day by day.
 
-    None when no contract covers the period.
+    A night shift pays its hours to each day it covers, and what spills past
+    the last day of the period belongs to the next one.
     """
-    contracts = list(
-        WorkContract.objects.filter(user=user, start_date__lte=end)
-        .filter(Q(end_date__isnull=True) | Q(end_date__gte=start))
-        .order_by("start_date")
-    )
+    totals = {}
+    for clock in data.clocks.get(user.pk, ()):
+        if clock.status != Clock.Status.ACTIVE or clock.clock_out is None:
+            continue
+        local_in = clock.clock_in.astimezone(LOCAL_TZ)
+        local_out = clock.clock_out.astimezone(LOCAL_TZ)
+        for day, hours in split_by_local_day(local_in, local_out):
+            totals[day] = totals.get(day, 0.0) + hours
+    return {
+        day: round(hours, 2)
+        for day, hours in sorted(totals.items())
+        if data.start <= day <= data.end
+    }
+
+
+def _worked_hours(data, user):
+    return round(sum(daily_hours(data, user).values()), 2)
+
+
+def _contract_hours(data, user):
+    """Hours owed so far: elapsed workdays of the period, minus approved time off.
+
+    A day that has not happened owes nothing, and neither does the day in
+    progress. Same cut-off as _completeness. Without it, a balance read on
+    Wednesday counts Thursday and Friday as missing hours.
+    """
+    contracts = data.contracts.get(user.pk, ())
     if not contracts:
         return None
-    days_off = _days_off(user, start, end)
+    days_off = data.days_off.get(user.pk, set())
     due = 0.0
-    day = start
-    while day <= end:
-        if day.weekday() < WORKDAYS_PER_WEEK and day not in days_off:
+    day = data.start
+    while day <= data.end:
+        if day < data.today and day.weekday() < WORKDAYS_PER_WEEK and day not in days_off:
             for contract in contracts:
                 if contract.start_date <= day and (
                     contract.end_date is None or day <= contract.end_date
@@ -147,41 +231,90 @@ def _contract_hours(user, start, end):
     return due
 
 
-def hours_balance(user, start, end):
-    """Hours actually worked minus hours owed by contract, in hours."""
-    due = _contract_hours(user, start, end)
+def _hours_balance(data, user):
+    due = _contract_hours(data, user)
     if due is None:
         return None
-    worked = employee_hours(user, start, end)["total_hours"]
-    return round(worked - due, 1)
+    return round(_worked_hours(data, user) - due, 1)
 
 
-def planning_compliance(user, start, end):
+def _clocks_by_day(clocks):
+    """Closed clocks indexed by every local day they span."""
+    index = defaultdict(list)
+    for clock in clocks:
+        if clock.status != Clock.Status.ACTIVE or clock.clock_out is None:
+            continue
+        local_in = clock.clock_in.astimezone(LOCAL_TZ)
+        local_out = clock.clock_out.astimezone(LOCAL_TZ)
+        for day, _ in split_by_local_day(local_in, local_out):
+            index[day].append(clock)
+    return index
+
+
+def _planning_compliance(data, user):
     """% of planned hours actually worked inside the planned slot."""
-    schedules = list(_work_schedules(user, start, end))
-    intervals = [_planned_interval(schedule) for schedule in schedules]
+    intervals = [_planned_interval(schedule) for schedule in data.schedules.get(user.pk, ())]
     planned = sum((end_at - start_at).total_seconds() for start_at, end_at in intervals)
     if planned == 0:
         return None
 
-    clocks = list(
-        _clocks(user, start, end).filter(status=Clock.Status.ACTIVE, clock_out__isnull=False)
-    )
+    by_day = _clocks_by_day(data.clocks.get(user.pk, ()))
     inside = 0.0
     for start_at, end_at in intervals:
-        for clock in clocks:
+        for clock in by_day.get(start_at.date(), ()):
             overlap = min(end_at, clock.clock_out) - max(start_at, clock.clock_in)
             if overlap > timedelta(0):
                 inside += overlap.total_seconds()
     return min(_percent(inside, planned), 100.0)
 
 
+def late_count(data, user):
+    """Days where the first arrival comes after the planned start plus the tolerance."""
+    return sum(offset > PUNCTUALITY_WINDOW_MIN for offset in _offsets(data, user))
+
+
+def punctuality_rate(user, start, end):
+    """% of planned days where the first arrival lands within 10 min of the start."""
+    return _punctuality(period_data([user], start, end), user)
+
+
+def completeness_rate(user, start, end, today=None):
+    """% of planned work days with both a clock-in and a clock-out."""
+    return _completeness(period_data([user], start, end, today), user)
+
+
+def hours_balance(user, start, end):
+    """Hours actually worked minus hours owed by contract, in hours."""
+    return _hours_balance(period_data([user], start, end), user)
+
+
+def planning_compliance(user, start, end):
+    """% of planned hours actually worked inside the planned slot."""
+    return _planning_compliance(period_data([user], start, end), user)
+
+
 KPI_REGISTRY = {
-    "punctuality": {"fn": punctuality_rate, "label": "Taux de ponctualité", "unit": "%"},
-    "completeness": {"fn": completeness_rate, "label": "Complétude pointages", "unit": "%"},
-    "hours_balance": {"fn": hours_balance, "label": "Balance heures", "unit": "h"},
+    "punctuality": {
+        "fn": punctuality_rate,
+        "bulk": _punctuality,
+        "label": "Taux de ponctualité",
+        "unit": "%",
+    },
+    "completeness": {
+        "fn": completeness_rate,
+        "bulk": _completeness,
+        "label": "Complétude pointages",
+        "unit": "%",
+    },
+    "hours_balance": {
+        "fn": hours_balance,
+        "bulk": _hours_balance,
+        "label": "Balance heures",
+        "unit": "h",
+    },
     "planning_compliance": {
         "fn": planning_compliance,
+        "bulk": _planning_compliance,
         "label": "Respect du planning",
         "unit": "%",
     },
@@ -214,10 +347,14 @@ def global_report(users, start, end):
     users = list(users)
     previous_end = start - timedelta(days=1)
     previous_start = previous_end - (end - start)
+    today = _today()
+    current = period_data(users, start, end, today)
+    earlier = period_data(users, previous_start, previous_end, today)
+
     kpis = []
     for key, kpi in KPI_REGISTRY.items():
-        value = _mean(kpi["fn"](user, start, end) for user in users)
-        previous = _mean(kpi["fn"](user, previous_start, previous_end) for user in users)
+        value = _mean(kpi["bulk"](current, user) for user in users)
+        previous = _mean(kpi["bulk"](earlier, user) for user in users)
         kpis.append(
             {
                 "key": key,
@@ -228,3 +365,26 @@ def global_report(users, start, end):
             }
         )
     return kpis
+
+
+ARRIVAL_BUCKET_MIN = 5
+ARRIVAL_RANGE_MIN = 30
+
+
+def arrivals_histogram(users, start, end):
+    """Arrivals grouped by 5-minute gap to the planned start, clamped to ±30 min."""
+    users = list(users)
+    data = period_data(users, start, end)
+    offsets = [offset for user in users for offset in _offsets(data, user)]
+    counts = {
+        bucket: 0 for bucket in range(-ARRIVAL_RANGE_MIN, ARRIVAL_RANGE_MIN + 1, ARRIVAL_BUCKET_MIN)
+    }
+    for offset in offsets:
+        clamped = max(-ARRIVAL_RANGE_MIN, min(ARRIVAL_RANGE_MIN, offset))
+        counts[clamped // ARRIVAL_BUCKET_MIN * ARRIVAL_BUCKET_MIN] += 1
+    return {
+        "tolerance": PUNCTUALITY_WINDOW_MIN,
+        "total": len(offsets),
+        "late": sum(1 for offset in offsets if offset > PUNCTUALITY_WINDOW_MIN),
+        "buckets": [{"offset": bucket, "count": count} for bucket, count in counts.items()],
+    }

@@ -43,7 +43,6 @@ import type { UserFormValues } from "./schemas";
 import {
   DEFAULT_SORT,
   nextSort,
-  sortUsers,
   toOrdering,
   type Sort,
   type SortKey,
@@ -65,20 +64,11 @@ const ROLE_FILTERS: { value: RoleFilter; label: string }[] = [
   { value: "employee", label: "Employés" },
 ];
 
-function StatTile({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: number;
-  hint?: string;
-}) {
+function StatTile({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4 shadow-soft sm:p-5">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
-      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -91,7 +81,12 @@ export function UsersPage() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
-  const { state, reload } = useUsers(page, toOrdering(sort));
+  const { state, reload } = useUsers(
+    page,
+    toOrdering(sort),
+    search,
+    roleFilter,
+  );
   const actions = useUserActions();
 
   const [formOpen, setFormOpen] = useState(false);
@@ -103,35 +98,23 @@ export function UsersPage() {
     [state],
   );
 
-  const users = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    const matching = loaded.filter(
-      (user) =>
-        (roleFilter === "all" || user.role === roleFilter) &&
-        (!query ||
-          `${fullName(user)} ${user.email}`.toLowerCase().includes(query)),
-    );
-    return sortUsers(matching, sort);
-  }, [loaded, search, roleFilter, sort]);
+  const users = loaded;
 
-  const roleCounts = useMemo(() => {
-    const counts: Record<RoleFilter, number> = {
-      all: loaded.length,
-      admin: 0,
-      manager: 0,
-      employee: 0,
-    };
-    for (const user of loaded) counts[user.role] += 1;
-    return counts;
-  }, [loaded]);
+  const counts = state.status === "ready" ? state.page.counts : null;
+  const byRole = counts?.by_role;
+  const roleCounts: Record<RoleFilter, number> = {
+    all: byRole ? byRole.admin + byRole.manager + byRole.employee : 0,
+    admin: byRole?.admin ?? 0,
+    manager: byRole?.manager ?? 0,
+    employee: byRole?.employee ?? 0,
+  };
 
-  const activeCount = loaded.filter((user) => user.is_active).length;
   const isFiltered = Boolean(search.trim()) || roleFilter !== "all";
-  // Counters cover the loaded page only (25 accounts at most).
-  const partial =
-    state.status === "ready" && state.page.count > loaded.length
-      ? "Sur cette page"
-      : undefined;
+
+  function narrow(apply: () => void) {
+    apply();
+    setPage(1);
+  }
 
   function changeSort(column: SortKey) {
     setSort((current) => nextSort(current, column));
@@ -154,15 +137,17 @@ export function UsersPage() {
   }
 
   async function saveUser(values: UserFormValues) {
+    const { password, ...details } = values;
     if (editing) {
-      const { email: _email, ...changes } = values;
+      const { email: _email, ...changes } = details;
       void _email;
       if (!isAdmin) delete (changes as Partial<UserFormValues>).role;
       await actions.updateUser(editing.id, changes);
       toast.success(`${values.first_name} ${values.last_name} a été modifié.`);
     } else {
+      const payload = password ? { ...details, password } : details;
       await actions.createUser(
-        isAdmin ? values : { ...values, role: "employee" },
+        isAdmin ? payload : { ...payload, role: "employee" },
       );
       toast.success(`${values.first_name} ${values.last_name} a été ajouté.`);
     }
@@ -209,20 +194,12 @@ export function UsersPage() {
         </Button>
       </header>
 
-      {state.status === "ready" && (
+      {counts && (
         <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <StatTile label="Utilisateurs" value={state.page.count} />
-          <StatTile label="Actifs" value={activeCount} hint={partial} />
-          <StatTile
-            label="Comptes désactivés"
-            value={loaded.length - activeCount}
-            hint={partial}
-          />
-          <StatTile
-            label="Managers"
-            value={roleCounts.manager}
-            hint={partial}
-          />
+          <StatTile label="Utilisateurs" value={counts.total} />
+          <StatTile label="Actifs" value={counts.active} />
+          <StatTile label="Comptes désactivés" value={counts.inactive} />
+          <StatTile label="Managers" value={counts.by_role.manager} />
         </div>
       )}
 
@@ -239,7 +216,7 @@ export function UsersPage() {
               placeholder="Rechercher par nom ou e-mail"
               className="pl-9"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => narrow(() => setSearch(event.target.value))}
             />
           </div>
           {state.status === "ready" && (
@@ -255,7 +232,7 @@ export function UsersPage() {
                     key={value}
                     type="button"
                     aria-pressed={selected}
-                    onClick={() => setRoleFilter(value)}
+                    onClick={() => narrow(() => setRoleFilter(value))}
                     className={
                       selected
                         ? "inline-flex h-8 items-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring bg-foreground px-3 text-sm font-medium text-background"

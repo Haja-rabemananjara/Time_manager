@@ -7,6 +7,7 @@ import type { User } from "../types";
 
 /** Field errors sent back by Django REST Framework, e.g. { email: ["..."] }. */
 export type FieldErrors = Partial<Record<keyof UserFormValues, string>>;
+type NewUserValues = Omit<UserFormValues, "password"> & { password?: string };
 
 export class ApiError extends Error {
   fields: FieldErrors;
@@ -30,15 +31,22 @@ async function send(path: string, method: string, body?: unknown) {
   if (response.status === 400) {
     const data = (await response.json().catch(() => ({}))) as Record<
       string,
-      string[] | string
+      unknown
     >;
     const fields: FieldErrors = {};
+    let message = "Certains champs sont à corriger.";
     for (const [key, value] of Object.entries(data)) {
-      fields[key as keyof UserFormValues] = Array.isArray(value)
-        ? value[0]
-        : value;
+      if (key === "error") {
+        // Shape sent by core.exceptions: { error: { code, message } }.
+        const detail = (value as { message?: unknown } | null)?.message;
+        if (typeof detail === "string" && detail) message = detail;
+        continue;
+      }
+      fields[key as keyof UserFormValues] = String(
+        Array.isArray(value) ? value[0] : value,
+      );
     }
-    throw new ApiError("Certains champs sont à corriger.", fields);
+    throw new ApiError(message, fields);
   }
   throw new ApiError("Le serveur n'a pas pu enregistrer. Réessayez.");
 }
@@ -58,7 +66,7 @@ export function useUserActions() {
 
   return {
     isPending,
-    createUser: (values: UserFormValues) =>
+    createUser: (values: NewUserValues) =>
       run(() => send("/v1/users/", "POST", values)),
     updateUser: (id: string, values: Partial<UserFormValues>) =>
       run(() => send(`/v1/users/${id}/`, "PATCH", values)),

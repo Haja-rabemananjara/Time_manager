@@ -15,7 +15,7 @@ import { ROLE_LABELS, type TokenClaims } from "@/features/auth/jwt";
 
 import { initialsFromEmail } from "./nav-config";
 import { NotificationBell } from "./notifications/NotificationBell";
-
+import { PushToggle } from "@/features/push/PushToggle";
 type AppTopbarProps = {
   title: string;
   user: TokenClaims;
@@ -41,7 +41,7 @@ export function AppTopbar({ title, user, onOpenMenu }: AppTopbarProps) {
 
       <div className="ml-auto flex items-center gap-2">
         <NotificationBell />
-
+        <PushToggle />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button

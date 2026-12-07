@@ -1,3 +1,5 @@
+name: tm-local-dev
+
 services:
   db:
     image: postgres:16-alpine
@@ -25,6 +27,18 @@ services:
       - "1025:1025" 
     networks:
       - default
+
+  redis:
+    image: redis:7-alpine
+    container_name: tm-redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   pg_data:

@@ -1,9 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Trash2Icon } from "lucide-react";
+import { CalendarDaysIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { fr } from "react-day-picker/locale";
 import { Controller, useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
 import {
   Dialog,
   DialogContent,
@@ -15,12 +17,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+
+import { toDateKey } from "@/features/dashboard/format";
 
 import { SlotError } from "../api";
 import { slotFormSchema, type SlotFormValues } from "../schemas";
@@ -50,6 +59,14 @@ type SlotDialogProps = {
   onDelete: (slot: Schedule) => void;
   isPending: boolean;
 };
+
+const longDate = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
 function defaultsFor(target: SlotTarget | null): SlotFormValues {
   if (target?.kind === "edit") {
@@ -82,6 +99,7 @@ export function SlotDialog({
 }: SlotDialogProps) {
   const [formError, setFormError] = useState<string | null>(null);
   const [pickedId, setPickedId] = useState("");
+  const [dateOpen, setDateOpen] = useState(false);
   const {
     register,
     control,
@@ -171,13 +189,48 @@ export function SlotDialog({
           )}
 
           <div className="col-span-2 space-y-1.5">
-            <Label htmlFor="slot-date">Date</Label>
-            <Input
-              id="slot-date"
-              type="date"
-              aria-invalid={Boolean(errors.date)}
-              aria-describedby={errors.date ? "slot-date-error" : undefined}
-              {...register("date")}
+            <Label id="slot-date-label" htmlFor="slot-date">
+              Date
+            </Label>
+            <Controller
+              control={control}
+              name="date"
+              render={({ field }) => (
+                <Popover open={dateOpen} onOpenChange={setDateOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      id="slot-date"
+                      type="button"
+                      variant="outline"
+                      className="w-full justify-start font-normal first-letter:uppercase"
+                      aria-labelledby="slot-date-label slot-date"
+                      aria-invalid={Boolean(errors.date)}
+                      aria-describedby={
+                        errors.date ? "slot-date-error" : undefined
+                      }
+                    >
+                      <CalendarDaysIcon aria-hidden />
+                      {field.value ? longDate(field.value) : "Choisir une date"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="single"
+                      locale={fr}
+                      autoFocus
+                      selected={
+                        field.value
+                          ? new Date(`${field.value}T00:00:00`)
+                          : undefined
+                      }
+                      onSelect={(picked) => {
+                        field.onChange(picked ? toDateKey(picked) : "");
+                        setDateOpen(false);
+                      }}
+                    />
+                  </PopoverContent>
+                </Popover>
+              )}
             />
             {errorText("date")}
           </div>
@@ -186,8 +239,11 @@ export function SlotDialog({
             <Label htmlFor="slot-start">Début</Label>
             <Input
               id="slot-start"
-              type="time"
-              step={300}
+              type="text"
+              inputMode="numeric"
+              placeholder="09:00"
+              maxLength={5}
+              autoComplete="off"
               aria-invalid={Boolean(errors.planned_start)}
               aria-describedby={
                 errors.planned_start ? "slot-planned_start-error" : undefined
@@ -201,8 +257,11 @@ export function SlotDialog({
             <Label htmlFor="slot-end">Fin</Label>
             <Input
               id="slot-end"
-              type="time"
-              step={300}
+              type="text"
+              inputMode="numeric"
+              placeholder="09:00"
+              maxLength={5}
+              autoComplete="off"
               aria-invalid={Boolean(errors.planned_end)}
               aria-describedby={
                 errors.planned_end ? "slot-planned_end-error" : undefined

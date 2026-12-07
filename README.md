@@ -45,6 +45,7 @@ Employees clock in/out and track their hours. Managers supervise teams through K
 | **Argon2**                | OWASP-recommended password hashing, GPU/ASIC resistant                                                                   |
 | **drf-spectacular**       | Auto-generated OpenAPI schema + Swagger UI at `/api/docs`                                                                |
 | **django-ratelimit**      | Brute-force protection on login (5/10 min) and clock endpoints (10/min)                                                  |
+| **Redis**                 | Shared cache: rate limit counters must be the same across Gunicorn workers                                               |
 
 ### Frontend
 
@@ -65,43 +66,91 @@ Employees clock in/out and track their hours. Managers supervise teams through K
 | GitHub Actions + GHCR               | CI pipeline + container registry with SemVer tags           |
 | Ruff / ESLint / Prettier            | Linting + formatting (Python + TypeScript)                  |
 | pytest-django (100%) / Vitest (80%) | Test coverage thresholds                                    |
-| Trivy / gitleaks / commitlint       | Security scan, secret detection, commit message enforcement |
+| pip-audit / npm audit               | Dependency vulnerability scan, blocking on high severity    |
+| Trivy                               | Container image scan (HIGH/CRITICAL, fixable only)          |
+| gitleaks                            | Secret detection across the full git history                |
+| commitlint / pre-commit             | Commit message and formatting enforcement before push       |
+| Mailjet                             | Production SMTP provider (free tier: 6 000 mails/month)     |
 
 ---
 
 ## Getting Started
 
-### With Docker (recommended)
+### Development (recommended)
+
+The dependencies run in Docker, the two servers run on your machine with hot
+reload.
 
 ```bash
 git clone https://github.com/<org>/Time_Manager.git
 cd Time_Manager
+cp .env.example .env
+
+# 1. Dependencies: PostgreSQL, Redis, MailHog
+docker compose -f docker-compose.dev.yml up -d
+
+# 2. Backend
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements/dev.txt
+python manage.py migrate        # creates the tables
+python manage.py seed_demo      # demo accounts and data
+python manage.py runserver      # http://localhost:8000
+
+# 3. Frontend, in another terminal
+cd frontend
+npm install
+npm run dev                     # http://localhost:5173
+```
+
+`migrate` is not optional on a fresh database: `seed_demo` only inserts rows,
+it does not create the tables. Skipping it fails with
+`relation "users_user" does not exist`.
+
+| Service              | URL                            |
+| -------------------- | ------------------------------ |
+| Frontend             | <http://localhost:5173>          |
+| API                  | <http://localhost:8000/api/v1/>  |
+| Swagger docs         | <http://localhost:8000/api/docs> |
+| MailHog (dev emails) | <http://localhost:8025>          |
+
+The frontend calls `/api` on its own origin and Vite forwards it to the
+backend, the same way nginx does in production. Both ends are set in
+`frontend/.env.local`:
+
+```
+VITE_API_URL=/api
+VITE_PROXY_TARGET=http://localhost:8000
+```
+
+#### Demo accounts
+
+Password for every account: `Demo-PrimeBank-2026`
+
+| Account                                  | Role     | What it shows                          |
+| ---------------------------------------- | -------- | -------------------------------------- |
+| `manager.it.001@demoprimebank.test`      | Manager  | A 19-member team, dashboards and KPIs  |
+| `user.demo.001` … `009@demoprimebank.test` | Employee | One case each: late arrivals, remote work, long absence, no schedule, overtime |
+
+`seed_demo` prints the full list and what each account demonstrates. Useful
+options: `--reset` wipes the demo data first, `--users 120` changes the
+headcount. Development only: the command refuses to run with `DEBUG=False`.
+
+### Full stack in Docker
+
+Everything in containers behind nginx, on a single port:
+
+```bash
 cp .env.example .env
 docker compose up --build
 ```
 
 | Service              | URL                       |
 | -------------------- | ------------------------- |
-| Frontend             | http://localhost          |
-| API                  | http://localhost/api/v1/  |
-| Swagger docs         | http://localhost/api/docs |
-| MailHog (dev emails) | http://localhost:8025     |
-
-### Local development (without Docker)
-
-```bash
-# Backend
-cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements/dev.txt
-python manage.py migrate
-python manage.py runserver
-
-# Frontend
-cd frontend
-npm install
-npm run dev
-```
+| Frontend             | <http://localhost>          |
+| API                  | <http://localhost/api/v1/>  |
+| Swagger docs         | <http://localhost/api/docs> |
+| MailHog (dev emails) | <http://localhost:8025>     |
 
 ---
 
@@ -112,30 +161,74 @@ npm run dev
 - Docker and Docker Compose v2+
 - A `.env` file at the project root (see `.env.example`)
 
-### Development (database only)
+### Three compose files
 
-Start PostgreSQL locally to code with `runserver` and `npm run dev`:
+| File | Project | What it runs |
+| --- | --- | --- |
+| `docker-compose.dev.yml` | `tm-local-dev` | Dependencies only: PostgreSQL, Redis, MailHog |
+| `docker-compose.yml` | `tm-local` | The whole stack, locally |
+| `docker-compose.prod.yml` | `tm-prod` | Production |
+
+Each file names its own project, so the three stacks never share a volume.
+
+### Development
+
+Start the dependencies, then run the servers on your machine with hot reload:
 
 ```bash
 docker compose -f docker-compose.dev.yml up -d
-```
-
-Then in separate terminals:
-
-```bash
 cd backend && python manage.py runserver
 cd frontend && npm run dev
 ```
 
-### Full stack
-
-Build and start all services (db, backend, frontend, mailhog, nginx):
+### Full stack, locally
 
 ```bash
 docker compose up --build -d
 ```
 
-The app is available at `http://localhost` (port 80).
+Available at `http://localhost`. Emails are captured by MailHog on
+`http://localhost:8025` — nothing leaves the machine.
+
+Rebuilding the backend recreates its container; nginx re-resolves the new
+address on its own, so there is nothing else to restart.
+
+### Production
+
+```bash
+cp .env.prod.example .env.prod 
+docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
+```
+
+`.env.prod` is never committed. Generate a fresh secret key for it:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(64))"
+```
+
+What differs from the local stack:
+
+- **PgBouncer** sits between Django and PostgreSQL. Gunicorn runs 2×CPU+1
+  workers with 4 threads each, which can ask for more connections than
+  PostgreSQL accepts; PgBouncer multiplexes them onto a pool of 20.
+- **An `init` service** migrates the database and collects the static files,
+  then exits. The backend only starts once it has succeeded, so several
+  replicas can never migrate at the same time.
+- **Static files are served by nginx** from a shared volume, not by Gunicorn.
+- **Mailjet** replaces MailHog. The sender address must be verified in
+  Mailjet, or every send is rejected.
+
+TLS is terminated upstream, by the cloud load balancer, so no certificate
+lives in Compose and nginx serves plain HTTP on port 80.
+
+### Emails
+
+Development emails are captured by MailHog — nothing leaves the machine.
+Open <http://localhost:8025> to read them.
+
+Production uses Mailjet. The variables are documented (commented out) in
+`.env.example`; the sender address must be verified in Mailjet or every
+send is rejected.
 
 ### Migrations
 
@@ -178,15 +271,25 @@ docker compose build backend
 
 ### Services
 
-| Service  | Internal port | Description              |
-|----------|---------------|--------------------------|
-| nginx    | 80 (exposed)  | Reverse proxy            |
-| backend  | 8000          | Django + Gunicorn        |
+| Service  | Internal port | Description                |
+|----------|---------------|----------------------------|
+| nginx    | 80 (exposed)  | Reverse proxy              |
+| backend  | 8000          | Django + Gunicorn          |
 | frontend | 8080          | React (nginx-unprivileged) |
-| db       | 5432          | PostgreSQL 16            |
-| mailhog  | 8025 (exposed)| Email testing UI         |
+| db       | 5432          | PostgreSQL 16              |
+| mailhog  | 8025 (exposed)| Email testing UI           |
+| redis    | 6379          | Shared cache (rate limits) |
 
 ---
+
+## Audit log
+
+Sensitive actions (role changes, account and team changes, failed logins...)
+are recorded in an append-only log: lines can be read, never edited or deleted.
+Admins read it on the audit screen, <http://localhost:5173/audit> in
+development, from the sidebar. Lines come newest first, in Paris time, and can
+be filtered by actor, action type and period; click a line to see its JSON
+payload. The API behind it is `GET /api/v1/audit`, documented in Swagger.
 
 ## Project Structure
 
@@ -199,6 +302,20 @@ docker compose build backend
 ## API Documentation
 
 > _Available at `/api/docs` when the backend is running._
+
+---
+
+### Demo data
+
+```bash
+python manage.py seed_demo --reset --users 120
+```
+
+Creates accounts on `@demoprimebank.test`, password `Demo-PrimeBank-2026`.
+Every employee gets a realistic profile (regular, late, remote, part time,
+long absence…), so the KPIs and manager alerts have something to show.
+The command prints the nine demo accounts and what each one demonstrates.
+Development only: it refuses to run with `DEBUG=False`.
 
 ---
 
@@ -228,3 +345,7 @@ The frontend follows [UI_GUIDELINES.md](./UI_GUIDELINES.md) - palette, typograph
 ## License
 
 Academic project
+
+### Accessibility and dark patterns
+
+Every front-end PR ticks the checklist of the PR template. Accessibility rules and the dark patterns list are in [docs/UI_GUIDELINES.md](docs/UI_GUIDELINES.md) (sections 8 and 9). Each main page has an axe test (`*.a11y.test.tsx`) that runs in CI and blocks the PR on a violation.

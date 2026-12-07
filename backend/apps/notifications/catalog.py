@@ -34,6 +34,19 @@ MESSAGES = {
         "title": "Changement d'équipe",
         "body": "Vous avez été rattaché(e) à l'équipe {team_name}.",
     },
+    Type.REMOTE_REQUESTED: {
+        "title": "Nouvelle demande de télétravail",
+        "body": "{employee_name} demande à télétravailler le {date}.",
+    },
+    Type.REMOTE_DECIDED: {
+        "title": "Votre demande de télétravail a été traitée",
+        "body": "Votre demande pour le {date} a été {decision}.",
+    },
+}
+
+DECISION_LABELS = {
+    "approved": "approuvée",
+    "rejected": "refusée",
 }
 
 
@@ -47,9 +60,12 @@ def render_message(type, payload: dict) -> tuple[str, str]:
     template = MESSAGES.get(type)
     if template is None:
         raise ValueError(f"No message catalog entry for notification type '{type}'.")
+    context = {**payload}
+    if "decision" in context:
+        context["decision"] = DECISION_LABELS.get(context["decision"], context["decision"])
     try:
-        title = template["title"].format(**payload)
-        body = template["body"].format(**payload)
+        title = template["title"].format(**context)
+        body = template["body"].format(**context)
     except KeyError as exc:
         raise ValueError(f"Missing payload key {exc} for notification type '{type}'.") from exc
     return title, body

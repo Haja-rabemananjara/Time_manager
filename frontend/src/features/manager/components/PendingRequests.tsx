@@ -1,7 +1,12 @@
+import { useState } from "react";
+import { toast } from "sonner";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Schedule } from "@/features/planning/types";
 
+import { DecisionError } from "../api";
+import { useDecideRemote } from "../hooks";
 import { fullName, initials } from "../insights";
 
 const day = (iso: string) =>
@@ -11,8 +16,49 @@ const day = (iso: string) =>
     month: "long",
   });
 
-/** Remote-work days waiting for an answer. Answering needs a backend route. */
+const hhmm = (time: string) => time.slice(0, 5);
+
+type Decision = "approved" | "rejected";
+type DayGroup = { date: string; slots: Schedule[] };
+type PersonGroup = {
+  user: Schedule["user"];
+  days: DayGroup[];
+  all: Schedule[];
+};
+
+/** One block per person, one line per day: a day can hold several slots. */
+function groupByPerson(requests: Schedule[]): PersonGroup[] {
+  const people = new Map<string, PersonGroup>();
+  for (const request of requests) {
+    const person = people.get(request.user.id) ?? {
+      user: request.user,
+      days: [],
+      all: [],
+    };
+    const existing = person.days.find((entry) => entry.date === request.date);
+    if (existing) existing.slots.push(request);
+    else person.days.push({ date: request.date, slots: [request] });
+    person.all.push(request);
+    people.set(request.user.id, person);
+  }
+  return [...people.values()];
+}
+
+/** "09:00 - 17:00" over every slot of the day. */
+function span(slots: Schedule[]): string {
+  const start = slots.map((slot) => slot.planned_start).sort()[0];
+  const end = slots
+    .map((slot) => slot.planned_end)
+    .sort()
+    .at(-1) as string;
+  return `${hhmm(start)} - ${hhmm(end)}`;
+}
+
+/** Remote-work days waiting for the manager's answer. */
 export function PendingRequests({ requests }: { requests: Schedule[] }) {
+  const decide = useDecideRemote();
+  const [busy, setBusy] = useState<string | null>(null);
+
   if (requests.length === 0) {
     return (
       <p className="py-6 text-center text-sm text-muted-foreground">
@@ -21,48 +67,126 @@ export function PendingRequests({ requests }: { requests: Schedule[] }) {
     );
   }
 
+  const answer = async (
+    key: string,
+    slots: Schedule[],
+    status: Decision,
+    name: string,
+  ) => {
+    setBusy(key);
+    const results = await Promise.allSettled(
+      slots.map((slot) => decide.mutateAsync({ id: slot.id, status })),
+    );
+    setBusy(null);
+    const failed = results.filter((result) => result.status === "rejected");
+    if (failed.length === 0) {
+      toast.success(
+        `Télétravail ${status === "approved" ? "accepté" : "refusé"} pour ${name}`,
+      );
+      return;
+    }
+    const first = failed[0].reason;
+    toast.error(
+      first instanceof DecisionError
+        ? first.message
+        : "La décision n'a pas pu être enregistrée. Réessayez.",
+    );
+  };
+
   return (
     <ul className="space-y-3">
-      {requests.map((request) => (
-        <li key={request.id} className="rounded-lg border border-border p-4">
-          <div className="flex items-start gap-3">
-            <span
-              aria-hidden
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
-            >
-              {initials(request.user)}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-medium">{fullName(request.user)}</p>
-                <Badge className="bg-info-soft text-info">Télétravail</Badge>
+      {groupByPerson(requests).map(({ user, days, all }) => {
+        const name = fullName(user);
+        const several = days.length > 1;
+        return (
+          <li key={user.id} className="rounded-lg border border-border p-4">
+            <div className="flex items-start gap-3">
+              <span
+                aria-hidden
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
+              >
+                {initials(user)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-medium">{name}</p>
+                  <Badge className="bg-info-soft text-info">Télétravail</Badge>
+                  {several && (
+                    <span className="text-xs text-muted-foreground">
+                      {days.length} jours
+                    </span>
+                  )}
+                </div>
+                <ul className="mt-1 space-y-2">
+                  {days.map(({ date, slots }) => (
+                    <li
+                      key={date}
+                      className="flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <p className="text-sm first-letter:uppercase">
+                        {day(date)} : journée à distance, {span(slots)}
+                      </p>
+                      {several && (
+                        <span className="flex gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={busy !== null}
+                            aria-label={`Refuser le télétravail de ${name}, ${day(date)}`}
+                            onClick={() =>
+                              answer(date, slots, "rejected", name)
+                            }
+                          >
+                            Refuser
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={busy !== null}
+                            aria-label={`Accepter le télétravail de ${name}, ${day(date)}`}
+                            onClick={() =>
+                              answer(date, slots, "approved", name)
+                            }
+                          >
+                            Accepter
+                          </Button>
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <p className="mt-1 text-sm first-letter:uppercase">
-                {day(request.date)} : journée à distance,{" "}
-                {request.planned_start.slice(0, 5)} -{" "}
-                {request.planned_end.slice(0, 5)}
-              </p>
             </div>
-          </div>
-          <div className="mt-3 flex justify-end gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled
-              title="La validation arrive avec la route backend dédiée."
-            >
-              Refuser
-            </Button>
-            <Button
-              size="sm"
-              disabled
-              title="La validation arrive avec la route backend dédiée."
-            >
-              Valider
-            </Button>
-          </div>
-        </li>
-      ))}
+            <div className="mt-3 flex justify-end gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy !== null}
+                aria-label={
+                  several
+                    ? `Refuser les ${days.length} jours de ${name}`
+                    : `Refuser le télétravail de ${name}`
+                }
+                onClick={() => answer(user.id, all, "rejected", name)}
+              >
+                {several ? "Tout refuser" : "Refuser"}
+              </Button>
+              <Button
+                size="sm"
+                disabled={busy !== null}
+                aria-label={
+                  several
+                    ? `Accepter les ${days.length} jours de ${name}`
+                    : `Accepter le télétravail de ${name}`
+                }
+                onClick={() => answer(user.id, all, "approved", name)}
+              >
+                {several ? "Tout accepter" : "Accepter"}
+              </Button>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }

@@ -138,3 +138,27 @@ class TestRemoveMember:
         response = client.post(members_url(data["support"]), {"user_id": str(data["member"].id)})
         assert response.status_code == status.HTTP_201_CREATED
         assert TeamMembership.objects.filter(team=data["support"], user=data["member"]).count() == 2
+
+
+class TestListMembers:
+    def test_anonymous_gets_401(self, data):
+        response = APIClient().get(members_url(data["support"]))
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+    def test_employee_gets_403(self, data):
+        response = client_for(data["member"]).get(members_url(data["support"]))
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+
+    def test_manager_of_another_team_gets_403(self, data):
+        response = client_for(data["manager"]).get(members_url(data["finance"]))
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+
+    def test_manager_lists_current_members(self, data):
+        response = client_for(data["manager"]).get(members_url(data["support"]))
+        assert response.status_code == status.HTTP_200_OK
+        assert [m["user"]["id"] for m in response.json()] == [str(data["member"].id)]
+
+    def test_admin_lists_any_team(self, data):
+        response = client_for(data["admin"]).get(members_url(data["finance"]))
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json() == []

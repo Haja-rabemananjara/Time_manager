@@ -28,12 +28,48 @@ const marie: User = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
+const counts = (over: Record<string, unknown> = {}) => ({
+  total: 0,
+  active: 0,
+  inactive: 0,
+  by_role: { admin: 0, manager: 0, employee: 0 },
+  ...over,
+});
+
 function renderPage() {
   render(
     <MemoryRouter>
       <UsersPage />
     </MemoryRouter>,
   );
+}
+
+async function openCreateDialog() {
+  mockedFetch.mockImplementation(async (_path, init) =>
+    init?.method === "POST"
+      ? json(marie, 201)
+      : json({ count: 0, next: null, previous: null, results: [] }),
+  );
+  renderPage();
+  await screen.findByText("Aucun utilisateur pour l'instant");
+  await userEvent.click(
+    screen.getAllByRole("button", { name: /Ajouter un utilisateur/ })[0],
+  );
+  const dialog = await screen.findByRole("dialog");
+  await userEvent.type(within(dialog).getByLabelText("Prénom"), "Marie");
+  await userEvent.type(within(dialog).getByLabelText("Nom"), "Dupont");
+  await userEvent.type(
+    within(dialog).getByLabelText("Adresse e-mail"),
+    "marie.dupont@primebank.fr",
+  );
+  return dialog;
+}
+
+function postedBody() {
+  const call = mockedFetch.mock.calls.find(
+    ([, init]) => init?.method === "POST",
+  );
+  return JSON.parse(call![1]!.body as string);
 }
 
 describe("UsersPage", () => {
@@ -71,9 +107,11 @@ describe("UsersPage", () => {
     expect(await screen.findByText("Marie Dupont")).toBeInTheDocument();
   });
 
-  it("filters the list with the search field", async () => {
-    mockedFetch.mockResolvedValue(
-      json({ count: 1, next: null, previous: null, results: [marie] }),
+  it("hands the search to the API instead of filtering the page", async () => {
+    mockedFetch.mockImplementation(async (path) =>
+      String(path).includes("search=")
+        ? json({ count: 0, next: null, previous: null, results: [] })
+        : json({ count: 1, next: null, previous: null, results: [marie] }),
     );
     renderPage();
     await screen.findByText("Marie Dupont");
@@ -81,7 +119,49 @@ describe("UsersPage", () => {
       screen.getByRole("searchbox", { name: /Rechercher/ }),
       "inconnu",
     );
-    expect(screen.getByText("Aucun résultat")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenLastCalledWith(
+        "/v1/users/?page=1&ordering=last_name&search=inconnu",
+      ),
+    );
+    expect(await screen.findByText("Aucun résultat")).toBeInTheDocument();
+  });
+
+  it("asks the API for the selected role", async () => {
+    mockedFetch.mockResolvedValue(
+      json({ count: 1, next: null, previous: null, results: [marie] }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    await userEvent.click(screen.getByRole("button", { name: /Managers/ }));
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenLastCalledWith(
+        "/v1/users/?page=1&ordering=last_name&role=manager",
+      ),
+    );
+  });
+
+  it("shows the counters given by the server, not the loaded page", async () => {
+    mockedFetch.mockResolvedValue(
+      json({
+        count: 607,
+        next: null,
+        previous: null,
+        results: [marie],
+        counts: counts({
+          total: 607,
+          active: 581,
+          inactive: 27,
+          by_role: { admin: 3, manager: 24, employee: 580 },
+        }),
+      }),
+    );
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    expect(screen.getByText("581")).toBeInTheDocument();
+    expect(screen.getByText("27")).toBeInTheDocument();
+    expect(screen.getAllByText("607")).toHaveLength(2);
+    expect(screen.getAllByText("24")).toHaveLength(2);
   });
 
   it("creates a user and reloads the list", async () => {
@@ -115,6 +195,64 @@ describe("UsersPage", () => {
       ),
     );
     expect(await screen.findByText("Marie Dupont")).toBeInTheDocument();
+  });
+
+  it("sends the initial password typed by the admin", async () => {
+    const dialog = await openCreateDialog();
+    await userEvent.type(
+      within(dialog).getByLabelText(/Mot de passe initial/),
+      "Bienvenue-2026",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Ajouter l'utilisateur" }),
+    );
+    await waitFor(() =>
+      expect(postedBody()).toHaveProperty("password", "Bienvenue-2026"),
+    );
+  });
+
+  it("generates an initial password and shows it", async () => {
+    const dialog = await openCreateDialog();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Générer" }),
+    );
+    const input = within(dialog).getByLabelText(
+      /Mot de passe initial/,
+    ) as HTMLInputElement;
+    expect(input.type).toBe("text");
+    expect(input.value).toHaveLength(16);
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Ajouter l'utilisateur" }),
+    );
+    await waitFor(() =>
+      expect(postedBody()).toHaveProperty("password", input.value),
+    );
+  });
+
+  it("leaves the password out when the field is empty", async () => {
+    const dialog = await openCreateDialog();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Ajouter l'utilisateur" }),
+    );
+    await waitFor(() => expect(postedBody()).toHaveProperty("email"));
+    expect(postedBody()).not.toHaveProperty("password");
+  });
+
+  it("refuses a too short initial password", async () => {
+    const dialog = await openCreateDialog();
+    await userEvent.type(
+      within(dialog).getByLabelText(/Mot de passe initial/),
+      "court",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Ajouter l'utilisateur" }),
+    );
+    expect(
+      await within(dialog).findByText("12 caractères minimum."),
+    ).toBeInTheDocument();
+    expect(
+      mockedFetch.mock.calls.some(([, init]) => init?.method === "POST"),
+    ).toBe(false);
   });
 
   it("asks for confirmation before deactivating", async () => {
@@ -176,6 +314,9 @@ describe("UsersPage", () => {
     );
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByLabelText("Adresse e-mail")).toBeDisabled();
+    expect(
+      within(dialog).queryByLabelText(/Mot de passe initial/),
+    ).not.toBeInTheDocument();
     await userEvent.type(
       within(dialog).getByLabelText(/Téléphone/),
       "0601020304",
@@ -194,6 +335,7 @@ describe("UsersPage", () => {
         .body as string,
     );
     expect(body).not.toHaveProperty("email");
+    expect(body).not.toHaveProperty("password");
   });
 
   it("asks the API to sort when a column header is clicked", async () => {
@@ -231,7 +373,7 @@ describe("UsersPage", () => {
       ),
     );
   });
-  it("shows counters and filters the list by role", async () => {
+  it("keeps the role tab selected and lets the API narrow the list", async () => {
     const paul: User = {
       ...marie,
       id: "u2",
@@ -241,13 +383,18 @@ describe("UsersPage", () => {
       role: "manager",
       is_active: false,
     };
-    mockedFetch.mockResolvedValue(
-      json({ count: 2, next: null, previous: null, results: [marie, paul] }),
+    mockedFetch.mockImplementation(async (path) =>
+      String(path).includes("role=manager")
+        ? json({ count: 1, next: null, previous: null, results: [paul] })
+        : json({
+            count: 2,
+            next: null,
+            previous: null,
+            results: [marie, paul],
+          }),
     );
     renderPage();
     await screen.findByText("Marie Dupont");
-
-    expect(screen.getByText("Comptes désactivés")).toBeInTheDocument();
     expect(
       screen.getByText("2 utilisateurs affichés sur 2"),
     ).toBeInTheDocument();
@@ -256,25 +403,22 @@ describe("UsersPage", () => {
     await userEvent.click(
       within(filters).getByRole("button", { name: /Managers/ }),
     );
-    expect(screen.queryByText("Marie Dupont")).not.toBeInTheDocument();
-    expect(screen.getByText("Paul Martin")).toBeInTheDocument();
+
+    expect(await screen.findByText("Paul Martin")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText("Marie Dupont")).not.toBeInTheDocument(),
+    );
     expect(
       within(filters).getByRole("button", { name: /Managers/ }),
     ).toHaveAttribute("aria-pressed", "true");
-
-    await userEvent.click(
-      within(filters).getByRole("button", { name: /Admins/ }),
-    );
-    expect(screen.getByText("Aucun résultat")).toBeInTheDocument();
   });
 
-  it("warns that counters only cover the loaded page", async () => {
+  it("says how many rows are shown out of the total", async () => {
     mockedFetch.mockResolvedValue(
       json({ count: 30, next: "page=2", previous: null, results: [marie] }),
     );
     renderPage();
     await screen.findByText("Marie Dupont");
-    expect(screen.getAllByText("Sur cette page")).toHaveLength(3);
     expect(
       screen.getByText(/1 utilisateur affiché sur 30 · page 1 sur 2/),
     ).toBeInTheDocument();

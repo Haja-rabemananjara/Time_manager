@@ -1,9 +1,30 @@
 from django.urls import path
 
-from apps.reports.views import EmployeeReportView, GlobalReportView, TeamReportView
+from apps.reports.views import (
+    AlertsView,
+    ArrivalsReportView,
+    EmployeeReportView,
+    ExportReportView,
+    GlobalReportView,
+    TeamReportView,
+)
 
 urlpatterns = [
     path("reports/employee/<uuid:user_id>/", EmployeeReportView.as_view(), name="report-employee"),
     path("reports/team/<uuid:team_id>/", TeamReportView.as_view(), name="report-team"),
     path("reports/global/", GlobalReportView.as_view(), name="report-global"),
+    path("reports/arrivals/", ArrivalsReportView.as_view(), name="report-arrivals"),
+    path("reports/alerts/", AlertsView.as_view(), name="report-alerts"),
+    path(
+        "reports/export/csv/",
+        ExportReportView.as_view(),
+        {"file_format": "csv"},
+        name="report-export-csv",
+    ),
+    path(
+        "reports/export/pdf/",
+        ExportReportView.as_view(),
+        {"file_format": "pdf"},
+        name="report-export-pdf",
+    ),
 ]

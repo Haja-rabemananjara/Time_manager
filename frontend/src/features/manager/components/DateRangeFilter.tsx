@@ -1,4 +1,4 @@
-import { CalendarDaysIcon } from "lucide-react";
+import { CalendarDaysIcon, ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 import type { DateRange } from "react-day-picker";
 import { fr } from "react-day-picker/locale";
@@ -50,12 +50,22 @@ export function DateRangeFilter({
       }}
     >
       <PopoverTrigger asChild>
-        <Button variant="outline" aria-label={`Période : ${rangeLabel(value)}`}>
+        <Button
+          variant="outline"
+          size="lg"
+          className="font-semibold shadow-xs"
+          aria-label={`Période : ${rangeLabel(value)}. Changer la période.`}
+        >
           <CalendarDaysIcon aria-hidden />
           {rangeLabel(value)}
+          <ChevronDownIcon aria-hidden className="opacity-60" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="end">
+      <PopoverContent
+        aria-label="Choisir la période"
+        className="w-auto p-0"
+        align="end"
+      >
         <div className="flex flex-wrap gap-1 border-b border-border p-2">
           {presets.map((preset) => (
             <Button

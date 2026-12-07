@@ -1,4 +1,4 @@
-import { DownloadIcon, PrinterIcon, RefreshCwIcon } from "lucide-react";
+import { DownloadIcon, FileTextIcon, RefreshCwIcon } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { KpiCard } from "@/components/shared/KpiCard";
@@ -17,14 +17,31 @@ import { getCurrentUser } from "@/features/auth/token-storage";
 import { toDateKey } from "@/features/dashboard/format";
 import { cn } from "@/lib/utils";
 
+import { downloadExport, type ExportFormat } from "./api";
 import {
   useGlobalReport,
   type GlobalReportState,
 } from "./hooks/use-global-report";
-import { collaboratorRows, teamShares, toCsv, weeklyTotals } from "./breakdown";
+import {
+  absenceReasons,
+  collaboratorRows,
+  directionCompletion,
+  members,
+  overtimeLeaders,
+  sitePresence,
+  timeSplit,
+  weeklyTotals,
+} from "./breakdown";
+import { AbsenceReasons } from "./components/AbsenceReasons";
+import { ArrivalsChart } from "./components/ArrivalsChart";
+import { useArrivals } from "./hooks/use-arrivals";
 import { CollaboratorTable } from "./components/CollaboratorTable";
+import { OvertimeLeaders } from "./components/OvertimeLeaders";
+import { SitePresenceHeatmap } from "./components/SitePresenceHeatmap";
+import { TeamCompletionChart } from "./components/TeamCompletionChart";
+import { POLE_LABELS } from "@/features/users/types";
 import { ReportPanel } from "./components/ReportPanel";
-import { TeamDistribution } from "./components/TeamDistribution";
+import { TimeSplitChart } from "./components/TimeSplitChart";
 import { WeeklyHoursChart } from "./components/WeeklyHoursChart";
 import { kpiHints } from "./kpiConfig";
 import { useReportTeams } from "./hooks/use-report-teams";
@@ -35,6 +52,8 @@ import {
 import { formatDay, PERIODS, periodRange, type PeriodKey } from "./period";
 
 const SELF = "self";
+/** The five directions of the subject, in its order. */
+const POLE_ORDER = Object.keys(POLE_LABELS);
 const ALL = "all";
 
 /** Only the report is printed: no menu, top bar nor buttons. */
@@ -43,19 +62,6 @@ const PRINT_STYLE = `@media print {
   #report-print, #report-print * { visibility: visible; }
   #report-print { position: absolute; inset: 0 auto auto 0; width: 100%; }
 }`;
-
-function downloadCsv(content: string, filename: string) {
-  // The BOM lets Excel read the accents correctly.
-  const blob = new Blob([`\ufeff${content}`], {
-    type: "text/csv;charset=utf-8",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 /** Single-choice chips to filter the team sections. */
 function TeamChips({
@@ -119,35 +125,81 @@ function Pending({
 /** Global report page: one card per KPI sent by the API. */
 export function ReportsPage() {
   const user = getCurrentUser();
-  const teams = useReportTeams(user);
+  const managedTeams = useReportTeams(user);
+  const teams = managedTeams ?? [];
   const [period, setPeriod] = useState<PeriodKey>("month");
-  const [target, setTarget] = useState(SELF);
+  // Managers and admins land on their first team, as in the mockup.
+  const [chosenTarget, setTarget] = useState<string | null>(null);
+  const target =
+    chosenTarget ?? (teams.length > 0 ? `team:${teams[0].id}` : SELF);
 
   const { from, to } = periodRange(period);
+  // Waits for the teams: asking for the user's own report first is wasted.
   const { state, reload } = useGlobalReport(
     from,
     to,
     target === SELF ? undefined : target,
+    managedTeams !== null,
   );
   const today = toDateKey(new Date());
   const [teamFilter, setTeamFilter] = useState(ALL);
   const breakdown = useTeamBreakdown(teams, from, to);
+  const arrivals = useArrivals(
+    from,
+    to,
+    target === SELF ? undefined : target,
+    teams.length > 0,
+  );
 
   const sections = useMemo(() => {
     if (breakdown.state.status !== "ready") return null;
     const data = breakdown.state.data;
-    const allRows = collaboratorRows(data, { from, to }, today);
+    const allRows = collaboratorRows(data, { from, to });
     const rows =
       teamFilter === ALL
         ? allRows
         : allRows.filter((row) => row.teamId === teamFilter);
     const ids = teamFilter === ALL ? null : new Set(rows.map((row) => row.id));
+    const absences = ids
+      ? data.absences.filter((absence) => ids.has(absence.user.id))
+      : data.absences;
     return {
       rows,
-      shares: teamShares(data.reports),
-      weeks: weeklyTotals(data.employees, ids, { from, to }, today),
+      people: new Set(allRows.map((row) => row.id)).size,
+      reasons: absenceReasons(absences, { from, to }),
+      overtime: overtimeLeaders(rows),
+      weeks: weeklyTotals(
+        members(data),
+        ids,
+        { from, to },
+        today,
+        data.contracts,
+      ),
+      completion: directionCompletion(data, rows, POLE_ORDER),
+      presence: sitePresence(data, ids, { from, to }, POLE_ORDER),
+      split: timeSplit(data.schedules, data.absences, ids, { from, to }),
     };
   }, [breakdown.state, teamFilter, from, to, today]);
+
+  const [exporting, setExporting] = useState<ExportFormat | null>(null);
+  const [exportFailed, setExportFailed] = useState(false);
+
+  async function exportReport(format: ExportFormat) {
+    setExporting(format);
+    setExportFailed(false);
+    try {
+      await downloadExport(
+        format,
+        from,
+        to,
+        target === SELF ? undefined : target,
+      );
+    } catch {
+      setExportFailed(true);
+    } finally {
+      setExporting(null);
+    }
+  }
 
   const filterLabel =
     teamFilter === ALL
@@ -161,57 +213,74 @@ export function ReportsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Rapports</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Du {formatDay(from)} au {formatDay(to)}, comparé à la période
-            précédente.
+            Du {formatDay(from)} au {formatDay(to)} · comparé à la période
+            précédente
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <SegmentedControl
-            label="Période"
-            value={period}
-            options={PERIODS.map(({ key, label }) => ({ value: key, label }))}
-            onChange={setPeriod}
-          />
           {teams.length > 0 && (
             <>
               <Button
                 variant="outline"
-                disabled={!sections}
-                onClick={() =>
-                  sections &&
-                  downloadCsv(toCsv(sections.rows), `rapport-${from}-${to}.csv`)
-                }
+                disabled={exporting !== null}
+                aria-busy={exporting === "csv"}
+                onClick={() => exportReport("csv")}
               >
                 <DownloadIcon aria-hidden />
                 Exporter en CSV
               </Button>
-              <Button onClick={() => window.print()}>
-                <PrinterIcon aria-hidden />
+              <Button
+                disabled={exporting !== null}
+                aria-busy={exporting === "pdf"}
+                onClick={() => exportReport("pdf")}
+              >
+                <FileTextIcon aria-hidden />
                 Télécharger le PDF
               </Button>
+              {exportFailed && (
+                <p role="alert" className="w-full text-sm text-danger">
+                  Le fichier n'a pas pu être téléchargé. Réessayez.
+                </p>
+              )}
             </>
           )}
         </div>
       </header>
 
-      {teams.length > 0 && (
-        <div className="mb-6 max-w-xs space-y-2 print:hidden">
-          <Label htmlFor="report-target">Périmètre</Label>
-          <Select value={target} onValueChange={setTarget}>
-            <SelectTrigger id="report-target" className="w-full bg-card">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={SELF}>Mes indicateurs</SelectItem>
-              {teams.map((team) => (
-                <SelectItem key={team.id} value={`team:${team.id}`}>
-                  Équipe {team.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
+      <div className="sticky top-16 z-20 mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-soft print:hidden">
+        {teams.length > 0 && (
+          <div className="w-full sm:w-60">
+            <Label htmlFor="report-target" className="sr-only">
+              Périmètre
+            </Label>
+            <Select value={target} onValueChange={setTarget}>
+              <SelectTrigger id="report-target" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={SELF}>Mes indicateurs</SelectItem>
+                {teams.map((team) => (
+                  <SelectItem key={team.id} value={`team:${team.id}`}>
+                    Équipe {team.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        <SegmentedControl
+          label="Période"
+          value={period}
+          options={PERIODS.map(({ key, label }) => ({ value: key, label }))}
+          onChange={setPeriod}
+        />
+        {sections && (
+          <p className="text-sm text-muted-foreground sm:ml-auto">
+            {sections.people} collaborateur{sections.people > 1 ? "s" : ""} ·{" "}
+            {teams.length} équipe{teams.length > 1 ? "s" : ""}
+          </p>
+        )}
+      </div>
 
       <ReportBody state={state} onRetry={reload} />
 
@@ -219,19 +288,73 @@ export function ReportsPage() {
         <div className="mt-6 space-y-4">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <ReportPanel
-              title="Heures travaillées par semaine"
-              description={`${filterLabel} · les semaines incomplètes sont plus claires`}
+              title="Heures réalisées par semaine"
+              description={`${filterLabel} · réalisé et prévu par les contrats`}
             >
               <Pending state={breakdown.state} onRetry={breakdown.reload}>
                 {() => <WeeklyHoursChart weeks={sections?.weeks ?? []} />}
               </Pending>
             </ReportPanel>
             <ReportPanel
-              title="Répartition par équipe"
-              description="Part des heures de la période"
+              title="Répartition du temps"
+              description={`Jours planifiés · ${filterLabel}`}
             >
               <Pending state={breakdown.state} onRetry={breakdown.reload}>
-                {() => <TeamDistribution teams={sections?.shares ?? []} />}
+                {() => <TimeSplitChart split={sections?.split ?? null} />}
+              </Pending>
+            </ReportPanel>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <ReportPanel
+              title="Taux de réalisation par direction"
+              description={`${filterLabel} · heures travaillées sur heures prévues`}
+            >
+              <Pending state={breakdown.state} onRetry={breakdown.reload}>
+                {() => (
+                  <TeamCompletionChart teams={sections?.completion ?? []} />
+                )}
+              </Pending>
+            </ReportPanel>
+            <ReportPanel
+              title="Présence sur site par jour"
+              description="Par direction · part du temps planifié passé sur site"
+            >
+              <Pending state={breakdown.state} onRetry={breakdown.reload}>
+                {() => <SitePresenceHeatmap teams={sections?.presence ?? []} />}
+              </Pending>
+            </ReportPanel>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+            <ReportPanel
+              title="Heures d'arrivée"
+              description="Écart à l'heure prévue · par tranches de 5 min"
+            >
+              {arrivals.status === "ready" ? (
+                <ArrivalsChart report={arrivals.report} />
+              ) : arrivals.status === "error" ? (
+                <p role="alert" className="py-10 text-center text-sm">
+                  Ces données n'ont pas pu être chargées.
+                </p>
+              ) : (
+                <Skeleton aria-busy="true" className="h-40 w-full rounded-lg" />
+              )}
+            </ReportPanel>
+            <ReportPanel
+              title="Absences par motif"
+              description={`${filterLabel} · jours ouvrés sur la période`}
+            >
+              <Pending state={breakdown.state} onRetry={breakdown.reload}>
+                {() => <AbsenceReasons reasons={sections?.reasons ?? []} />}
+              </Pending>
+            </ReportPanel>
+            <ReportPanel
+              title="Heures sup. par collaborateur"
+              description="Les plus concernés, au-delà du contrat"
+            >
+              <Pending state={breakdown.state} onRetry={breakdown.reload}>
+                {() => <OvertimeLeaders people={sections?.overtime ?? []} />}
               </Pending>
             </ReportPanel>
           </div>
@@ -271,7 +394,7 @@ const GRID = "grid gap-4 sm:grid-cols-2 xl:grid-cols-4";
 
 type ReportBodyProps = { state: GlobalReportState; onRetry: () => void };
 
-function ReportBody({ state, onRetry }: ReportBodyProps) {
+export function ReportBody({ state, onRetry }: ReportBodyProps) {
   if (state.status === "loading") {
     return (
       <div aria-busy="true" className={GRID}>
@@ -311,7 +434,14 @@ function ReportBody({ state, onRetry }: ReportBodyProps) {
   return (
     <section aria-label="Indicateurs clés" className={GRID}>
       {state.report.kpis.map(({ key, ...kpi }) => (
-        <KpiCard key={key} {...kpi} {...kpiHints(key, kpi.value)} />
+        <KpiCard
+          key={key}
+          {...kpi}
+          {...kpiHints(key, kpi.value)}
+          gauge={
+            kpi.unit === "%" && kpi.value !== null ? kpi.value / 100 : undefined
+          }
+        />
       ))}
     </section>
   );

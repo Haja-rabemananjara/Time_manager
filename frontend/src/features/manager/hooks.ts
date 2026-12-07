@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { TokenClaims } from "@/features/auth/jwt";
 
@@ -15,18 +15,27 @@ export const managerKeys = {
     ["manager", "team-report", teamId, from, to] as const,
   teamKpis: (teamId: string, from: string, to: string) =>
     ["manager", "team-kpis", teamId, from, to] as const,
+  alerts: (teamId: string, from: string, to: string) =>
+    ["manager", "alerts", teamId, from, to] as const,
   schedules: (from: string, to: string) =>
     ["manager", "schedules", from, to] as const,
   absences: (from: string, to: string) =>
     ["manager", "absences", from, to] as const,
   contracts: ["manager", "contracts"] as const,
+  pendingRemote: (from: string, to: string) =>
+    ["manager", "pending-remote", from, to] as const,
 };
+
+/** Only these two roles have teams to report on. */
+export const canPickTeam = (role?: string) =>
+  role === "manager" || role === "admin";
 
 /** Teams the user manages (all of them for an admin). */
 export function useManagedTeams(user: TokenClaims | null) {
   return useQuery({
     queryKey: managerKeys.teams,
     queryFn: api.getTeams,
+    enabled: canPickTeam(user?.role),
     select: (teams) =>
       user?.role === "admin"
         ? teams
@@ -56,6 +65,18 @@ export const useTeamKpis = (
     enabled: Boolean(teamId),
   });
 
+/** What the manager should look at. The server decides, the page displays. */
+export const useAlerts = (
+  teamId: string | undefined,
+  from: string,
+  to: string,
+) =>
+  useQuery({
+    queryKey: managerKeys.alerts(teamId ?? "", from, to),
+    queryFn: () => api.getAlerts(teamId as string, from, to),
+    enabled: Boolean(teamId),
+  });
+
 export const useSchedules = (from: string, to: string) =>
   useQuery({
     queryKey: managerKeys.schedules(from, to),
@@ -70,3 +91,19 @@ export const useAbsences = (from: string, to: string) =>
 
 export const useContracts = () =>
   useQuery({ queryKey: managerKeys.contracts, queryFn: api.getContracts });
+
+export const usePendingRemote = (from: string, to: string) =>
+  useQuery({
+    queryKey: managerKeys.pendingRemote(from, to),
+    queryFn: () => api.getPendingRemote(from, to),
+  });
+
+/** Approves or rejects a request, then reloads the whole dashboard. */
+export function useDecideRemote() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.decideRemote,
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: managerKeys.all }),
+  });
+}

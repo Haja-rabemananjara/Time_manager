@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -6,18 +7,49 @@ import {
   useNavigate,
 } from "react-router-dom";
 
-import { AccountPage } from "@/features/account/AccountPage";
 import { AppLayout } from "@/components/shared/AppLayout";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { getCurrentUser, saveTokens } from "@/features/auth/token-storage";
-import { HomePage } from "@/features/home/HomePage";
-import { ManagerPage } from "@/features/manager/ManagerPage";
-import { ReportsPage } from "@/features/reports/ReportsPage";
-import TeamFormPage from "@/features/teams/pages/TeamFormPage";
-import TeamsListPage from "@/features/teams/pages/TeamsListPage";
-import { UsersPage } from "@/features/users/UsersPage";
-import { PlanningPage } from "./features/planning/PlanningPage";
+
+const HomePage = lazy(() =>
+  import("@/features/home/HomePage").then((m) => ({ default: m.HomePage })),
+);
+const MyClocksPage = lazy(() =>
+  import("@/features/clocks/MyClocksPage").then((m) => ({
+    default: m.MyClocksPage,
+  })),
+);
+const PlanningPage = lazy(() =>
+  import("@/features/planning/PlanningPage").then((m) => ({
+    default: m.PlanningPage,
+  })),
+);
+const ManagerPage = lazy(() =>
+  import("@/features/manager/ManagerPage").then((m) => ({
+    default: m.ManagerPage,
+  })),
+);
+const ReportsPage = lazy(() =>
+  import("@/features/reports/ReportsPage").then((m) => ({
+    default: m.ReportsPage,
+  })),
+);
+const UsersPage = lazy(() =>
+  import("@/features/users/UsersPage").then((m) => ({ default: m.UsersPage })),
+);
+const AuditPage = lazy(() =>
+  import("@/features/audit/AuditPage").then((m) => ({ default: m.AuditPage })),
+);
+const AccountPage = lazy(() =>
+  import("@/features/account/AccountPage").then((m) => ({
+    default: m.AccountPage,
+  })),
+);
+const TeamsListPage = lazy(
+  () => import("@/features/teams/pages/TeamsListPage"),
+);
+const TeamFormPage = lazy(() => import("@/features/teams/pages/TeamFormPage"));
 
 function LoginRoute() {
   const navigate = useNavigate();
@@ -45,6 +77,7 @@ function App() {
           }
         >
           <Route path="/accueil" element={<HomePage />} />
+          <Route path="/pointages" element={<MyClocksPage />} />
           <Route path="/planning" element={<PlanningPage />} />
           <Route
             path="/manager"
@@ -57,7 +90,7 @@ function App() {
           <Route
             path="/equipes"
             element={
-              <RequireAuth roles={["manager", "admin"]}>
+              <RequireAuth roles={["admin"]}>
                 <TeamsListPage />
               </RequireAuth>
             }
@@ -83,6 +116,14 @@ function App() {
             element={
               <RequireAuth roles={["admin"]}>
                 <UsersPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/audit"
+            element={
+              <RequireAuth roles={["admin"]}>
+                <AuditPage />
               </RequireAuth>
             }
           />

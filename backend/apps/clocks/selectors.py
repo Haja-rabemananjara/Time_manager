@@ -9,6 +9,13 @@ BUSINESS_TZ = ZoneInfo("Europe/Paris")
 LOCAL_TZ = BUSINESS_TZ
 
 
+def period_bounds(date_from: date, date_to: date) -> tuple[datetime, datetime]:
+    """Local bounds of a period: [date_from 00:00, date_to + 1 day 00:00[."""
+    start = datetime.combine(date_from, time.min, tzinfo=LOCAL_TZ)
+    end = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=LOCAL_TZ)
+    return start, end
+
+
 def get_clock_history(user, start: datetime, end: datetime) -> QuerySet[Clock]:
     """All of the user's clocks overlapping [start, end], newest first.
 
@@ -58,7 +65,7 @@ def _completed_clocks(user, start: datetime, end: datetime) -> QuerySet[Clock]:
     )
 
 
-def _split_by_local_day(local_in: datetime, local_out: datetime) -> list[tuple[date, float]]:
+def split_by_local_day(local_in: datetime, local_out: datetime) -> list[tuple[date, float]]:
     """Split a worked interval into (local_day, hours) slices at midnight.
 
     A clock from 22:00 to 02:00 local produces two slices: 2h on day J
@@ -87,7 +94,7 @@ def get_daily_hours(user, start: datetime, end: datetime) -> list[dict]:
     for clock in _completed_clocks(user, start, end):
         local_in = clock.clock_in.astimezone(LOCAL_TZ)
         local_out = clock.clock_out.astimezone(LOCAL_TZ)  # pyright: ignore[reportOptionalMemberAccess]
-        for day, hours in _split_by_local_day(local_in, local_out):
+        for day, hours in split_by_local_day(local_in, local_out):
             totals[day] = totals.get(day, 0.0) + hours
 
     return [{"date": day, "hours": round(totals[day], 2)} for day in sorted(totals)]

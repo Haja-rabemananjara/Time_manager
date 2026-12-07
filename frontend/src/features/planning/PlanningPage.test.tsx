@@ -1,11 +1,14 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   fireEvent,
-  render,
+  render as renderDom,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Role } from "@/features/auth/jwt";
@@ -17,6 +20,20 @@ import type { Absence, Schedule } from "./types";
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
 const mockedFetch = vi.mocked(apiFetch);
+
+/** A fresh cache per render: no test inherits another one's team. */
+const render = (ui: ReactNode) =>
+  renderDom(
+    <MemoryRouter>
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        {ui}
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
 
 const ana = {
   id: "u2",
@@ -55,11 +72,31 @@ const absence: Absence = {
 
 const page = (results: unknown[]) =>
   new Response(JSON.stringify({ count: results.length, next: null, results }));
+const body = (value: unknown) => new Response(JSON.stringify(value));
+
+const team = (id: string, name: string) => ({
+  id,
+  name,
+  description: "",
+  manager: {
+    id: "u1",
+    email: "lauren@primebank.fr",
+    first_name: "Lauren",
+    last_name: "Mout",
+    role: "manager",
+    is_active: true,
+  },
+  member_count: 1,
+  created_at: "",
+});
 
 type Backend = {
   slots?: Schedule[];
   absences?: Absence[];
+  /** Members returned for any team, as the users API spells them. */
   people?: unknown[];
+  /** Teams of the viewer. One is made up as soon as there are members. */
+  teams?: unknown[];
   failSchedules?: boolean;
   write?: (path: string, init?: RequestInit) => Response;
 };
@@ -68,9 +105,11 @@ function backend({
   slots = [],
   absences = [],
   people = [],
+  teams,
   failSchedules = false,
   write,
 }: Backend) {
+  const owned = teams ?? (people.length ? [team("t1", "Équipe A")] : []);
   mockedFetch.mockImplementation(async (path: string, init?: RequestInit) => {
     if (init?.method && init.method !== "GET") {
       return write ? write(path, init) : new Response(null, { status: 204 });
@@ -79,7 +118,18 @@ function backend({
       return failSchedules ? new Response(null, { status: 500 }) : page(slots);
     }
     if (path.startsWith("/v1/absences/")) return page(absences);
-    if (path.startsWith("/v1/users/")) return page(people);
+    const members = /^\/v1\/teams\/([^/]+)\/members\/$/.exec(path);
+    if (members) {
+      return body(
+        people.map((user, index) => ({
+          id: `m-${members[1]}-${index}`,
+          user,
+          joined_at: "2026-01-01",
+          left_at: null,
+        })),
+      );
+    }
+    if (path.startsWith("/v1/teams/")) return page(owned);
     return new Response(null, { status: 404 });
   });
 }
@@ -97,6 +147,9 @@ describe("PlanningPage", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
     vi.setSystemTime(new Date(2026, 9, 20, 10, 0)); // Tuesday 20 October 2026
+    // jsdom misses what the Radix select listens to.
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.scrollIntoView = () => {};
   });
 
   afterEach(() => {
@@ -121,7 +174,7 @@ describe("PlanningPage", () => {
     expect(summary).toHaveTextContent("Jours travaillés1");
     expect(summary).toHaveTextContent("Congés et absences1 j");
     expect(
-      screen.queryByRole("button", { name: "Mon équipe" }),
+      screen.queryByRole("link", { name: "Mon équipe" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText("Ajouter")).not.toBeInTheDocument();
     expect(
@@ -129,6 +182,9 @@ describe("PlanningPage", () => {
     ).not.toBeInTheDocument();
     expect(calledPaths()).toContain(
       "/v1/schedules/?date_from=2026-10-19&date_to=2026-10-25&user=u2&page=1&page_size=100",
+    );
+    expect(calledPaths().some((path) => path.startsWith("/v1/teams/"))).toBe(
+      false,
     );
   });
 
@@ -181,6 +237,43 @@ describe("PlanningPage", () => {
     ).toHaveLength(2);
   });
 
+  it("asks for the members of the team, not for the whole directory", async () => {
+    signIn("manager");
+    backend({ people: [{ ...ana, role: "employee", is_active: true }] });
+    const user = userEvent.setup();
+    render(<PlanningPage />);
+
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
+    await screen.findByRole("table", { name: "Planning de l'équipe" });
+    expect(calledPaths()).toContain("/v1/teams/t1/members/");
+    expect(calledPaths().some((path) => path.startsWith("/v1/users/"))).toBe(
+      false,
+    );
+    // A single team needs no picker.
+    expect(
+      screen.queryByRole("combobox", { name: "Équipe affichée" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lets a manager of several teams switch between them", async () => {
+    signIn("manager");
+    backend({
+      people: [{ ...ana, role: "employee", is_active: true }],
+      teams: [team("t1", "Équipe A"), team("t2", "Équipe B")],
+    });
+    const user = userEvent.setup();
+    render(<PlanningPage />);
+
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
+    await screen.findByRole("table", { name: "Planning de l'équipe" });
+
+    await user.click(screen.getByRole("combobox", { name: "Équipe affichée" }));
+    await user.click(await screen.findByRole("option", { name: "Équipe B" }));
+    await waitFor(() =>
+      expect(calledPaths()).toContain("/v1/teams/t2/members/"),
+    );
+  });
+
   it("lets a manager add a slot for a team member", async () => {
     signIn("manager");
     const writes: [string, RequestInit | undefined][] = [];
@@ -195,7 +288,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     const grid = await screen.findByRole("table", {
       name: "Planning de l'équipe",
     });
@@ -241,7 +334,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     const grid = await screen.findByRole("table");
     await user.click(
       within(grid).getByRole("button", {
@@ -281,7 +374,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     const grid = await screen.findByRole("table");
     await user.click(
       within(grid).getByRole("button", {
@@ -334,7 +427,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     const grid = await screen.findByRole("table");
     // Two people, plus the "Total" row.
     expect(within(grid).getAllByRole("rowheader")).toHaveLength(3);
@@ -359,7 +452,7 @@ describe("PlanningPage", () => {
     });
     const user = userEvent.setup();
     render(<PlanningPage />);
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     const grid = await screen.findByRole("table");
     expect(within(grid).getByText("Télétravail")).toBeInTheDocument();
     expect(within(grid).getAllByText("1 personne")).toHaveLength(2);
@@ -380,7 +473,7 @@ describe("PlanningPage", () => {
     backend({});
     const user = userEvent.setup();
     render(<PlanningPage />);
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     expect(await screen.findByText("Personne à planifier")).toBeInTheDocument();
   });
 
@@ -392,7 +485,7 @@ describe("PlanningPage", () => {
     });
     const user = userEvent.setup();
     render(<PlanningPage />);
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     const grid = await screen.findByRole("table");
     expect(within(grid).getByText("Absence")).toBeInTheDocument();
     expect(within(grid).queryByText("Arrêt maladie")).not.toBeInTheDocument();
@@ -412,7 +505,7 @@ describe("PlanningPage", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Annuler" }));
 
-    await user.click(screen.getByRole("button", { name: "Collaborateurs" }));
+    await user.click(screen.getByRole("link", { name: "Collaborateurs" }));
     const picker = await screen.findByRole("group", {
       name: "Choisir le jour",
     });
@@ -444,7 +537,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     const chip = within(await screen.findByRole("table")).getByRole("button", {
       name: "Ana Bello, lundi 19 octobre, Bureau, de 09:00 à 17:00",
     });
@@ -475,7 +568,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     await screen.findByRole("table");
     await user.click(screen.getByRole("button", { name: "Nouveau créneau" }));
     const dialog = await screen.findByRole("dialog");
@@ -501,7 +594,7 @@ describe("PlanningPage", () => {
     const user = userEvent.setup();
     render(<PlanningPage />);
 
-    await user.click(await screen.findByRole("button", { name: "Mon équipe" }));
+    await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     await screen.findByRole("table");
     await user.click(screen.getByRole("button", { name: "Jour" }));
     expect(screen.queryByRole("table")).not.toBeInTheDocument();

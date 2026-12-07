@@ -24,7 +24,7 @@ class ReportPeriodSerializer(serializers.Serializer):
 class ReportUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name"]
+        fields = ["id", "email", "first_name", "last_name", "pole"]
         read_only_fields = fields
 
 
@@ -38,6 +38,18 @@ class WeekHoursSerializer(serializers.Serializer):
     hours = serializers.FloatField()
 
 
+class ViolationSerializer(serializers.Serializer):
+    rule = serializers.CharField(help_text="Règle dépassée, par exemple daily_max_exceeded.")
+    period_start = serializers.DateField()
+    period_end = serializers.DateField()
+    measured = serializers.FloatField(help_text="Heures mesurées.")
+    limit = serializers.FloatField(help_text="Limite légale, en heures.")
+
+
+class TeamViolationSerializer(ViolationSerializer):
+    user = ReportUserSerializer()
+
+
 class EmployeeReportSerializer(serializers.Serializer):
     user = ReportUserSerializer()
     date_from = serializers.DateField()
@@ -45,6 +57,7 @@ class EmployeeReportSerializer(serializers.Serializer):
     total_hours = serializers.FloatField()
     days = DayHoursSerializer(many=True)
     weeks = WeekHoursSerializer(many=True)
+    violations = ViolationSerializer(many=True)
 
 
 class MemberStatsSerializer(serializers.Serializer):
@@ -53,6 +66,16 @@ class MemberStatsSerializer(serializers.Serializer):
     worked_days = serializers.IntegerField(help_text="Jours avec au moins une heure travaillée.")
     daily_avg = serializers.FloatField(help_text="Heures par jour travaillé.")
     weekly_avg = serializers.FloatField(help_text="Heures par semaine de la période.")
+    late_count = serializers.IntegerField(help_text="Arrivées après la tolérance de ponctualité.")
+    due_hours = serializers.FloatField(
+        allow_null=True, help_text="Heures dues à ce jour, null sans contrat."
+    )
+    gap_hours = serializers.FloatField(
+        allow_null=True, help_text="Travaillé moins dû, null sans contrat."
+    )
+    weeks = WeekHoursSerializer(
+        many=True, help_text="Heures par semaine, pour éviter un appel par membre."
+    )
 
 
 class TeamReportSerializer(serializers.Serializer):
@@ -62,6 +85,7 @@ class TeamReportSerializer(serializers.Serializer):
     daily_avg = serializers.FloatField(help_text="Moyenne des membres.")
     weekly_avg = serializers.FloatField(help_text="Moyenne des membres.")
     per_member = MemberStatsSerializer(many=True)
+    violations = TeamViolationSerializer(many=True)
 
 
 class GlobalReportParamsSerializer(ReportPeriodSerializer):
@@ -98,3 +122,37 @@ class GlobalReportSerializer(serializers.Serializer):
     date_from = serializers.DateField()
     date_to = serializers.DateField()
     kpis = KpiSerializer(many=True)
+
+
+class AlertSerializer(serializers.Serializer):
+    kind = serializers.CharField(help_text="Rule or alert type, e.g. daily_max_exceeded.")
+    severity = serializers.ChoiceField(choices=["danger", "warning", "info"])
+    user = ReportUserSerializer()
+    title = serializers.CharField()
+    detail = serializers.CharField()
+    period_start = serializers.DateField()
+    period_end = serializers.DateField()
+    measured = serializers.FloatField(allow_null=True)
+    limit = serializers.FloatField(allow_null=True, help_text="null when the alert has no limit.")
+
+
+class AlertsReportSerializer(serializers.Serializer):
+    target = serializers.CharField(help_text="team:<id> or user:<id>.")
+    date_from = serializers.DateField()
+    date_to = serializers.DateField()
+    alerts = AlertSerializer(many=True)
+
+
+class ArrivalBucketSerializer(serializers.Serializer):
+    offset = serializers.IntegerField(help_text="Minutes after the planned start (-30 to 30).")
+    count = serializers.IntegerField()
+
+
+class ArrivalsReportSerializer(serializers.Serializer):
+    target = serializers.CharField(help_text="team:<id> ou user:<id>.")
+    date_from = serializers.DateField()
+    date_to = serializers.DateField()
+    tolerance = serializers.IntegerField(help_text="Minutes still counted as on time.")
+    total = serializers.IntegerField(help_text="Planned and clocked days.")
+    late = serializers.IntegerField(help_text="Days beyond the tolerance.")
+    buckets = ArrivalBucketSerializer(many=True)

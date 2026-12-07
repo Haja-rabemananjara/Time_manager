@@ -103,7 +103,7 @@ class TeamViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ("create", "destroy"):
             return [IsAdmin()]
-        if self.action in ("partial_update", "add_member", "remove_member"):
+        if self.action in ("partial_update", "add_member", "remove_member", "list_members"):
             return [IsManager()]
         return [IsAuthenticated()]
 
@@ -120,7 +120,7 @@ class TeamViewSet(viewsets.ModelViewSet):
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        team = services.create_team(**serializer.validated_data)
+        team = services.create_team(actor=request.user, **serializer.validated_data)
         return self._render(team, status.HTTP_201_CREATED)
 
     def partial_update(self, request, *args, **kwargs):
@@ -133,7 +133,7 @@ class TeamViewSet(viewsets.ModelViewSet):
     def destroy(self, request, *args, **kwargs):
         team = self.get_object()
         try:
-            services.delete_team(team=team)
+            services.delete_team(team=team, actor=request.user)
         except services.TeamNotEmptyError:
             return Response(
                 {"detail": "Retirez d'abord les membres actifs de cette équipe."},
@@ -177,6 +177,19 @@ class TeamViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_409_CONFLICT,
             )
         return Response(TeamMemberSerializer(membership).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        tags=["Teams"],
+        summary="Lister les membres d'une équipe",
+        description="Admin, ou manager de l'équipe (403 pour une autre équipe).",
+        responses={200: TeamMemberSerializer(many=True), 401: None, 403: None, 404: None},
+    )
+    @add_member.mapping.get
+    def list_members(self, request, pk=None):
+        """Return the current members of a team."""
+        team = self._managed_team(pk)
+        memberships = team.memberships.filter(left_at__isnull=True).select_related("user")
+        return Response(TeamMemberSerializer(memberships, many=True).data)
 
     @extend_schema(
         tags=["Teams"],

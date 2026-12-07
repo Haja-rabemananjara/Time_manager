@@ -13,6 +13,16 @@ import { LOW_RATIO, type CollaboratorRow } from "../breakdown";
 
 const hours = (value: number) => formatMinutes(Math.round(value * 60));
 
+/** A dash stands for a figure the contract cannot give, never for a zero. */
+function NoContract() {
+  return (
+    <>
+      <span aria-hidden>–</span>
+      <span className="sr-only">Sans contrat</span>
+    </>
+  );
+}
+
 /** Hours, contract, overtime, lateness and absences per collaborator. */
 export function CollaboratorTable({ rows }: { rows: CollaboratorRow[] }) {
   if (rows.length === 0) {
@@ -101,21 +111,13 @@ export function CollaboratorTable({ rows }: { rows: CollaboratorRow[] }) {
                 )}
               </TableCell>
               <TableCell className="hidden text-right tabular-nums sm:table-cell">
-                {row.overtime === null
-                  ? "–"
-                  : row.overtime > 0
-                    ? hours(row.overtime)
-                    : "0"}
+                {row.overtime === null ? <NoContract /> : hours(row.overtime)}
               </TableCell>
               <TableCell className="hidden text-right tabular-nums sm:table-cell">
-                {row.late === null ? (
-                  <span title="Bientôt disponible">–</span>
-                ) : (
-                  row.late
-                )}
+                {row.late}
               </TableCell>
               <TableCell className="pr-5 text-right tabular-nums">
-                {row.absenceDays ? `${row.absenceDays} j` : "0"}
+                {row.absenceDays} j
               </TableCell>
             </TableRow>
           );

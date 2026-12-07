@@ -1,16 +1,30 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   fireEvent,
-  render,
+  render as renderDom,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
 
 import { ReportsPage } from "./ReportsPage";
 import type { GlobalReport } from "./types";
+
+/** A fresh cache per render: no test inherits another one's team. */
+const render = (ui: ReactNode) =>
+  renderDom(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      {ui}
+    </QueryClientProvider>,
+  );
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
 const auth = vi.hoisted(() => ({ role: "employee" }));
@@ -135,15 +149,38 @@ describe("ReportsPage", () => {
     expect(
       await screen.findByRole("combobox", { name: "Périmètre" }),
     ).toBeInTheDocument();
-    expect(mockedFetch).toHaveBeenCalledWith("/v1/teams/");
+    expect(mockedFetch).toHaveBeenCalledWith("/v1/teams/?page=1&page_size=100");
   });
-  it("adds the weekly chart, the team split and the collaborator table", async () => {
+
+  it("asks a manager's team report only, not their own one first", async () => {
+    auth.role = "manager";
+    mockedFetch.mockImplementation((path) =>
+      String(path).startsWith("/v1/teams/")
+        ? respond({
+            count: 1,
+            next: null,
+            previous: null,
+            results: [{ id: "t1", name: "Support", manager: { id: "u1" } }],
+          })
+        : respond(REPORT),
+    );
+    render(<ReportsPage />);
+    await screen.findByRole("heading", { name: "Taux de ponctualité" });
+
+    const reports = mockedFetch.mock.calls
+      .map(([path]) => String(path))
+      .filter((path) => path.startsWith("/v1/reports/global/"));
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toContain("target=team%3At1");
+  });
+  it("adds the weekly chart, the direction sections and the collaborator table", async () => {
     auth.role = "manager";
     const lucas = {
       id: "u2",
       email: "l@pb.fr",
       first_name: "Lucas",
       last_name: "Martin",
+      pole: "it",
     };
     mockedFetch.mockImplementation((path) => {
       const url = String(path);
@@ -163,19 +200,29 @@ describe("ReportsPage", () => {
           daily_avg: 0,
           weekly_avg: 0,
           per_member: [
-            { user: lucas, total_hours: 40, daily_avg: 0, weekly_avg: 0 },
+            {
+              user: lucas,
+              total_hours: 40,
+              daily_avg: 0,
+              weekly_avg: 0,
+              late_count: 0,
+              due_hours: 35,
+              gap_hours: 5,
+              weeks: [{ week_start: "2026-10-05", hours: 40 }],
+            },
           ],
         });
       }
-      if (url.startsWith("/v1/reports/employee/")) {
-        return respond({
-          user: lucas,
-          total_hours: 40,
-          weeks: [{ week_start: "2026-10-05", hours: 40 }],
-        });
-      }
-      if (url.startsWith("/v1/contracts/") || url.startsWith("/v1/absences/")) {
+      if (
+        url.startsWith("/v1/contracts/") ||
+        url.startsWith("/v1/absences/") ||
+        url.startsWith("/v1/schedules/") ||
+        url.startsWith("/v1/users/")
+      ) {
         return respond({ count: 0, next: null, previous: null, results: [] });
+      }
+      if (url.startsWith("/v1/reports/export/")) {
+        return Promise.resolve(new Response("file", { status: 200 }));
       }
       return respond(REPORT);
     });
@@ -185,7 +232,6 @@ describe("ReportsPage", () => {
       createObjectURL: createUrl,
       revokeObjectURL: vi.fn(),
     });
-    const print = vi.spyOn(window, "print").mockImplementation(() => {});
     render(<ReportsPage />);
 
     expect(
@@ -194,18 +240,63 @@ describe("ReportsPage", () => {
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("progressbar", { name: "Part des heures de Support" }),
+      screen.getByRole("heading", {
+        name: "Taux de réalisation par direction",
+      }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("cell", { name: "Lucas Martin l@pb.fr" }),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Exporter en CSV/ }));
-    expect(createUrl).toHaveBeenCalled();
+    await waitFor(() => expect(createUrl).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole("button", { name: /Télécharger le PDF/ }));
-    expect(print).toHaveBeenCalled();
+    await waitFor(() => expect(createUrl).toHaveBeenCalledTimes(2));
+    const exportCalls = mockedFetch.mock.calls
+      .map(([path]) => String(path))
+      .filter((path) => path.startsWith("/v1/reports/export/"));
+    expect(exportCalls).toEqual([
+      expect.stringMatching(
+        /^\/v1\/reports\/export\/csv\/\?.*target=team%3At1/,
+      ),
+      expect.stringMatching(
+        /^\/v1\/reports\/export\/pdf\/\?.*target=team%3At1/,
+      ),
+    ]);
+    expect(
+      screen.queryByText("Le fichier n'a pas pu être téléchargé. Réessayez."),
+    ).not.toBeInTheDocument();
 
     vi.unstubAllGlobals();
-    print.mockRestore();
+  });
+
+  it("says when an export cannot be downloaded", async () => {
+    auth.role = "manager";
+    mockedFetch.mockImplementation((path) => {
+      const url = String(path);
+      if (url.startsWith("/v1/teams/")) {
+        return respond({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [{ id: "t1", name: "Support", manager: { id: "u1" } }],
+        });
+      }
+      if (url.startsWith("/v1/reports/export/")) {
+        return Promise.resolve(new Response("", { status: 500 }));
+      }
+      return respond(REPORT);
+    });
+    render(<ReportsPage />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Exporter en CSV/ }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Le fichier n'a pas pu être téléchargé. Réessayez.",
+      ),
+    ).toHaveAttribute("role", "alert");
   });
 });

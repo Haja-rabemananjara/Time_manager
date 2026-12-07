@@ -2,6 +2,7 @@
 
 import tempfile
 
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.utils import timezone
@@ -67,7 +68,7 @@ class UserServicesTests(TestCase):
         self.assertTrue(hasattr(user, "preferences"))
         notification = Notification.objects.get(user=user)
         self.assertEqual(notification.type, Notification.Type.ACCOUNT_CREATED)
-        self.assertEqual(notification.payload, {"password_generated": True})
+        self.assertTrue(notification.payload["password_generated"])
         self.assertTrue(
             AuditLog.objects.filter(
                 action=AuditLog.Action.USER_CREATED, entity_id=user.id, actor=admin
@@ -84,7 +85,7 @@ class UserServicesTests(TestCase):
         )
 
         self.assertTrue(user.check_password(PASSWORD))
-        self.assertEqual(Notification.objects.get(user=user).payload, {"password_generated": False})
+        self.assertFalse(Notification.objects.get(user=user).payload["password_generated"])
 
     def test_update_user_audits_role_change_only_when_role_changes(self):
         admin = AdminFactory()
@@ -127,3 +128,17 @@ class UserServicesTests(TestCase):
         self.assertFalse(user.is_active)
         self.assertFalse(user.has_usable_password())
         self.assertFalse(PushSubscription.objects.filter(user=user).exists())
+
+    def test_create_user_sends_a_welcome_email(self):
+        """The welcome notification must actually leave as an e-mail."""
+        with self.captureOnCommitCallbacks(execute=True):
+            user = create_user(
+                actor=AdminFactory(),
+                email="welcome@primebank.test",
+                first_name="A",
+                last_name="B",
+            )
+
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [user.email])
+        self.assertIn("PrimeBank", mail.outbox[0].subject)
