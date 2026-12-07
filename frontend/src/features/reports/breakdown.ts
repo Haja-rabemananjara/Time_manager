@@ -243,37 +243,6 @@ export function weeklyTotals(
   });
 }
 
-const decimal = (value: number) => value.toFixed(2).replace(".", ",");
-
-/** Table rows as a CSV file for Excel (semicolons, French decimals). */
-export function toCsv(rows: CollaboratorRow[]): string {
-  const header = [
-    "Collaborateur",
-    "Équipe",
-    "Heures réalisées",
-    "Heures dues",
-    "Contrat (%)",
-    "Heures sup",
-    "Retards",
-    "Absences (j)",
-  ];
-  const lines = rows.map((row) => [
-    row.name,
-    row.teamName,
-    decimal(row.worked),
-    row.due === null ? "" : decimal(row.due),
-    row.ratio === null ? "" : String(Math.round(row.ratio * 100)),
-    row.overtime === null ? "" : decimal(row.overtime),
-    String(row.late),
-    String(row.absenceDays),
-  ]);
-  const escape = (cell: string) =>
-    /[;"\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
-  return [header, ...lines]
-    .map((line) => line.map(escape).join(";"))
-    .join("\n");
-}
-
 export type AbsenceReason = { type: string; days: number; share: number };
 
 /** Weekdays of absence in the period per reason, most frequent first. */
