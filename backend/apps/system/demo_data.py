@@ -63,7 +63,21 @@ TEAM_ONE_PROFILES = {
     11: "pending_remote",
     12: "back_from_leave",
     13: "long_hours",
+    14: "weekly_max",
+    15: "short_rest",
+    16: "weekend_worker",
 }
+
+# One profile per legal rule, so no rule stays without a case on screen.
+# They never take short leave: a missing day would drop their week back
+# under the threshold they exist to cross. The 12 week average has no
+# profile of its own, it only needs history: weekly_max crosses it too
+# once the seed runs with --weeks 12.
+COMPLIANCE_PROFILES = frozenset({"weekly_max", "short_rest", "weekend_worker"})
+
+# Weekday short_rest leaves very late, so the next morning starts less
+# than 11 h later.
+SHORT_REST_DAY = 1
 
 # Remote days are not evenly spread: Monday and Friday are the most wanted.
 REMOTE_DAY_WEIGHTS = [(0, 25), (1, 15), (2, 15), (3, 15), (4, 30)]
@@ -225,6 +239,9 @@ DEMO_ACCOUNTS = [
     (11, "demandes de télétravail passées restées sans réponse"),
     (12, "retour d'absence imminent"),
     (13, "journées de plus de 10 h : alerte légale"),
+    (14, "6 jours par semaine : plus de 48 h, sans dépasser 10 h par jour"),
+    (15, "fin de journée très tardive : moins de 11 h de repos le lendemain"),
+    (16, "travaille le samedi et le dimanche : pas de repos de 35 h d'affilée"),
 ]
 
 
@@ -254,6 +271,33 @@ def _weekdays(start, end):
         if day.weekday() < 5:
             yield day
         day += timedelta(days=1)
+
+
+def _planned_days(profile, start, end):
+    """Weekdays for almost everyone. Two profiles differ, and that is the point.
+
+    weekly_max adds Saturday: six ordinary days pass 48 h in the week
+    without any single day passing 10 h, so it proves one rule alone.
+    weekend_worker adds both weekend days, so no 35 h rest fits in its
+    week.
+    """
+    extra = {"weekly_max": (5,), "weekend_worker": (5, 6)}.get(profile, ())
+    day = start
+    while day <= end:
+        if day.weekday() < 5 or day.weekday() in extra:
+            yield day
+        day += timedelta(days=1)
+
+
+def _slots_for(profile, day):
+    """Half days at the weekend for weekend_worker.
+
+    Enough to leave no 35 h gap in the week, short enough to keep that
+    week under 48 h, which is another profile's case.
+    """
+    if profile == "weekend_worker" and day.weekday() >= 5:
+        return SLOTS[:1]
+    return SLOTS
 
 
 def _at(day, moment, minutes=0):
@@ -350,6 +394,8 @@ def _make_contracts(admins, managers, employees, today):
 
 def _absence_for(key, profile, history_start, history_end, today):
     """Long absences span the whole period; short ones are ordinary time off."""
+    if profile in COMPLIANCE_PROFILES:
+        return None, set()
     rng = random.Random(f"absence:{key}")
     if profile == "long_absence":
         kind = Absence.Type.SICK if key % 2 else Absence.Type.PAID_LEAVE
@@ -435,11 +481,11 @@ def _plan_and_clock(people, admin, history_start, history_end, plan_end):
                         valid_from=history_start,
                     )
                 )
-        for day in _weekdays(history_start, plan_end):
+        for day in _planned_days(profile, history_start, plan_end):
             mode = WorkMode.REMOTE if day.weekday() in remote_days else WorkMode.OFFICE
             day_type = Schedule.Type.LEAVE if day in on_leave else Schedule.Type.WORK
             status = _remote_status(key, day, today, mode, profile)
-            for start, end in SLOTS:
+            for start, end in _slots_for(profile, day):
                 schedules.append(
                     Schedule(
                         user=user,
@@ -470,6 +516,10 @@ def _evening_offset(rng, profile, day):
         return -rng.randint(55, 95)
     if profile == "long_hours" and day.weekday() in LONG_DAYS:
         return rng.randint(200, 260)
+    if profile == "weekly_max":
+        return rng.randint(120, 150)
+    if profile == "short_rest" and day.weekday() == SHORT_REST_DAY:
+        return rng.randint(340, 380)
     return rng.randint(-10, 25)
 
 
@@ -499,6 +549,8 @@ def _day_of_clocks(user, day, mode, profile):
         afternoon.clock_out = None
         afternoon.status = Clock.Status.INCOMPLETE
         afternoon.needs_review = True
+    if len(_slots_for(profile, day)) == 1:
+        return [morning]
     return [morning, afternoon]
 
 
