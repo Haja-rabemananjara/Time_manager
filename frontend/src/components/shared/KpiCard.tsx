@@ -25,6 +25,8 @@ export type KpiCardProps = {
   description?: string;
   /** Progress between 0 and 1, drawn as a ring next to the value. */
   gauge?: number;
+  /** Value over the compared period: `short` is shown, `long` completes the trend for screen readers. */
+  comparison?: { short: string; long: string; value: number | null };
 };
 
 const TRENDS: Record<KpiTrend, { label: string; icon: LucideIcon }> = {
@@ -105,6 +107,7 @@ export function KpiCard({
   status,
   description,
   gauge,
+  comparison,
 }: KpiCardProps) {
   const { label: trendLabel, icon: TrendIcon } = TRENDS[trend];
   const favorable =
@@ -126,7 +129,7 @@ export function KpiCard({
           {trendLabel}
           <span className="sr-only">
             {" "}
-            par rapport à la période précédente
+            par rapport à {comparison?.long ?? "la période précédente"}
             {favorable === true && " (favorable)"}
             {favorable === false && " (défavorable)"}
           </span>
@@ -145,6 +148,15 @@ export function KpiCard({
         </p>
         {gauge !== undefined && <GaugeRing value={gauge} status={status} />}
       </div>
+      {comparison && (
+        <p className="text-xs text-muted-foreground">
+          {`${comparison.short} :${NBSP}${
+            comparison.value === null
+              ? "pas de données"
+              : `${NUMBER_FORMAT.format(comparison.value)}${NBSP}${unit}`
+          }`}
+        </p>
+      )}
       <div className="min-h-6">
         {status && (
           <span className={cn(PILL, STATUSES[status].className)}>
