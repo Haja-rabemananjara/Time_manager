@@ -55,8 +55,23 @@ def test_returns_every_registered_kpi_as_a_list(data):
     response = get(data["member"])
     assert response.status_code == status.HTTP_200_OK
     assert [kpi["key"] for kpi in response.data["kpis"]] == list(KPI_REGISTRY)
-    assert set(response.data["kpis"][0]) == {"key", "label", "value", "unit", "trend"}
+    assert set(response.data["kpis"][0]) == {"key", "label", "value", "unit", "previous", "trend"}
     assert response.data["target"] == f"user:{data['member'].id}"
+    # By default, compared with the day before.
+    assert response.data["compare"] == "previous"
+    assert response.data["compare_from"] == response.data["compare_to"] == "2026-01-04"
+
+
+def test_compares_with_the_same_dates_a_year_before(data):
+    response = get(data["member"], compare="year")
+    assert response.status_code == status.HTTP_200_OK
+    assert response.data["compare"] == "year"
+    assert response.data["compare_from"] == response.data["compare_to"] == "2025-01-05"
+
+
+def test_unknown_comparison_is_rejected(data):
+    response = get(data["member"], compare="decade")
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
 
 
 def test_values_for_one_planned_day(data):
