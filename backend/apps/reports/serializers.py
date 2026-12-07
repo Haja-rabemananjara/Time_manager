@@ -2,6 +2,7 @@ import uuid
 
 from rest_framework import serializers
 
+from apps.reports.kpis import COMPARISONS
 from apps.users.models import User
 
 MAX_PERIOD_DAYS = 366
@@ -107,13 +108,22 @@ class GlobalReportParamsSerializer(ReportPeriodSerializer):
         return kind, target_id
 
 
+class CompareParamsSerializer(serializers.Serializer):
+    """?compare=previous (period just before, default) or year (same dates a year earlier)."""
+
+    compare = serializers.ChoiceField(choices=COMPARISONS, default="previous")
+
+
 class KpiSerializer(serializers.Serializer):
     key = serializers.CharField()
     label = serializers.CharField()
     value = serializers.FloatField(allow_null=True, help_text="null = pas assez de données.")
     unit = serializers.CharField()
+    previous = serializers.FloatField(
+        allow_null=True, help_text="Valeur sur la période comparée, null sans données."
+    )
     trend = serializers.ChoiceField(
-        choices=["up", "down", "flat"], help_text="Comparé à la période précédente."
+        choices=["up", "down", "flat"], help_text="Comparé à la période comparée."
     )
 
 
@@ -121,6 +131,9 @@ class GlobalReportSerializer(serializers.Serializer):
     target = serializers.CharField(help_text="team:<id> ou user:<id>.")
     date_from = serializers.DateField()
     date_to = serializers.DateField()
+    compare = serializers.ChoiceField(choices=COMPARISONS)
+    compare_from = serializers.DateField(help_text="Premier jour de la période comparée.")
+    compare_to = serializers.DateField(help_text="Dernier jour de la période comparée.")
     kpis = KpiSerializer(many=True)
 
 

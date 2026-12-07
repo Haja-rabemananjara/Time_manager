@@ -13,6 +13,7 @@ from apps.reports import alerts, compliance, exports, kpis, selectors
 from apps.reports.serializers import (
     AlertsReportSerializer,
     ArrivalsReportSerializer,
+    CompareParamsSerializer,
     EmployeeReportSerializer,
     GlobalReportParamsSerializer,
     GlobalReportSerializer,
@@ -137,16 +138,30 @@ class GlobalReportView(APIView):
                 required=False,
                 description="team:<uuid> ou user:<uuid>. Par défaut : soi-même.",
             ),
+            OpenApiParameter(
+                "compare",
+                OpenApiTypes.STR,
+                required=False,
+                enum=["previous", "year"],
+                description="previous : période précédente (défaut). year : mêmes dates à N-1.",
+            ),
         ],
         responses={200: GlobalReportSerializer, 400: None, 403: None, 404: None},
     )
     def get(self, request):
         target, date_from, date_to, users = _target_users(request)
+        params = CompareParamsSerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        compare = params.validated_data["compare"]
+        compare_from, compare_to = kpis.comparison_period(date_from, date_to, compare)
         report = {
             "target": target,
             "date_from": date_from,
             "date_to": date_to,
-            "kpis": kpis.global_report(users, date_from, date_to),
+            "compare": compare,
+            "compare_from": compare_from,
+            "compare_to": compare_to,
+            "kpis": kpis.global_report(users, date_from, date_to, compare),
         }
         return Response(GlobalReportSerializer(report).data)
 

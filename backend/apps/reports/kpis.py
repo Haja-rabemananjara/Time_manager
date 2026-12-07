@@ -338,15 +338,37 @@ def _trend(current, previous):
     return "flat"
 
 
-def global_report(users, start, end):
+COMPARISONS = ("previous", "year")
+
+
+def _year_before(day):
+    """Same date one year earlier; 29 February becomes the 28th."""
+    try:
+        return day.replace(year=day.year - 1)
+    except ValueError:
+        return day.replace(year=day.year - 1, day=28)
+
+
+def comparison_period(start, end, compare="previous"):
+    """Bounds the KPIs are compared with.
+
+    "previous": the period of the same length just before. "year": the same
+    dates one year earlier, so a partial month is compared with the same days.
+    """
+    if compare == "year":
+        return _year_before(start), _year_before(end)
+    previous_end = start - timedelta(days=1)
+    return previous_end - (end - start), previous_end
+
+
+def global_report(users, start, end, compare="previous"):
     """KPI list for one or several employees.
 
-    A team value is the average over the members that have data. The trend
-    compares with the previous period of the same length.
+    A team value is the average over the members that have data. Each KPI
+    also carries its value over the compared period and the trend between both.
     """
     users = list(users)
-    previous_end = start - timedelta(days=1)
-    previous_start = previous_end - (end - start)
+    previous_start, previous_end = comparison_period(start, end, compare)
     today = _today()
     current = period_data(users, start, end, today)
     earlier = period_data(users, previous_start, previous_end, today)
@@ -361,6 +383,7 @@ def global_report(users, start, end):
                 "label": kpi["label"],
                 "value": value,
                 "unit": kpi["unit"],
+                "previous": previous,
                 "trend": _trend(value, previous),
             }
         )
