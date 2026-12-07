@@ -48,7 +48,9 @@ import { shortTime } from "../week";
 export type SlotTarget =
   /** person is null when the slot is created from the "Nouveau créneau" button. */
   | { kind: "create"; person: PlannedUser | null; date: string }
-  | { kind: "edit"; slot: Schedule };
+  | { kind: "edit"; slot: Schedule }
+  /** The viewer asks for a remote day: only the date and the hours are free. */
+  | { kind: "remote"; date: string };
 
 type SlotDialogProps = {
   target: SlotTarget | null;
@@ -84,11 +86,11 @@ function defaultsFor(target: SlotTarget | null): SlotFormValues {
     planned_start: "09:00",
     planned_end: "17:00",
     type: "work",
-    work_mode: "office",
+    work_mode: target?.kind === "remote" ? "remote" : "office",
   };
 }
 
-/** Create, edit or delete one planned slot (managers and admins only). */
+/** Create, edit or delete one planned slot, or ask for a remote day. */
 export function SlotDialog({
   target,
   onOpenChange,
@@ -115,8 +117,14 @@ export function SlotDialog({
     if (target) reset(defaultsFor(target));
   }, [target, reset]);
 
-  const person = target?.kind === "edit" ? target.slot.user : target?.person;
+  const person =
+    target?.kind === "edit"
+      ? target.slot.user
+      : target?.kind === "create"
+        ? target.person
+        : null;
   const isEdit = target?.kind === "edit";
+  const isRemote = target?.kind === "remote";
   const type = useWatch({ control, name: "type" });
 
   const mustPick = target?.kind === "create" && !target.person;
@@ -157,10 +165,18 @@ export function SlotDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {isEdit ? "Modifier le créneau" : "Ajouter un créneau"}
+            {isEdit
+              ? "Modifier le créneau"
+              : isRemote
+                ? "Demander le télétravail"
+                : "Ajouter un créneau"}
           </DialogTitle>
           <DialogDescription>
-            {person ? `Planning de ${personName(person)}.` : ""}
+            {isRemote
+              ? "Votre manager recevra la demande et pourra l'accepter ou la refuser."
+              : person
+                ? `Planning de ${personName(person)}.`
+                : ""}
           </DialogDescription>
         </DialogHeader>
 
@@ -271,36 +287,38 @@ export function SlotDialog({
             {errorText("planned_end")}
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="slot-type">Type</Label>
-            <Controller
-              control={control}
-              name="type"
-              render={({ field }) => (
-                <Select
-                  value={field.value}
-                  onValueChange={(value) =>
-                    field.onChange(value as ScheduleType)
-                  }
-                >
-                  <SelectTrigger id="slot-type" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(TYPE_LABELS) as ScheduleType[]).map(
-                      (value) => (
-                        <SelectItem key={value} value={value}>
-                          {TYPE_LABELS[value]}
-                        </SelectItem>
-                      ),
-                    )}
-                  </SelectContent>
-                </Select>
-              )}
-            />
-          </div>
+          {!isRemote && (
+            <div className="space-y-1.5">
+              <Label htmlFor="slot-type">Type</Label>
+              <Controller
+                control={control}
+                name="type"
+                render={({ field }) => (
+                  <Select
+                    value={field.value}
+                    onValueChange={(value) =>
+                      field.onChange(value as ScheduleType)
+                    }
+                  >
+                    <SelectTrigger id="slot-type" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(Object.keys(TYPE_LABELS) as ScheduleType[]).map(
+                        (value) => (
+                          <SelectItem key={value} value={value}>
+                            {TYPE_LABELS[value]}
+                          </SelectItem>
+                        ),
+                      )}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </div>
+          )}
 
-          {type === "work" && (
+          {type === "work" && !isRemote && (
             <div className="space-y-1.5">
               <Label htmlFor="slot-mode">Lieu</Label>
               <Controller
@@ -356,7 +374,13 @@ export function SlotDialog({
               Annuler
             </Button>
             <Button type="submit" form="slot-form" disabled={isPending}>
-              {isPending ? "Un instant…" : isEdit ? "Enregistrer" : "Ajouter"}
+              {isPending
+                ? "Un instant…"
+                : isEdit
+                  ? "Enregistrer"
+                  : isRemote
+                    ? "Envoyer la demande"
+                    : "Ajouter"}
             </Button>
           </div>
         </DialogFooter>

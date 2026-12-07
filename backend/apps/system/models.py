@@ -12,7 +12,11 @@ class SystemSettings(models.Model):
     remote_max_days_per_week = models.PositiveSmallIntegerField(
         null=True,
         blank=True,
-        help_text="Vide = pas de limite.",
+        default=3,
+        help_text=(
+            "Jours de télétravail au plus par semaine, soit 2 jours sur site obligatoires. "
+            "S'applique quand personne ne valide la demande (un manager). Vide = pas de limite."
+        ),
     )
     remote_requires_approval = models.BooleanField(default=False)
     default_first_reminder_min = models.PositiveSmallIntegerField(default=30)

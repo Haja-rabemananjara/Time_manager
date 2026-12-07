@@ -1,3 +1,4 @@
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
@@ -171,25 +172,29 @@ class ScheduleViewSet(_PlanningViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        if request.user.role == User.Role.EMPLOYEE:
+        if request.user.role != User.Role.ADMIN and data["user"] == request.user:
+            # Nobody plans their own days except an admin: they can only ask.
             self._check_own_remote_request(data)
+        elif request.user.role == User.Role.EMPLOYEE:
+            raise PermissionDenied("Vous ne pouvez planifier que vous-même.")
         else:
             self._check_can_plan(data["user"])
         try:
             slot = services.create_slot(model=self.model, actor=request.user, **data)
         except services.ScheduleOverlapError:
             raise Conflict
+        except services.RemoteRequestError as error:
+            raise ValidationError(str(error))
         return self._render(slot, status.HTTP_201_CREATED)
 
     def _check_own_remote_request(self, data):
-        """An employee creates only a remote work request, for themselves."""
-        if data["user"] != self.request.user:
-            raise PermissionDenied("Vous ne pouvez planifier que vous-même.")
+        """For their own days, a person creates only a remote work request."""
         if data.get("work_mode") != WorkMode.REMOTE:
             raise PermissionDenied("Vous ne pouvez créer qu'une demande de télétravail.")
         if data.get("type", Schedule.Type.WORK) != Schedule.Type.WORK:
             raise PermissionDenied("Vous ne pouvez créer qu'un créneau de travail.")
         data["remote_status"] = Schedule.RemoteStatus.PENDING
+        data["remote_requested_at"] = timezone.now()
 
     @extend_schema(
         tags=["Schedules"],
@@ -213,6 +218,32 @@ class ScheduleViewSet(_PlanningViewSet):
             )
         except services.RemoteDecisionError as error:
             raise ValidationError(str(error))
+        return self._render(schedule)
+
+    @extend_schema(
+        tags=["Schedules"],
+        summary="Demander ou annuler le télétravail sur un de ses créneaux",
+        description=(
+            "POST : un jour de travail au bureau de l'utilisateur connecté devient une "
+            "demande de télétravail en attente. DELETE : retire une demande en attente ; "
+            "un créneau demandé de zéro est supprimé, un créneau planifié par un autre "
+            "repasse au bureau. Uniquement sur ses propres créneaux (400 sinon)."
+        ),
+        request=None,
+        responses={200: ScheduleSerializer, 204: None, 400: None, 404: None},
+    )
+    @action(detail=True, methods=["post", "delete"], url_path="remote-request")
+    def remote_request(self, request, pk=None):
+        schedule = self.get_object()
+        try:
+            if request.method == "DELETE":
+                schedule = services.cancel_remote_request(schedule=schedule, actor=request.user)
+            else:
+                schedule = services.request_remote(schedule=schedule, actor=request.user)
+        except services.RemoteRequestError as error:
+            raise ValidationError(str(error))
+        if schedule is None:
+            return Response(status=status.HTTP_204_NO_CONTENT)
         return self._render(schedule)
 
 
