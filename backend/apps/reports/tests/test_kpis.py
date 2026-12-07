@@ -170,6 +170,13 @@ def test_each_kpi_carries_its_value_a_year_before(week):
     assert punctuality["trend"] == "flat"
 
 
+def test_explicit_bounds_replace_the_comparison_rule(week):
+    """A custom comparison: the 2026 week is compared with itself here."""
+    report = kpis.global_report([week], MONDAY, FRIDAY, "custom", (MONDAY, FRIDAY))
+    punctuality = next(kpi for kpi in report if kpi["key"] == "punctuality")
+    assert punctuality["previous"] == punctuality["value"] == 50.0
+
+
 def test_a_recorded_absence_is_not_owed():
     """Paid leave is authorised, so the week owes nothing and raises no gap."""
     user = UserFactory()

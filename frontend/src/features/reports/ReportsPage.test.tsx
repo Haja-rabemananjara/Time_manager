@@ -6,12 +6,13 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
 
-import { periodRange } from "./period";
+import { periodLabel, periodRange } from "./period";
 import { ReportsPage } from "./ReportsPage";
 import type { GlobalReport } from "./types";
 
@@ -151,6 +152,33 @@ describe("ReportsPage", () => {
     expect(
       await screen.findByText("Même période N-1 : 90 %"),
     ).toBeInTheDocument();
+  });
+
+  it("compares with any past month chosen in the list", async () => {
+    // jsdom lacks these, the Radix select uses them (as in PlanningPage tests).
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.scrollIntoView = () => {};
+    mockedFetch.mockImplementation(() => respond(REPORT));
+    render(<ReportsPage />);
+    await screen.findAllByRole("article");
+
+    const compare = screen.getByRole("group", { name: "Comparer à" });
+    fireEvent.click(
+      within(compare).getByRole("button", { name: "Autre période" }),
+    );
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Période de comparaison" }),
+    );
+    const chosen = periodRange("month", new Date(), 3);
+    const label = periodLabel("month", chosen.from);
+    await userEvent.click(await screen.findByRole("option", { name: label }));
+
+    await waitFor(() =>
+      expect(String(mockedFetch.mock.lastCall?.[0])).toContain(
+        `compare=custom&compare_from=${chosen.from}&compare_to=${chosen.to}`,
+      ),
+    );
+    expect(await screen.findByText(`${label} : 90 %`)).toBeInTheDocument();
   });
 
   it("shows an error with a retry button", async () => {
