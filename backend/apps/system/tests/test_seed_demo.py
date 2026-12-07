@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 
 from apps.absences.models import Absence
 from apps.audit.models import AuditLog
+from apps.audit.services import ALLOWED_DETAILS
 from apps.clocks.models import Clock
 from apps.reports import alerts, compliance
 from apps.schedules.models import Schedule
@@ -138,9 +139,57 @@ def test_reset_replaces_demo_data_only():
     assert User.objects.filter(pk=real_user.pk).exists()
 
 
-def test_seeding_writes_nothing_to_the_audit_log():
+def test_seeding_fills_the_audit_log():
+    """L'ecran d'audit a besoin de lignes a afficher."""
+    output = seed()
+    assert "audit" in output
+    assert AuditLog.objects.exists()
+
+
+def test_audit_lines_feed_the_three_server_filters():
+    """L'ecran filtre par date, par acteur et par action."""
     seed()
-    assert not AuditLog.objects.exists()
+    lines = AuditLog.objects.all()
+    assert lines.values("actor").distinct().count() >= 2
+    assert lines.values("action").distinct().count() >= 4
+    moments = lines.values_list("occurred_at", flat=True)
+    assert len({moment.date() for moment in moments}) >= 3
+
+
+def test_audit_lines_are_spread_over_the_window():
+    """Sinon la premiere page de l'ecran montre 25 lignes identiques."""
+    seed()
+    newest = AuditLog.objects.order_by("-occurred_at", "-id")
+    page = list(newest.values_list("occurred_at", flat=True)[:25])
+    assert len(set(page)) > 1
+
+
+def test_audit_details_stay_inside_the_allow_list():
+    """Le futur ecran n'a ainsi qu'un seul format a afficher."""
+    seed()
+    for entity_type, details in AuditLog.objects.values_list("entity_type", "details"):
+        assert set(details) <= ALLOWED_DETAILS[entity_type]
+
+
+def test_remote_decisions_are_journaled_by_day_not_by_slot():
+    """Les deux creneaux d'un jour portent la meme decision."""
+    seed()
+    lines = AuditLog.objects.filter(
+        action=AuditLog.Action.SCHEDULE_CHANGED,
+        entity_type="Schedule",
+    )
+    assert lines.exists()
+    decided = Schedule.objects.filter(pk__in=lines.values("entity_id")).values_list(
+        "user_id", "date"
+    )
+    assert lines.count() == len(set(decided))
+
+
+def test_a_single_team_run_has_no_reassignment_line():
+    """Une seule equipe : personne n'a change de manager."""
+    call_command("seed_demo", "--users", "3", "--weeks", "1", stdout=StringIO())
+    reassigned = AuditLog.objects.filter(action=AuditLog.Action.TEAM_MANAGER_REASSIGNED)
+    assert not reassigned.exists()
 
 
 def test_reset_leaves_other_peoples_audit_lines_alone():
@@ -153,16 +202,13 @@ def test_reset_leaves_other_peoples_audit_lines_alone():
     assert AuditLog.objects.filter(pk=line.pk).exists()
 
 
-def test_reset_is_refused_when_a_demo_account_is_in_the_audit_log():
-    """The log is append-only: the demo database must be recreated instead."""
+def test_reset_purges_the_audit_lines_of_the_demo_accounts():
+    """Leur actor est en PROTECT : sans la purge les comptes ne partent pas."""
     seed()
-    demo_user = demo_data.demo_users().get(email=demo_data.employee_email(2))
-    line = AuditLog.objects.create(
-        actor=demo_user, action=AuditLog.Action.USER_UPDATED, entity_type="User"
-    )
-    with pytest.raises(CommandError, match="ajout seul"):
-        seed("--reset")
-    assert AuditLog.objects.filter(pk=line.pk).exists()
+    before = set(AuditLog.objects.values_list("pk", flat=True))
+    assert before
+    seed("--reset")
+    assert not AuditLog.objects.filter(pk__in=before).exists()
     assert demo_data.demo_users().count() == 41
 
 
