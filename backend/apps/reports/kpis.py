@@ -392,6 +392,44 @@ def global_report(users, start, end, compare="previous", bounds=None):
     return kpis
 
 
+def _next_month(day):
+    return (day.replace(day=28) + timedelta(days=4)).replace(day=1)
+
+
+def monthly_history(users, start, end):
+    """Each KPI month by month over [start, end], cut to the bounds at both ends.
+
+    One PeriodData per month: twelve months cost twelve times the queries of
+    one period, never one call per person.
+    """
+    users = list(users)
+    today = _today()
+    rows = []
+    month = start.replace(day=1)
+    while month <= end:
+        first = max(month, start)
+        last = min(_next_month(month) - timedelta(days=1), end)
+        data = period_data(users, first, last, today)
+        rows.append(
+            {
+                "month": month,
+                "date_from": first,
+                "date_to": last,
+                "kpis": [
+                    {
+                        "key": key,
+                        "label": kpi["label"],
+                        "unit": kpi["unit"],
+                        "value": _mean(kpi["bulk"](data, user) for user in users),
+                    }
+                    for key, kpi in KPI_REGISTRY.items()
+                ],
+            }
+        )
+        month = _next_month(month)
+    return rows
+
+
 ARRIVAL_BUCKET_MIN = 5
 ARRIVAL_RANGE_MIN = 30
 
