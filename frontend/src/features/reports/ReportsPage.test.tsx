@@ -14,7 +14,7 @@ import { apiFetch } from "@/lib/api-client";
 import { ReportsPage } from "./ReportsPage";
 import type { GlobalReport } from "./types";
 
-/** A fresh cache per render: no test inherits another one's teams. */
+/** A fresh cache per render: no test inherits another one's team. */
 const render = (ui: ReactNode) =>
   renderDom(
     <QueryClientProvider
@@ -150,6 +150,28 @@ describe("ReportsPage", () => {
       await screen.findByRole("combobox", { name: "Périmètre" }),
     ).toBeInTheDocument();
     expect(mockedFetch).toHaveBeenCalledWith("/v1/teams/?page=1&page_size=100");
+  });
+
+  it("asks a manager's team report only, not their own one first", async () => {
+    auth.role = "manager";
+    mockedFetch.mockImplementation((path) =>
+      String(path).startsWith("/v1/teams/")
+        ? respond({
+            count: 1,
+            next: null,
+            previous: null,
+            results: [{ id: "t1", name: "Support", manager: { id: "u1" } }],
+          })
+        : respond(REPORT),
+    );
+    render(<ReportsPage />);
+    await screen.findByRole("heading", { name: "Taux de ponctualité" });
+
+    const reports = mockedFetch.mock.calls
+      .map(([path]) => String(path))
+      .filter((path) => path.startsWith("/v1/reports/global/"));
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toContain("target=team%3At1");
   });
   it("adds the weekly chart, the direction sections and the collaborator table", async () => {
     auth.role = "manager";
