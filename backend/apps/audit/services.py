@@ -17,6 +17,7 @@ ALLOWED_DETAILS = {
     "Absence": {"user", "change", "start_date", "end_date"},
     "Schedule": {"user", "change"},
     "ScheduleTemplate": {"user", "change"},
+    "Report": {"format", "scope", "from", "to"},
 }
 
 # Never allowed, whatever the allow-list says (matched inside the key name).

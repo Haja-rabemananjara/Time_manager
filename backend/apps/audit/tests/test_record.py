@@ -105,6 +105,15 @@ def test_a_list_of_field_names_is_accepted():
     }
 
 
+def test_a_report_export_line_is_accepted():
+    line = call(
+        action=AuditLog.Action.DATA_EXPORTED,
+        entity_type="Report",
+        details={"format": "csv", "scope": "team", "from": "2026-01-01", "to": "2026-01-31"},
+    )
+    assert line.details["format"] == "csv"
+
+
 def many(**overrides):
     row = {
         "actor": None,

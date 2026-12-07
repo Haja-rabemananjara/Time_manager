@@ -1,3 +1,4 @@
+from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import PermissionDenied
@@ -6,7 +7,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.reports import alerts, compliance, kpis, selectors
+from apps.audit.models import AuditLog
+from apps.audit.services import record
+from apps.reports import alerts, compliance, exports, kpis, selectors
 from apps.reports.serializers import (
     AlertsReportSerializer,
     ArrivalsReportSerializer,
@@ -197,3 +200,50 @@ class ArrivalsReportView(APIView):
             **kpis.arrivals_histogram(users, date_from, date_to),
         }
         return Response(ArrivalsReportSerializer(report).data)
+
+
+EXPORT_TYPES = {"csv": "text/csv; charset=utf-8", "pdf": "application/pdf"}
+
+
+class ExportReportView(APIView):
+    permission_classes = [IsManager]
+
+    @extend_schema(
+        tags=["Reports"],
+        summary="Export des heures en CSV ou en PDF",
+        description=(
+            "Une ligne par collaborateur : heures réalisées, dues, écart, jours travaillés, "
+            "retards. Mêmes droits que le rapport global. Chaque export est journalisé."
+        ),
+        parameters=TARGET_PARAMETERS,
+        responses={
+            (200, "text/csv"): OpenApiTypes.BINARY,
+            (200, "application/pdf"): OpenApiTypes.BINARY,
+        },
+    )
+    def get(self, request, file_format):
+        target, date_from, date_to, users = _target_users(request)
+        per_member = selectors.members_stats(list(users), date_from, date_to)
+        if file_format == "csv":
+            content = exports.to_csv(per_member)
+        else:
+            content = exports.to_pdf(per_member, date_from, date_to)
+
+        scope, target_id = target.split(":")
+        record(
+            actor=request.user,
+            action=AuditLog.Action.DATA_EXPORTED,
+            entity_type="Report",
+            entity_id=target_id,
+            details={
+                "format": file_format,
+                "scope": scope,
+                "from": date_from.isoformat(),
+                "to": date_to.isoformat(),
+            },
+        )
+        response = HttpResponse(content, content_type=EXPORT_TYPES[file_format])
+        response["Content-Disposition"] = (
+            f'attachment; filename="rapport-{date_from}-{date_to}.{file_format}"'
+        )
+        return response

@@ -62,17 +62,13 @@ def team_members_during(team, date_from, date_to):
     ).distinct()
 
 
-def team_hours(team, date_from, date_to):
-    """Team averages, computed as the mean of each member's own average.
+def members_stats(members, date_from, date_to):
+    """Hours, averages, contract gap and late arrivals of each member over the period.
 
-    Every member weighs the same whatever their time in the team: the
-    question is what a typical member does, not what the team totals. The
-    whole team is read in one PeriodData, so a larger team costs no more
-    queries.
+    Everyone is read in one PeriodData, so a larger group costs no more queries.
     """
     period_length = (date_to - date_from).days + 1
     days_of_period = _period_days(date_from, date_to)
-    members = list(team_members_during(team, date_from, date_to))
     data = kpis.period_data(members, date_from, date_to)
 
     per_member = []
@@ -92,6 +88,17 @@ def team_hours(team, date_from, date_to):
                 "weeks": _weeks(days),
             }
         )
+    return per_member
+
+
+def team_hours(team, date_from, date_to):
+    """Team averages, computed as the mean of each member's own average.
+
+    Every member weighs the same whatever their time in the team: the
+    question is what a typical member does, not what the team totals.
+    """
+    members = list(team_members_during(team, date_from, date_to))
+    per_member = members_stats(members, date_from, date_to)
     count = len(per_member)
     return {
         "date_from": date_from,
