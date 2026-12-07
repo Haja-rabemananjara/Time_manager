@@ -14,6 +14,14 @@ class LoginSerializer(TokenObtainPairSerializer):
         return token
 
 
+class MicrosoftLoginSerializer(serializers.Serializer):
+    """id_token from Microsoft in, the usual PrimeBank tokens out."""
+
+    id_token = serializers.CharField(write_only=True)
+    access = serializers.CharField(read_only=True)
+    refresh = serializers.CharField(read_only=True)
+
+
 class LogoutSerializer(serializers.Serializer):
     refresh = serializers.CharField()
 
