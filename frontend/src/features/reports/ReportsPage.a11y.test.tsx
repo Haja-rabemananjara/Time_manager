@@ -25,12 +25,16 @@ const REPORT: GlobalReport = {
   target: "user:u1",
   date_from: "2026-10-01",
   date_to: "2026-10-22",
+  compare: "previous",
+  compare_from: "2026-09-09",
+  compare_to: "2026-09-30",
   kpis: [
     {
       key: "punctuality",
       label: "Taux de ponctualité",
       value: 94,
       unit: "%",
+      previous: null,
       trend: "up",
     },
     {
@@ -38,6 +42,7 @@ const REPORT: GlobalReport = {
       label: "Heures supplémentaires",
       value: 3,
       unit: "j",
+      previous: null,
       trend: "flat",
     },
   ],
