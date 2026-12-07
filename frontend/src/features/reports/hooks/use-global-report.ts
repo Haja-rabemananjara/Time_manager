@@ -11,8 +11,16 @@ export type GlobalReportState =
 
 type Result = { query: string; version: number; report: GlobalReport | null };
 
-/** Global report for a period; `target` is `team:<id>` or `user:<id>`, self by default. */
-export function useGlobalReport(from: string, to: string, target?: string) {
+/**
+ * Global report for a period; `target` is `team:<id>` or `user:<id>`, self by default.
+ * `enabled` holds the call back, for a scope that is not known yet.
+ */
+export function useGlobalReport(
+  from: string,
+  to: string,
+  target?: string,
+  enabled = true,
+) {
   const params = new URLSearchParams({ from, to });
   if (target) params.set("target", target);
   const query = params.toString();
@@ -21,6 +29,7 @@ export function useGlobalReport(from: string, to: string, target?: string) {
   const [result, setResult] = useState<Result | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     apiFetch(`/v1/reports/global/?${query}`)
       .then(async (response) => {
@@ -36,7 +45,7 @@ export function useGlobalReport(from: string, to: string, target?: string) {
     return () => {
       cancelled = true;
     };
-  }, [query, version]);
+  }, [query, version, enabled]);
 
   const reload = useCallback(() => setVersion((value) => value + 1), []);
 

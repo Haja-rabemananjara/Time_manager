@@ -2,6 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class AuditLogImmutableError(Exception):
@@ -16,6 +17,20 @@ class AuditLogQuerySet(models.QuerySet):
 
     def delete(self):
         raise AuditLogImmutableError("Le journal d'audit est en ajout seul.")
+
+    def purge_in_development(self):
+        """Deletes the selected lines. Only the demo seed may call this.
+
+        The append-only rule holds for the application. A demo database is
+        rebuilt every week, and its accounts cannot be removed while their
+        lines point at them, so the seed needs one way out. Outside DEBUG
+        there is none.
+        """
+        if not settings.DEBUG:
+            raise AuditLogImmutableError(
+                "La purge du journal d'audit est réservée au développement."
+            )
+        return models.QuerySet.delete(self)
 
 
 class AuditLog(models.Model):
@@ -52,7 +67,7 @@ class AuditLog(models.Model):
     action = models.CharField(max_length=30, choices=Action.choices)
     entity_type = models.CharField(max_length=50)
     entity_id = models.UUIDField(null=True, blank=True)
-    occurred_at = models.DateTimeField(auto_now_add=True)
+    occurred_at = models.DateTimeField(default=timezone.now, editable=False)
     details = models.JSONField(default=dict, blank=True)
 
     objects = AuditLogQuerySet.as_manager()

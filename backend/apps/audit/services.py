@@ -23,6 +23,8 @@ ALLOWED_DETAILS = {
 # Never allowed, whatever the allow-list says (matched inside the key name).
 FORBIDDEN_KEYS = ("password", "email", "phone", "reason", "hash")
 
+BATCH = 2000
+
 
 class AuditPayloadError(ValueError):
     """The audit line is invalid: unknown action, entity or payload key."""
@@ -50,12 +52,16 @@ def _check_details(entity_type, details):
             raise AuditPayloadError(f"Valeur structurée refusée pour {key!r} (pas de diff brut).")
 
 
-def record(*, actor, action, entity_type, entity_id, details=None):
-    """Appends one line to the audit log; 'actor' is None for the system."""
+def _check(action, entity_type, details):
     if action not in AuditLog.Action.values:
         raise AuditPayloadError(f"Action inconnue : {action!r}.")
-    details = details or {}
     _check_details(entity_type, details)
+
+
+def record(*, actor, action, entity_type, entity_id, details=None):
+    """Appends one line to the audit log; 'actor' is None for the system."""
+    details = details or {}
+    _check(action, entity_type, details)
     return AuditLog.objects.create(
         actor=actor,
         action=action,
@@ -63,3 +69,27 @@ def record(*, actor, action, entity_type, entity_id, details=None):
         entity_id=entity_id,
         details=details,
     )
+
+
+def record_many(rows):
+    """Appends many checked lines at once, each carrying its own occurred_at.
+
+    Only the demo seed uses this. record() never lets a caller choose the
+    time, so backdated lines cannot go through it, and one insert per line
+    would mean thousands of queries.
+    """
+    lines = []
+    for row in rows:
+        details = row.get("details") or {}
+        _check(row["action"], row["entity_type"], details)
+        lines.append(
+            AuditLog(
+                actor=row["actor"],
+                action=row["action"],
+                entity_type=row["entity_type"],
+                entity_id=row.get("entity_id"),
+                details=details,
+                occurred_at=row["occurred_at"],
+            )
+        )
+    return AuditLog.objects.bulk_create(lines, batch_size=BATCH)

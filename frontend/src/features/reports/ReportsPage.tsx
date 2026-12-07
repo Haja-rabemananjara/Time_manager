@@ -125,7 +125,8 @@ function Pending({
 /** Global report page: one card per KPI sent by the API. */
 export function ReportsPage() {
   const user = getCurrentUser();
-  const teams = useReportTeams(user);
+  const managedTeams = useReportTeams(user);
+  const teams = managedTeams ?? [];
   const [period, setPeriod] = useState<PeriodKey>("month");
   // Managers and admins land on their first team, as in the mockup.
   const [chosenTarget, setTarget] = useState<string | null>(null);
@@ -133,10 +134,12 @@ export function ReportsPage() {
     chosenTarget ?? (teams.length > 0 ? `team:${teams[0].id}` : SELF);
 
   const { from, to } = periodRange(period);
+  // Waits for the teams: asking for the user's own report first is wasted.
   const { state, reload } = useGlobalReport(
     from,
     to,
     target === SELF ? undefined : target,
+    managedTeams !== null,
   );
   const today = toDateKey(new Date());
   const [teamFilter, setTeamFilter] = useState(ALL);

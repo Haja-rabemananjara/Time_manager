@@ -88,7 +88,10 @@ describe("useReportTeams", () => {
       async () => new Response(null, { status: 500 }),
     );
     const { result } = render("admin");
-    await waitFor(() => expect(mockedFetch).toHaveBeenCalled());
-    expect(result.current).toEqual([]);
+    await waitFor(() => expect(result.current).toEqual([]));
+  });
+  it("answers null while the teams load", () => {
+    const { result } = render("manager");
+    expect(result.current).toBeNull();
   });
 });
