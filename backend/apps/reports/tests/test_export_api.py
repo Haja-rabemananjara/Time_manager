@@ -69,6 +69,13 @@ def test_pdf_is_a_pdf_file(data):
     assert response.content.startswith(b"%PDF")
 
 
+def test_pdf_for_one_member(data):
+    response = get(data["manager"], PDF_URL, target=f"user:{data['member'].id}")
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.content.startswith(b"%PDF")
+
+
 def test_each_export_writes_one_audit_line(data):
     get(data["manager"], PDF_URL, target=f"team:{data['team'].id}")
 
