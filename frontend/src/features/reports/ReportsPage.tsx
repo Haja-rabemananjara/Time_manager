@@ -39,6 +39,9 @@ import {
   weeklyTotals,
 } from "./breakdown";
 import { AbsenceReasons } from "./components/AbsenceReasons";
+import { ComparisonPanel, type ViewKey } from "./components/ComparisonPanel";
+import { useComparedWeeks } from "./hooks/use-compared-weeks";
+import { useKpiHistory } from "./hooks/use-kpi-history";
 import { ArrivalsChart } from "./components/ArrivalsChart";
 import { useArrivals } from "./hooks/use-arrivals";
 import { CollaboratorTable } from "./components/CollaboratorTable";
@@ -146,6 +149,7 @@ export function ReportsPage() {
   // 0 is the current period, 1 the one before, and so on.
   const [offset, setOffset] = useState(0);
   const [compare, setCompare] = useState<CompareKey>("previous");
+  const [compareView, setCompareView] = useState<ViewKey>("kpis");
   // Custom comparison, as an offset like `offset`; null means the period just before.
   const [compareOffset, setCompareOffset] = useState<number | null>(null);
   // Managers and admins land on their first team, as in the mockup.
@@ -197,6 +201,7 @@ export function ReportsPage() {
       ? data.absences.filter((absence) => ids.has(absence.user.id))
       : data.absences;
     return {
+      ids,
       rows,
       people: new Set(allRows.map((row) => row.id)).size,
       reasons: absenceReasons(absences, { from, to }),
@@ -213,6 +218,41 @@ export function ReportsPage() {
       split: timeSplit(data.schedules, data.absences, ids, { from, to }),
     };
   }, [breakdown.state, teamFilter, from, to, today]);
+
+  // Twelve months ending with the period shown, for the "12 mois" view.
+  const historyEnd = new Date(`${to}T00:00:00`);
+  const historyFrom = toDateKey(
+    new Date(historyEnd.getFullYear(), historyEnd.getMonth() - 11, 1),
+  );
+  const history = useKpiHistory(
+    historyFrom,
+    to,
+    target === SELF ? undefined : target,
+    compareView === "months" && managedTeams !== null,
+  );
+  const comparedRange =
+    state.status === "ready"
+      ? { from: state.report.compare_from, to: state.report.compare_to }
+      : null;
+  const comparedMembers = useComparedWeeks(
+    teams.map((team) => team.id),
+    comparedRange,
+    compareView === "weeks",
+  );
+  const comparedWeeks =
+    comparedMembers.status !== "ready"
+      ? comparedMembers
+      : comparedRange
+        ? {
+            status: "ready" as const,
+            weeks: weeklyTotals(
+              comparedMembers.members,
+              sections?.ids ?? null,
+              comparedRange,
+              today,
+            ),
+          }
+        : { status: "loading" as const };
 
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [exportFailed, setExportFailed] = useState(false);
@@ -386,6 +426,30 @@ export function ReportsPage() {
       </div>
 
       <ReportBody state={state} onRetry={reload} comparison={comparison} />
+
+      {state.status === "ready" && state.report.kpis.length > 0 && (
+        <div className="mt-6">
+          <ComparisonPanel
+            kpis={state.report.kpis}
+            currentLabel={periodLabel(period, from)}
+            comparedLabel={comparison.short}
+            comparedPhrase={comparison.long}
+            weeks={
+              teams.length > 0
+                ? {
+                    current: sections?.weeks ?? [],
+                    compared: sections
+                      ? comparedWeeks
+                      : { status: "loading" as const },
+                  }
+                : undefined
+            }
+            history={history}
+            view={compareView}
+            onViewChange={setCompareView}
+          />
+        </div>
+      )}
 
       {teams.length > 0 && (
         <div className="mt-6 space-y-4">
