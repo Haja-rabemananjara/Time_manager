@@ -144,8 +144,8 @@ jobs:
           tags: primebank-backend:ci
           load: true
           pull: true
-          cache-from: type=gha,scope=backend
-          cache-to: type=gha,scope=backend,mode=max
+          cache-from: type=gha,scope=backend-v2
+          cache-to: type=gha,scope=backend-v2,mode=max
       - name: Trivy image scan
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
@@ -216,8 +216,8 @@ jobs:
           tags: primebank-frontend:ci
           load: true
           pull: true
-          cache-from: type=gha,scope=frontend
-          cache-to: type=gha,scope=frontend,mode=max
+          cache-from: type=gha,scope=frontend-v2
+          cache-to: type=gha,scope=frontend-v2,mode=max
       - name: Trivy image scan
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
