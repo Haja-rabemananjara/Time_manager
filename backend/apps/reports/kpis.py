@@ -338,7 +338,7 @@ def _trend(current, previous):
     return "flat"
 
 
-COMPARISONS = ("previous", "year")
+COMPARISONS = ("previous", "year", "custom")
 
 
 def _year_before(day):
@@ -354,6 +354,7 @@ def comparison_period(start, end, compare="previous"):
 
     "previous": the period of the same length just before. "year": the same
     dates one year earlier, so a partial month is compared with the same days.
+    "custom" has no rule: its bounds come with the request.
     """
     if compare == "year":
         return _year_before(start), _year_before(end)
@@ -361,14 +362,15 @@ def comparison_period(start, end, compare="previous"):
     return previous_end - (end - start), previous_end
 
 
-def global_report(users, start, end, compare="previous"):
+def global_report(users, start, end, compare="previous", bounds=None):
     """KPI list for one or several employees.
 
     A team value is the average over the members that have data. Each KPI
     also carries its value over the compared period and the trend between both.
+    `bounds` gives that period directly, as a custom comparison does.
     """
     users = list(users)
-    previous_start, previous_end = comparison_period(start, end, compare)
+    previous_start, previous_end = bounds or comparison_period(start, end, compare)
     today = _today()
     current = period_data(users, start, end, today)
     earlier = period_data(users, previous_start, previous_end, today)

@@ -22,11 +22,17 @@ export function useGlobalReport(
   target?: string,
   enabled = true,
   compare: CompareKey = "previous",
+  /** The period chosen for a custom comparison. */
+  compareRange?: { from: string; to: string },
 ) {
   const params = new URLSearchParams({ from, to });
   if (target) params.set("target", target);
   // "previous" is the API default: the URL stays the same as before.
   if (compare !== "previous") params.set("compare", compare);
+  if (compare === "custom" && compareRange) {
+    params.set("compare_from", compareRange.from);
+    params.set("compare_to", compareRange.to);
+  }
   const query = params.toString();
 
   const [version, setVersion] = useState(0);

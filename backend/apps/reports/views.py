@@ -142,9 +142,14 @@ class GlobalReportView(APIView):
                 "compare",
                 OpenApiTypes.STR,
                 required=False,
-                enum=["previous", "year"],
-                description="previous : période précédente (défaut). year : mêmes dates à N-1.",
+                enum=["previous", "year", "custom"],
+                description=(
+                    "previous : période précédente (défaut). year : mêmes dates à N-1. "
+                    "custom : la période donnée par compare_from et compare_to."
+                ),
             ),
+            OpenApiParameter("compare_from", OpenApiTypes.DATE, required=False),
+            OpenApiParameter("compare_to", OpenApiTypes.DATE, required=False),
         ],
         responses={200: GlobalReportSerializer, 400: None, 403: None, 404: None},
     )
@@ -153,7 +158,11 @@ class GlobalReportView(APIView):
         params = CompareParamsSerializer(data=request.query_params)
         params.is_valid(raise_exception=True)
         compare = params.validated_data["compare"]
-        compare_from, compare_to = kpis.comparison_period(date_from, date_to, compare)
+        if compare == "custom":
+            compare_from = params.validated_data["compare_from"]
+            compare_to = params.validated_data["compare_to"]
+        else:
+            compare_from, compare_to = kpis.comparison_period(date_from, date_to, compare)
         report = {
             "target": target,
             "date_from": date_from,
@@ -161,7 +170,9 @@ class GlobalReportView(APIView):
             "compare": compare,
             "compare_from": compare_from,
             "compare_to": compare_to,
-            "kpis": kpis.global_report(users, date_from, date_to, compare),
+            "kpis": kpis.global_report(
+                users, date_from, date_to, compare, (compare_from, compare_to)
+            ),
         }
         return Response(GlobalReportSerializer(report).data)
 

@@ -109,9 +109,30 @@ class GlobalReportParamsSerializer(ReportPeriodSerializer):
 
 
 class CompareParamsSerializer(serializers.Serializer):
-    """?compare=previous (period just before, default) or year (same dates a year earlier)."""
+    """?compare=previous (default), year (same dates a year earlier) or custom.
+
+    custom needs ?compare_from= and ?compare_to=, any past period chosen by the user.
+    """
 
     compare = serializers.ChoiceField(choices=COMPARISONS, default="previous")
+    compare_from = serializers.DateField(required=False)
+    compare_to = serializers.DateField(required=False)
+
+    def validate(self, attrs):
+        if attrs["compare"] != "custom":
+            return attrs
+        start, end = attrs.get("compare_from"), attrs.get("compare_to")
+        if start is None or end is None:
+            raise serializers.ValidationError(
+                {"compare_from": "Une comparaison libre demande compare_from et compare_to."}
+            )
+        if end < start:
+            raise serializers.ValidationError({"compare_to": "La fin doit suivre le début."})
+        if (end - start).days >= MAX_PERIOD_DAYS:
+            raise serializers.ValidationError(
+                {"compare_to": "La période ne peut pas dépasser 366 jours."}
+            )
+        return attrs
 
 
 class KpiSerializer(serializers.Serializer):
