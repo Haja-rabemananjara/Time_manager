@@ -279,6 +279,9 @@ describe("ReportsPage", () => {
       ) {
         return respond({ count: 0, next: null, previous: null, results: [] });
       }
+      if (url.startsWith("/v1/reports/export/")) {
+        return Promise.resolve(new Response("file", { status: 200 }));
+      }
       return respond(REPORT);
     });
     const createUrl = vi.fn(() => "blob:report");
@@ -287,7 +290,6 @@ describe("ReportsPage", () => {
       createObjectURL: createUrl,
       revokeObjectURL: vi.fn(),
     });
-    const print = vi.spyOn(window, "print").mockImplementation(() => {});
     render(<ReportsPage />);
 
     expect(
@@ -305,11 +307,54 @@ describe("ReportsPage", () => {
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Exporter en CSV/ }));
-    expect(createUrl).toHaveBeenCalled();
+    await waitFor(() => expect(createUrl).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole("button", { name: /Télécharger le PDF/ }));
-    expect(print).toHaveBeenCalled();
+    await waitFor(() => expect(createUrl).toHaveBeenCalledTimes(2));
+    const exportCalls = mockedFetch.mock.calls
+      .map(([path]) => String(path))
+      .filter((path) => path.startsWith("/v1/reports/export/"));
+    expect(exportCalls).toEqual([
+      expect.stringMatching(
+        /^\/v1\/reports\/export\/csv\/\?.*target=team%3At1/,
+      ),
+      expect.stringMatching(
+        /^\/v1\/reports\/export\/pdf\/\?.*target=team%3At1/,
+      ),
+    ]);
+    expect(
+      screen.queryByText("Le fichier n'a pas pu être téléchargé. Réessayez."),
+    ).not.toBeInTheDocument();
 
     vi.unstubAllGlobals();
-    print.mockRestore();
+  });
+
+  it("says when an export cannot be downloaded", async () => {
+    auth.role = "manager";
+    mockedFetch.mockImplementation((path) => {
+      const url = String(path);
+      if (url.startsWith("/v1/teams/")) {
+        return respond({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [{ id: "t1", name: "Support", manager: { id: "u1" } }],
+        });
+      }
+      if (url.startsWith("/v1/reports/export/")) {
+        return Promise.resolve(new Response("", { status: 500 }));
+      }
+      return respond(REPORT);
+    });
+    render(<ReportsPage />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Exporter en CSV/ }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Le fichier n'a pas pu être téléchargé. Réessayez.",
+      ),
+    ).toHaveAttribute("role", "alert");
   });
 });

@@ -2,7 +2,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   DownloadIcon,
-  PrinterIcon,
+  FileTextIcon,
   RefreshCwIcon,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
@@ -23,6 +23,7 @@ import { getCurrentUser } from "@/features/auth/token-storage";
 import { toDateKey } from "@/features/dashboard/format";
 import { cn } from "@/lib/utils";
 
+import { downloadExport, type ExportFormat } from "./api";
 import {
   useGlobalReport,
   type GlobalReportState,
@@ -35,7 +36,6 @@ import {
   overtimeLeaders,
   sitePresence,
   timeSplit,
-  toCsv,
   weeklyTotals,
 } from "./breakdown";
 import { AbsenceReasons } from "./components/AbsenceReasons";
@@ -76,19 +76,6 @@ const PRINT_STYLE = `@media print {
   #report-print, #report-print * { visibility: visible; }
   #report-print { position: absolute; inset: 0 auto auto 0; width: 100%; }
 }`;
-
-function downloadCsv(content: string, filename: string) {
-  // The BOM lets Excel read the accents correctly.
-  const blob = new Blob([`\ufeff${content}`], {
-    type: "text/csv;charset=utf-8",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 /** Single-choice chips to filter the team sections. */
 function TeamChips({
@@ -212,6 +199,26 @@ export function ReportsPage() {
     };
   }, [breakdown.state, teamFilter, from, to, today]);
 
+  const [exporting, setExporting] = useState<ExportFormat | null>(null);
+  const [exportFailed, setExportFailed] = useState(false);
+
+  async function exportReport(format: ExportFormat) {
+    setExporting(format);
+    setExportFailed(false);
+    try {
+      await downloadExport(
+        format,
+        from,
+        to,
+        target === SELF ? undefined : target,
+      );
+    } catch {
+      setExportFailed(true);
+    } finally {
+      setExporting(null);
+    }
+  }
+
   const filterLabel =
     teamFilter === ALL
       ? "Toutes les équipes"
@@ -233,19 +240,26 @@ export function ReportsPage() {
             <>
               <Button
                 variant="outline"
-                disabled={!sections}
-                onClick={() =>
-                  sections &&
-                  downloadCsv(toCsv(sections.rows), `rapport-${from}-${to}.csv`)
-                }
+                disabled={exporting !== null}
+                aria-busy={exporting === "csv"}
+                onClick={() => exportReport("csv")}
               >
                 <DownloadIcon aria-hidden />
                 Exporter en CSV
               </Button>
-              <Button onClick={() => window.print()}>
-                <PrinterIcon aria-hidden />
+              <Button
+                disabled={exporting !== null}
+                aria-busy={exporting === "pdf"}
+                onClick={() => exportReport("pdf")}
+              >
+                <FileTextIcon aria-hidden />
                 Télécharger le PDF
               </Button>
+              {exportFailed && (
+                <p role="alert" className="w-full text-sm text-danger">
+                  Le fichier n'a pas pu être téléchargé. Réessayez.
+                </p>
+              )}
             </>
           )}
         </div>

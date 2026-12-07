@@ -65,6 +65,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   Absence: "Absence",
   Schedule: "Planning",
   ScheduleTemplate: "Modèle de planning",
+  Report: "Rapport",
 };
 
 export const actionLabel = (action: string) => ACTION_LABELS[action] ?? action;
