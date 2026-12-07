@@ -10,6 +10,7 @@ from apps.absences.models import Absence
 from apps.audit.models import AuditLog
 from apps.audit.services import ALLOWED_DETAILS
 from apps.clocks.models import Clock
+from apps.clocks.selectors import LOCAL_TZ
 from apps.reports import alerts, compliance
 from apps.schedules.models import Schedule
 from apps.system import demo_data
@@ -30,6 +31,24 @@ def seed(*args):
     out = StringIO()
     call_command("seed_demo", "--users", "41", "--weeks", "2", *args, stdout=out)
     return out.getvalue()
+
+
+def _hours_per_day(user):
+    """Hours clocked per local day, as the compliance rules count them."""
+    totals = {}
+    for clock in Clock.objects.filter(user=user, clock_out__isnull=False):
+        day = clock.clock_in.astimezone(LOCAL_TZ).date()
+        spent = (clock.clock_out - clock.clock_in).total_seconds() / 3600
+        totals[day] = round(totals.get(day, 0) + spent, 2)
+    return totals
+
+
+def _weekly_totals(hours):
+    weeks = {}
+    for day, spent in hours.items():
+        monday = day - timedelta(days=day.weekday())
+        weeks[monday] = round(weeks.get(monday, 0) + spent, 2)
+    return weeks
 
 
 def test_creates_accounts_teams_plannings_and_clocks():
@@ -80,6 +99,43 @@ def test_every_alert_kind_has_a_demo_case():
         alerts.Kind.LATE_REMOTE,
         compliance.Rule.DAILY_MAX,
     } <= kinds
+
+
+def test_every_legal_rule_has_a_demo_case():
+    """Quatre des cinq règles n'avaient aucun cas : l'écran restait vide.
+
+    Quatre semaines, pas deux : le repos hebdomadaire ne se mesure que
+    sur une semaine encadrée par des pointages, donc ni la première ni
+    la dernière de l'historique.
+    """
+    call_command("seed_demo", "--users", "41", "--weeks", "4", stdout=StringIO())
+    members = User.objects.filter(team_memberships__team=Team.objects.first())
+    today = timezone.localdate()
+    found = {alert["kind"] for alert in alerts.build(members, today - timedelta(days=27), today)}
+    assert {
+        compliance.Rule.DAILY_MAX,
+        compliance.Rule.WEEKLY_MAX,
+        compliance.Rule.DAILY_REST,
+        compliance.Rule.WEEKLY_REST,
+    } <= found
+
+
+def test_the_weekly_cap_case_never_passes_the_daily_cap():
+    """Sinon ce profil ferait doublon avec long_hours au lieu d'une règle à lui."""
+    seed()
+    user = demo_data.demo_users().get(email=demo_data.employee_email(14))
+    hours = _hours_per_day(user)
+    assert hours
+    assert max(hours.values()) <= compliance.DAILY_MAX_HOURS
+    assert max(_weekly_totals(hours).values()) > compliance.WEEKLY_MAX_HOURS
+
+
+def test_the_weekend_case_works_both_weekend_days():
+    """Travailler le samedi seul laisserait un repos de 40 h, donc conforme."""
+    seed()
+    user = demo_data.demo_users().get(email=demo_data.employee_email(16))
+    worked = {day.weekday() for day in _hours_per_day(user)}
+    assert {5, 6} <= worked
 
 
 def test_managers_have_their_own_planning():
