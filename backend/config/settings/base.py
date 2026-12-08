@@ -134,6 +134,7 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "ScheduleTypeEnum": "apps.schedules.models.Schedule.Type",
         "AbsenceTypeEnum": "apps.absences.models.Absence.Type",
+        "RemoteStatusEnum": "apps.schedules.models.Schedule.RemoteStatus",
     },
 }
 
