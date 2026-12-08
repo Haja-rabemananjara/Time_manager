@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { slotLabel } from "./labels";
+import { slotKind, slotLabel } from "./labels";
 import type { Schedule } from "./types";
 
 const base: Schedule = {
@@ -31,6 +31,17 @@ describe("slotLabel", () => {
         manager,
       ),
     ).toBe("Télétravail (en attente)");
+  });
+
+  it("shows a refused remote day as a day at the office", () => {
+    const refused: Schedule = {
+      ...base,
+      work_mode: "remote",
+      remote_status: "rejected",
+    };
+    expect(slotLabel(refused, manager)).toBe("Bureau (télétravail refusé)");
+    expect(slotKind(refused)).toBe("office");
+    expect(slotKind({ ...refused, remote_status: "approved" })).toBe("remote");
   });
 
   it("names the other types", () => {

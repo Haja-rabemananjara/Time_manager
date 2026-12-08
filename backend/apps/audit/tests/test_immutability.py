@@ -65,6 +65,24 @@ def test_the_line_is_unchanged_after_every_refusal(log):
     assert stored.entity_type == "User"
 
 
+def test_the_purge_is_refused_outside_development(log, settings):
+    settings.DEBUG = False
+    with pytest.raises(AuditLogImmutableError):
+        AuditLog.objects.filter(pk=log.pk).purge_in_development()
+    assert AuditLog.objects.filter(pk=log.pk).exists()
+
+
+def test_the_purge_takes_only_the_selected_lines(log, settings):
+    """The demo seed empties its own lines, never anybody else's."""
+    settings.DEBUG = True
+    other = AuditLog.objects.create(
+        actor=UserFactory(), action=AuditLog.Action.TEAM_CREATED, entity_type="Team"
+    )
+    AuditLog.objects.filter(pk=log.pk).purge_in_development()
+    assert not AuditLog.objects.filter(pk=log.pk).exists()
+    assert AuditLog.objects.filter(pk=other.pk).exists()
+
+
 def test_the_lock_is_in_the_orm_only(log):
     """Documented limit: raw SQL still reaches the table (see docs/audit.md)."""
     with connection.cursor() as cursor:

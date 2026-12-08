@@ -139,6 +139,44 @@ def test_team_value_is_the_mean_of_members_with_data(week):
     assert punctuality["trend"] == "flat"
 
 
+@pytest.mark.parametrize(
+    ("compare", "start", "end", "expected"),
+    [
+        # A week compared with the week before.
+        ("previous", MONDAY, FRIDAY, (datetime.date(2025, 12, 31), datetime.date(2026, 1, 4))),
+        # The same dates one year earlier.
+        ("year", MONDAY, FRIDAY, (datetime.date(2025, 1, 5), datetime.date(2025, 1, 9))),
+        # 29 February does not exist the year before.
+        (
+            "year",
+            datetime.date(2028, 2, 1),
+            datetime.date(2028, 2, 29),
+            (datetime.date(2027, 2, 1), datetime.date(2027, 2, 28)),
+        ),
+    ],
+)
+def test_comparison_period(compare, start, end, expected):
+    assert kpis.comparison_period(start, end, compare) == expected
+
+
+def test_each_kpi_carries_its_value_a_year_before(week):
+    """Same week one year later: no data now, the 2026 values as comparison."""
+    next_year = kpis.global_report(
+        [week], datetime.date(2027, 1, 5), datetime.date(2027, 1, 9), "year"
+    )
+    punctuality = next(kpi for kpi in next_year if kpi["key"] == "punctuality")
+    assert punctuality["value"] is None
+    assert punctuality["previous"] == kpis.punctuality_rate(week, MONDAY, FRIDAY)
+    assert punctuality["trend"] == "flat"
+
+
+def test_explicit_bounds_replace_the_comparison_rule(week):
+    """A custom comparison: the 2026 week is compared with itself here."""
+    report = kpis.global_report([week], MONDAY, FRIDAY, "custom", (MONDAY, FRIDAY))
+    punctuality = next(kpi for kpi in report if kpi["key"] == "punctuality")
+    assert punctuality["previous"] == punctuality["value"] == 50.0
+
+
 def test_a_recorded_absence_is_not_owed():
     """Paid leave is authorised, so the week owes nothing and raises no gap."""
     user = UserFactory()
