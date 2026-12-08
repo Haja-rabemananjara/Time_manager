@@ -5,14 +5,20 @@ from django_ratelimit.decorators import ratelimit
 from drf_spectacular.utils import OpenApiExample, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .serializers import ChangePasswordSerializer, LoginSerializer, LogoutSerializer
+from . import microsoft
+from .serializers import (
+    ChangePasswordSerializer,
+    LoginSerializer,
+    LogoutSerializer,
+    MicrosoftLoginSerializer,
+)
 from .services import change_password
 
 
@@ -62,6 +68,39 @@ class LoginView(TokenObtainPairView):
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
         return super().post(request, *args, **kwargs)
+
+
+class MicrosoftLoginView(APIView):
+    """POST id_token -> the same {access, refresh} pair as the email login."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = MicrosoftLoginSerializer
+
+    def get_authenticate_header(self, request):
+        # Without it DRF turns the 401 of a refused account into a 403.
+        return 'Bearer realm="api"'
+
+    @extend_schema(
+        tags=["Auth"],
+        summary="Connexion Microsoft",
+        description=(
+            "Échange l'id_token obtenu auprès de Microsoft Entra ID contre une paire "
+            "de tokens JWT. Seul un compte PrimeBank actif avec le même e-mail est "
+            "accepté ; sinon la réponse est 401. 503 si la connexion Microsoft "
+            "n'est pas configurée."
+        ),
+        auth=[],
+        request=MicrosoftLoginSerializer,
+        responses={200: MicrosoftLoginSerializer, 400: None, 401: None, 503: None},
+    )
+    def post(self, request):
+        serializer = self.serializer_class(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = cast("dict[str, str]", serializer.validated_data)
+        user = microsoft.user_for(microsoft.verify_id_token(data["id_token"]))
+        refresh = LoginSerializer.get_token(user)
+        return Response({"access": str(refresh.access_token), "refresh": str(refresh)})
 
 
 class LogoutView(APIView):

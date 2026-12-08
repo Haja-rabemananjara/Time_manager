@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from apps.absences.models import Absence
 from apps.audit.models import AuditLog
+from apps.audit.services import record_many
 from apps.clocks.models import Clock
 from apps.clocks.selectors import LOCAL_TZ
 from apps.corrections.models import CorrectionRequest
@@ -31,6 +32,9 @@ DEMO_PASSWORD = config("DEMO_PASSWORD", default="Demo-PrimeBank-2026")
 TEAM_SIZE = 20
 ADMIN_COUNT = 2
 BATCH = 2000
+
+AUDIT_ROLE_CHANGES = 10
+AUDIT_REMOTE_DAYS = 21
 
 # Keeps the managers' random draws away from the employees'.
 MANAGER_KEY_BASE = 1000
@@ -59,7 +63,21 @@ TEAM_ONE_PROFILES = {
     11: "pending_remote",
     12: "back_from_leave",
     13: "long_hours",
+    14: "weekly_max",
+    15: "short_rest",
+    16: "weekend_worker",
 }
+
+# One profile per legal rule, so no rule stays without a case on screen.
+# They never take short leave: a missing day would drop their week back
+# under the threshold they exist to cross. The 12 week average has no
+# profile of its own, it only needs history: weekly_max crosses it too
+# once the seed runs with --weeks 12.
+COMPLIANCE_PROFILES = frozenset({"weekly_max", "short_rest", "weekend_worker"})
+
+# Weekday short_rest leaves very late, so the next morning starts less
+# than 11 h later.
+SHORT_REST_DAY = 1
 
 # Remote days are not evenly spread: Monday and Friday are the most wanted.
 REMOTE_DAY_WEIGHTS = [(0, 25), (1, 15), (2, 15), (3, 15), (4, 30)]
@@ -139,10 +157,6 @@ class DemoDataExists(Exception):
     pass
 
 
-class DemoDataInAuditLog(Exception):
-    """Demo accounts appear in the audit log, which is append-only."""
-
-
 def demo_users():
     return User.objects.filter(email__endswith=f"@{DEMO_DOMAIN}")
 
@@ -151,13 +165,13 @@ def demo_users():
 def reset():
     """Deletes all data associated with demo accounts.
 
-    The audit log is append-only and never emptied here. If a demo account
-    has acted in the application, its lines would block the deletion of the
-    account: the demo database must then be recreated instead.
+    The audit lines of the demo accounts go first: actor is PROTECT, so
+    they would block the deletion of the accounts. Lines written by real
+    accounts are left alone.
     """
     users = demo_users()
-    if AuditLog.objects.filter(actor__in=users).exists():
-        raise DemoDataInAuditLog
+    demo_ids = list(users.values_list("pk", flat=True))
+    AuditLog.objects.filter(actor_id__in=demo_ids).purge_in_development()
     CorrectionRequest.objects.filter(Q(requester__in=users) | Q(reviewer__in=users)).delete()
     Clock.objects.filter(user__in=users).delete()
     Absence.objects.filter(Q(user__in=users) | Q(created_by__in=users)).delete()
@@ -225,6 +239,9 @@ DEMO_ACCOUNTS = [
     (11, "demandes de télétravail passées restées sans réponse"),
     (12, "retour d'absence imminent"),
     (13, "journées de plus de 10 h : alerte légale"),
+    (14, "6 jours par semaine : plus de 48 h, sans dépasser 10 h par jour"),
+    (15, "fin de journée très tardive : moins de 11 h de repos le lendemain"),
+    (16, "travaille le samedi et le dimanche : pas de repos de 35 h d'affilée"),
 ]
 
 
@@ -254,6 +271,33 @@ def _weekdays(start, end):
         if day.weekday() < 5:
             yield day
         day += timedelta(days=1)
+
+
+def _planned_days(profile, start, end):
+    """Weekdays for almost everyone. Two profiles differ, and that is the point.
+
+    weekly_max adds Saturday: six ordinary days pass 48 h in the week
+    without any single day passing 10 h, so it proves one rule alone.
+    weekend_worker adds both weekend days, so no 35 h rest fits in its
+    week.
+    """
+    extra = {"weekly_max": (5,), "weekend_worker": (5, 6)}.get(profile, ())
+    day = start
+    while day <= end:
+        if day.weekday() < 5 or day.weekday() in extra:
+            yield day
+        day += timedelta(days=1)
+
+
+def _slots_for(profile, day):
+    """Half days at the weekend for weekend_worker.
+
+    Enough to leave no 35 h gap in the week, short enough to keep that
+    week under 48 h, which is another profile's case.
+    """
+    if profile == "weekend_worker" and day.weekday() >= 5:
+        return SLOTS[:1]
+    return SLOTS
 
 
 def _at(day, moment, minutes=0):
@@ -350,6 +394,8 @@ def _make_contracts(admins, managers, employees, today):
 
 def _absence_for(key, profile, history_start, history_end, today):
     """Long absences span the whole period; short ones are ordinary time off."""
+    if profile in COMPLIANCE_PROFILES:
+        return None, set()
     rng = random.Random(f"absence:{key}")
     if profile == "long_absence":
         kind = Absence.Type.SICK if key % 2 else Absence.Type.PAID_LEAVE
@@ -435,11 +481,11 @@ def _plan_and_clock(people, admin, history_start, history_end, plan_end):
                         valid_from=history_start,
                     )
                 )
-        for day in _weekdays(history_start, plan_end):
+        for day in _planned_days(profile, history_start, plan_end):
             mode = WorkMode.REMOTE if day.weekday() in remote_days else WorkMode.OFFICE
             day_type = Schedule.Type.LEAVE if day in on_leave else Schedule.Type.WORK
             status = _remote_status(key, day, today, mode, profile)
-            for start, end in SLOTS:
+            for start, end in _slots_for(profile, day):
                 schedules.append(
                     Schedule(
                         user=user,
@@ -459,7 +505,7 @@ def _plan_and_clock(people, admin, history_start, history_end, plan_end):
     Schedule.objects.bulk_create(schedules, batch_size=BATCH)
     Absence.objects.bulk_create(absences, batch_size=BATCH)
     Clock.objects.bulk_create(clocks, batch_size=BATCH)
-    return len(templates), len(schedules), len(absences), len(clocks)
+    return templates, schedules, absences, clocks
 
 
 def _evening_offset(rng, profile, day):
@@ -470,6 +516,10 @@ def _evening_offset(rng, profile, day):
         return -rng.randint(55, 95)
     if profile == "long_hours" and day.weekday() in LONG_DAYS:
         return rng.randint(200, 260)
+    if profile == "weekly_max":
+        return rng.randint(120, 150)
+    if profile == "short_rest" and day.weekday() == SHORT_REST_DAY:
+        return rng.randint(340, 380)
     return rng.randint(-10, 25)
 
 
@@ -499,7 +549,183 @@ def _day_of_clocks(user, day, mode, profile):
         afternoon.clock_out = None
         afternoon.status = Clock.Status.INCOMPLETE
         afternoon.needs_review = True
+    if len(_slots_for(profile, day)) == 1:
+        return [morning]
     return [morning, afternoon]
+
+
+def _audit_moment(key, day):
+    """A working hours instant on that local day, stable run after run."""
+    return _at(day, time(8, 30), random.Random(f"audit:{key}").randint(0, 9 * 60))
+
+
+def _audit_row(*, actor, action, entity_type, entity_id, details, key, day):
+    return {
+        "actor": actor,
+        "action": action,
+        "entity_type": entity_type,
+        "entity_id": entity_id,
+        "details": details,
+        "occurred_at": _audit_moment(key, day),
+    }
+
+
+def _audit_creations(admins, people, days):
+    """One line per account, in the shape create_user writes."""
+    return [
+        _audit_row(
+            actor=admins[index % len(admins)],
+            action=AuditLog.Action.USER_CREATED,
+            entity_type="User",
+            entity_id=user.id,
+            details={"role": user.role},
+            key=f"created:{user.email}",
+            day=days[index % len(days)],
+        )
+        for index, user in enumerate(people)
+    ]
+
+
+def _audit_promotions(admins, managers, days):
+    """A few managers came up from employee, in the shape update_user writes."""
+    return [
+        _audit_row(
+            actor=admins[0],
+            action=AuditLog.Action.ROLE_CHANGED,
+            entity_type="User",
+            entity_id=manager.id,
+            details={"from": User.Role.EMPLOYEE, "to": User.Role.MANAGER},
+            key=f"promoted:{manager.email}",
+            day=days[index % len(days)],
+        )
+        for index, manager in enumerate(managers[:AUDIT_ROLE_CHANGES])
+    ]
+
+
+def _audit_teams(admins, teams, days):
+    """One line per team, plus one manager reassignment on the first one."""
+    rows = [
+        _audit_row(
+            actor=admins[0],
+            action=AuditLog.Action.TEAM_CREATED,
+            entity_type="Team",
+            entity_id=team.id,
+            details={"manager": str(team.manager_id)},
+            key=f"team:{team.name}",
+            day=days[index % len(days)],
+        )
+        for index, team in enumerate(teams)
+    ]
+    if len(teams) > 1:
+        rows.append(
+            _audit_row(
+                actor=admins[0],
+                action=AuditLog.Action.TEAM_MANAGER_REASSIGNED,
+                entity_type="Team",
+                entity_id=teams[0].id,
+                details={"from": str(teams[-1].manager_id), "to": str(teams[0].manager_id)},
+                key="reassigned",
+                day=days[-1],
+            )
+        )
+    return rows
+
+
+def _team_index_of(employees):
+    """Which team each employee landed in, as _make_teams sliced them."""
+    per_team = TEAM_SIZE - 1
+    return {user.id: index // per_team for index, user in enumerate(employees)}
+
+
+def _audit_memberships(managers, employees, teams, days):
+    """One line per attachment, in the shape add_member writes."""
+    team_of = _team_index_of(employees)
+    return [
+        _audit_row(
+            actor=managers[team_of[user.id]],
+            action=AuditLog.Action.TEAM_MEMBERSHIP_CHANGED,
+            entity_type="Team",
+            entity_id=teams[team_of[user.id]].id,
+            details={"user": str(user.id), "change": "added"},
+            key=f"member:{user.email}",
+            day=days[index % len(days)],
+        )
+        for index, user in enumerate(employees)
+    ]
+
+
+def _audit_absences(admins, absences, days):
+    """One line per absence, in the shape create_absence writes."""
+    return [
+        _audit_row(
+            actor=admins[0],
+            action=AuditLog.Action.ABSENCE_CHANGED,
+            entity_type="Absence",
+            entity_id=absence.id,
+            details={
+                "user": str(absence.user_id),
+                "change": "created",
+                "start_date": absence.start_date.isoformat(),
+                "end_date": absence.end_date.isoformat(),
+            },
+            key=f"absence:{absence.id}",
+            day=days[index % len(days)],
+        )
+        for index, absence in enumerate(absences)
+    ]
+
+
+DECIDED_STATUSES = (Schedule.RemoteStatus.APPROVED, Schedule.RemoteStatus.REJECTED)
+
+
+def _audit_remote_decisions(managers, employees, teams, schedules, days, today):
+    """One line per decided remote day, in the shape decide_remote writes.
+
+    One day, not one slot: both slots of a day carry the same decision, and a
+    line per slot would bury the rest of the journal. Managers are left out,
+    since nobody rules on their own remote days.
+    """
+    team_of = _team_index_of(employees)
+    horizon = today + timedelta(days=AUDIT_REMOTE_DAYS)
+    seen, rows = set(), []
+    for slot in schedules:
+        if slot.remote_status not in DECIDED_STATUSES or slot.date > horizon:
+            continue
+        if slot.user_id not in team_of or (slot.user_id, slot.date) in seen:
+            continue
+        seen.add((slot.user_id, slot.date))
+        rows.append(
+            _audit_row(
+                actor=managers[team_of[slot.user_id]],
+                action=AuditLog.Action.SCHEDULE_CHANGED,
+                entity_type="Schedule",
+                entity_id=slot.id,
+                details={"user": str(slot.user_id), "change": f"remote_{slot.remote_status}"},
+                key=f"remote:{slot.user_id}:{slot.date.isoformat()}",
+                day=days[len(rows) % len(days)],
+            )
+        )
+    return rows
+
+
+def _audit_rows(*, admins, managers, employees, teams, absences, schedules, history_start, today):
+    """Audit lines for what the seed really did, spread over the window.
+
+    Only actions the seed performs are journaled, and only through the
+    allow-list of the real services, so the audit screen has a single shape
+    to display.
+    """
+    # Stops at yesterday, like the clock history: a journal must not hold
+    # lines dated later than the moment it is read.
+    days = list(_weekdays(history_start, today - timedelta(days=1))) or [history_start]
+    return (
+        _audit_creations(admins, admins + managers + employees, days)
+        + _audit_promotions(admins, managers, days)
+        + _audit_teams(admins, teams, days)
+        + _audit_memberships(managers, employees, teams, days)
+        + _audit_absences(admins, absences, days)
+        + _audit_remote_decisions(managers, employees, teams, schedules, days, today)
+    )
 
 
 @transaction.atomic
@@ -527,11 +753,24 @@ def seed(*, size=600, weeks=4):
         history_end=today - timedelta(days=1),
         plan_end=plan_end,
     )
+    audit = record_many(
+        _audit_rows(
+            admins=admins,
+            managers=managers,
+            employees=employees,
+            teams=teams,
+            absences=absences,
+            schedules=schedules,
+            history_start=history_start,
+            today=today,
+        )
+    )
     return {
         "users": len(everyone),
         "teams": len(teams),
-        "templates": templates,
-        "schedules": schedules,
-        "absences": absences,
-        "clocks": clocks,
+        "templates": len(templates),
+        "schedules": len(schedules),
+        "absences": len(absences),
+        "clocks": len(clocks),
+        "audit": len(audit),
     }

@@ -338,15 +338,39 @@ def _trend(current, previous):
     return "flat"
 
 
-def global_report(users, start, end):
+COMPARISONS = ("previous", "year", "custom")
+
+
+def _year_before(day):
+    """Same date one year earlier; 29 February becomes the 28th."""
+    try:
+        return day.replace(year=day.year - 1)
+    except ValueError:
+        return day.replace(year=day.year - 1, day=28)
+
+
+def comparison_period(start, end, compare="previous"):
+    """Bounds the KPIs are compared with.
+
+    "previous": the period of the same length just before. "year": the same
+    dates one year earlier, so a partial month is compared with the same days.
+    "custom" has no rule: its bounds come with the request.
+    """
+    if compare == "year":
+        return _year_before(start), _year_before(end)
+    previous_end = start - timedelta(days=1)
+    return previous_end - (end - start), previous_end
+
+
+def global_report(users, start, end, compare="previous", bounds=None):
     """KPI list for one or several employees.
 
-    A team value is the average over the members that have data. The trend
-    compares with the previous period of the same length.
+    A team value is the average over the members that have data. Each KPI
+    also carries its value over the compared period and the trend between both.
+    `bounds` gives that period directly, as a custom comparison does.
     """
     users = list(users)
-    previous_end = start - timedelta(days=1)
-    previous_start = previous_end - (end - start)
+    previous_start, previous_end = bounds or comparison_period(start, end, compare)
     today = _today()
     current = period_data(users, start, end, today)
     earlier = period_data(users, previous_start, previous_end, today)
@@ -361,10 +385,49 @@ def global_report(users, start, end):
                 "label": kpi["label"],
                 "value": value,
                 "unit": kpi["unit"],
+                "previous": previous,
                 "trend": _trend(value, previous),
             }
         )
     return kpis
+
+
+def _next_month(day):
+    return (day.replace(day=28) + timedelta(days=4)).replace(day=1)
+
+
+def monthly_history(users, start, end):
+    """Each KPI month by month over [start, end], cut to the bounds at both ends.
+
+    One PeriodData per month: twelve months cost twelve times the queries of
+    one period, never one call per person.
+    """
+    users = list(users)
+    today = _today()
+    rows = []
+    month = start.replace(day=1)
+    while month <= end:
+        first = max(month, start)
+        last = min(_next_month(month) - timedelta(days=1), end)
+        data = period_data(users, first, last, today)
+        rows.append(
+            {
+                "month": month,
+                "date_from": first,
+                "date_to": last,
+                "kpis": [
+                    {
+                        "key": key,
+                        "label": kpi["label"],
+                        "unit": kpi["unit"],
+                        "value": _mean(kpi["bulk"](data, user) for user in users),
+                    }
+                    for key, kpi in KPI_REGISTRY.items()
+                ],
+            }
+        )
+        month = _next_month(month)
+    return rows
 
 
 ARRIVAL_BUCKET_MIN = 5

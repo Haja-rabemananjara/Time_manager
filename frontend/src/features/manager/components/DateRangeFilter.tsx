@@ -61,7 +61,11 @@ export function DateRangeFilter({
           <ChevronDownIcon aria-hidden className="opacity-60" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="end">
+      <PopoverContent
+        aria-label="Choisir la période"
+        className="w-auto p-0"
+        align="end"
+      >
         <div className="flex flex-wrap gap-1 border-b border-border p-2">
           {presets.map((preset) => (
             <Button

@@ -72,3 +72,45 @@ export const getContracts = () => fetchAll<Contract>("/v1/contracts/");
 
 export const getAbsences = (from: string, to: string) =>
   fetchAll<AbsenceRow>("/v1/absences/", { date_from: from, date_to: to });
+
+export type ExportFormat = "csv" | "pdf";
+
+/** Downloads GET /v1/reports/export/{format}/; the server writes the audit line. */
+export async function downloadExport(
+  format: ExportFormat,
+  from: string,
+  to: string,
+  target?: string,
+): Promise<void> {
+  const params = new URLSearchParams({ from, to });
+  if (target) params.set("target", target);
+  const response = await apiFetch(`/v1/reports/export/${format}/?${params}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `rapport-${from}-${to}.${format}`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+/** One KPI value, without trend: a point of the history. */
+export type KpiValue = {
+  key: string;
+  label: string;
+  unit: string;
+  value: number | null;
+};
+
+/** GET /v1/reports/history/?from=&to=&target=: KPIs month by month. */
+export type KpiHistory = {
+  target: string;
+  date_from: string;
+  date_to: string;
+  months: {
+    month: string;
+    date_from: string;
+    date_to: string;
+    kpis: KpiValue[];
+  }[];
+};

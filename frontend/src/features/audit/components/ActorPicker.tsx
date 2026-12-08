@@ -49,7 +49,11 @@ export function ActorPicker({ value, label, onChange }: Props) {
             <ChevronDownIcon aria-hidden className="opacity-60" />
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-72 p-0" align="start">
+        <PopoverContent
+          aria-label="Choisir l'acteur"
+          className="w-72 p-0"
+          align="start"
+        >
           <Command shouldFilter={false}>
             <CommandInput
               placeholder="Nom ou e-mail"

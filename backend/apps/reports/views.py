@@ -1,3 +1,4 @@
+from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import PermissionDenied
@@ -6,13 +7,17 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.reports import alerts, compliance, kpis, selectors
+from apps.audit.models import AuditLog
+from apps.audit.services import record
+from apps.reports import alerts, compliance, exports, kpis, selectors
 from apps.reports.serializers import (
     AlertsReportSerializer,
     ArrivalsReportSerializer,
+    CompareParamsSerializer,
     EmployeeReportSerializer,
     GlobalReportParamsSerializer,
     GlobalReportSerializer,
+    KpiHistorySerializer,
     ReportPeriodSerializer,
     TeamReportSerializer,
 )
@@ -134,16 +139,41 @@ class GlobalReportView(APIView):
                 required=False,
                 description="team:<uuid> ou user:<uuid>. Par défaut : soi-même.",
             ),
+            OpenApiParameter(
+                "compare",
+                OpenApiTypes.STR,
+                required=False,
+                enum=["previous", "year", "custom"],
+                description=(
+                    "previous : période précédente (défaut). year : mêmes dates à N-1. "
+                    "custom : la période donnée par compare_from et compare_to."
+                ),
+            ),
+            OpenApiParameter("compare_from", OpenApiTypes.DATE, required=False),
+            OpenApiParameter("compare_to", OpenApiTypes.DATE, required=False),
         ],
         responses={200: GlobalReportSerializer, 400: None, 403: None, 404: None},
     )
     def get(self, request):
         target, date_from, date_to, users = _target_users(request)
+        params = CompareParamsSerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        compare = params.validated_data["compare"]
+        if compare == "custom":
+            compare_from = params.validated_data["compare_from"]
+            compare_to = params.validated_data["compare_to"]
+        else:
+            compare_from, compare_to = kpis.comparison_period(date_from, date_to, compare)
         report = {
             "target": target,
             "date_from": date_from,
             "date_to": date_to,
-            "kpis": kpis.global_report(users, date_from, date_to),
+            "compare": compare,
+            "compare_from": compare_from,
+            "compare_to": compare_to,
+            "kpis": kpis.global_report(
+                users, date_from, date_to, compare, (compare_from, compare_to)
+            ),
         }
         return Response(GlobalReportSerializer(report).data)
 
@@ -197,3 +227,83 @@ class ArrivalsReportView(APIView):
             **kpis.arrivals_histogram(users, date_from, date_to),
         }
         return Response(ArrivalsReportSerializer(report).data)
+
+
+class KpiHistoryView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Reports"],
+        summary="KPI mois par mois sur une période (366 jours au plus)",
+        description=(
+            "Mêmes cibles et mêmes droits que le rapport global. Le premier et le "
+            "dernier mois sont coupés aux bornes de la période."
+        ),
+        parameters=TARGET_PARAMETERS,
+        responses={200: KpiHistorySerializer, 400: None, 403: None, 404: None},
+    )
+    def get(self, request):
+        target, date_from, date_to, users = _target_users(request)
+        history = {
+            "target": target,
+            "date_from": date_from,
+            "date_to": date_to,
+            "months": kpis.monthly_history(users, date_from, date_to),
+        }
+        return Response(KpiHistorySerializer(history).data)
+
+
+EXPORT_TYPES = {"csv": "text/csv; charset=utf-8", "pdf": "application/pdf"}
+
+
+def _export_subject(scope, target_id):
+    """Who the file is about, printed under the PDF title."""
+    if scope == "team":
+        return f"Équipe {Team.objects.get(pk=target_id).name}"
+    person = User.objects.get(pk=target_id)
+    return f"{person.first_name} {person.last_name}".strip()
+
+
+class ExportReportView(APIView):
+    permission_classes = [IsManager]
+
+    @extend_schema(
+        tags=["Reports"],
+        summary="Export des heures en CSV ou en PDF",
+        description=(
+            "Une ligne par collaborateur : heures réalisées, dues, écart, jours travaillés, "
+            "retards. Mêmes droits que le rapport global. Chaque export est journalisé."
+        ),
+        parameters=TARGET_PARAMETERS,
+        responses={
+            (200, "text/csv"): OpenApiTypes.BINARY,
+            (200, "application/pdf"): OpenApiTypes.BINARY,
+        },
+    )
+    def get(self, request, file_format):
+        target, date_from, date_to, users = _target_users(request)
+        per_member = selectors.members_stats(list(users), date_from, date_to)
+        scope, target_id = target.split(":")
+        if file_format == "csv":
+            content = exports.to_csv(per_member)
+        else:
+            subject = _export_subject(scope, target_id)
+            content = exports.to_pdf(per_member, date_from, date_to, subject)
+
+        record(
+            actor=request.user,
+            action=AuditLog.Action.DATA_EXPORTED,
+            entity_type="Report",
+            entity_id=target_id,
+            details={
+                "format": file_format,
+                "scope": scope,
+                "from": date_from.isoformat(),
+                "to": date_to.isoformat(),
+            },
+        )
+        response = HttpResponse(content, content_type=EXPORT_TYPES[file_format])
+        response["Content-Disposition"] = (
+            f'attachment; filename="rapport-{date_from}-{date_to}.{file_format}"'
+        )
+        return response

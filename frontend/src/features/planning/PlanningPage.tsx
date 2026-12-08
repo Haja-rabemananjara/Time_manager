@@ -38,7 +38,14 @@ import { getCurrentUser } from "@/features/auth/token-storage";
 import { formatMinutes, isoWeek, toDateKey } from "@/features/dashboard/format";
 import { cn } from "@/lib/utils";
 
-import { createSlot, deleteSlot, updateSlot } from "./api";
+import {
+  cancelRemoteRequest,
+  createSlot,
+  deleteSlot,
+  requestRemote,
+  SlotError,
+  updateSlot,
+} from "./api";
 import { DayPickerStrip, DayView } from "./components/DayView";
 import { PersonalWeek } from "./components/PersonalWeek";
 import { SlotDetail } from "./components/SlotDetail";
@@ -54,6 +61,8 @@ import {
   absenceOn,
   addDays,
   plannedMinutes,
+  shortTime,
+  slotsOn,
   startOfWeek,
   weekDays,
   weekRangeLabel,
@@ -61,6 +70,8 @@ import {
 
 type View = "me" | "team";
 type Mode = "week" | "day";
+/** What the owner of a slot can ask about it: remote work, or to withdraw it. */
+type RemoteAction = { kind: "ask" | "withdraw"; slot: Schedule };
 
 /** Primary actions and selected states use the near-black green of the logo. */
 const INK = "bg-ink text-background hover:bg-ink/90";
@@ -112,6 +123,8 @@ export function PlanningPage() {
   const role = viewer?.role ?? "employee";
   const viewerId = viewer?.user_id;
   const canPlan = role === "manager" || role === "admin";
+  // Only an admin plans his own days; the others ask for remote work.
+  const asksForOwnDays = role !== "admin" && Boolean(viewerId);
   const wide = useMediaQuery("(min-width: 1024px)");
 
   const now = useNow(60_000);
@@ -126,6 +139,7 @@ export function PlanningPage() {
   const [target, setTarget] = useState<SlotTarget | null>(null);
   const [selected, setSelected] = useState<Schedule | null>(null);
   const [toDelete, setToDelete] = useState<Schedule | null>(null);
+  const [remoteAction, setRemoteAction] = useState<RemoteAction | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [isPending, setIsPending] = useState(false);
 
@@ -139,6 +153,7 @@ export function PlanningPage() {
   const teamId = pickedTeam ?? teams.data?.[0]?.id;
   const team = useTeamPeople(showTeam ? teamId : undefined, viewerId);
   const isCurrentWeek = toDateKey(monday) === toDateKey(startOfWeek(now));
+  const todayKey = toDateKey(now);
   const chipViewer = { id: viewerId, role };
 
   const people = useMemo(() => {
@@ -237,11 +252,34 @@ export function PlanningPage() {
     setSelected(null);
   }
 
+  /** What the viewer may ask about one of their own slots, from today on. */
+  function ownAction(slot: Schedule): RemoteAction["kind"] | null {
+    if (!asksForOwnDays || slot.user.id !== viewerId || slot.type !== "work")
+      return null;
+    if (slot.remote_status === "pending") return "withdraw";
+    if (slot.work_mode === "office" && slot.date >= todayKey) return "ask";
+    return null;
+  }
+
+  /** A free day of the viewer's own week, from today on, can be asked for. */
+  function canAskOn(day: Date) {
+    return (
+      toDateKey(day) >= todayKey &&
+      slotsOn(shownSlots, day).length === 0 &&
+      !absenceOn(absences, day)
+    );
+  }
+
   /** Wide screens show the detail panel; elsewhere a planner goes straight to the editor. */
   function openSlot(slot: Schedule) {
     const editable = role === "admin" || (canPlan && slot.user.id !== viewerId);
     if (!wide && editable) {
       setTarget({ kind: "edit", slot });
+      return;
+    }
+    const action = ownAction(slot);
+    if (!wide && action) {
+      setRemoteAction({ kind: action, slot });
       return;
     }
     setSelected((current) => (current?.id === slot.id ? null : slot));
@@ -259,6 +297,9 @@ export function PlanningPage() {
         await updateSlot(target.slot.id, values);
         toast.success("Le créneau a été modifié.");
         setSelected(null);
+      } else if (target.kind === "remote") {
+        await createSlot({ ...values, user_id: viewerId ?? "" });
+        toast.success("Votre demande de télétravail a été envoyée.");
       } else {
         const id = personId ?? target.person?.id ?? viewerId ?? "";
         await createSlot({ ...values, user_id: id });
@@ -291,6 +332,47 @@ export function PlanningPage() {
     }
   }
 
+  async function confirmRemote() {
+    if (!remoteAction) return;
+    const { kind, slot } = remoteAction;
+    setIsPending(true);
+    try {
+      if (kind === "ask") {
+        await requestRemote(slot.id);
+        toast.success("Votre demande de télétravail a été envoyée.");
+      } else {
+        await cancelRemoteRequest(slot.id);
+        toast.success("Votre demande de télétravail a été retirée.");
+      }
+      setSelected(null);
+      week.reload();
+    } catch (error) {
+      toast.error(
+        error instanceof SlotError
+          ? error.message
+          : "La demande n'a pas pu être envoyée. Réessayez.",
+      );
+    } finally {
+      setIsPending(false);
+      setRemoteAction(null);
+    }
+  }
+
+  /** The owner's button in the detail panel, when there is something to ask. */
+  function ownActions(slot: Schedule) {
+    const kind = ownAction(slot);
+    if (!kind) return undefined;
+    return (
+      <Button
+        variant={kind === "ask" ? "default" : "outline"}
+        className={cn("w-full", kind === "ask" && INK)}
+        onClick={() => setRemoteAction({ kind, slot })}
+      >
+        {kind === "ask" ? "Demander le télétravail" : "Retirer la demande"}
+      </Button>
+    );
+  }
+
   const dayStrip = (
     <DayPickerStrip
       days={days}
@@ -306,7 +388,9 @@ export function PlanningPage() {
       slots={visibleSlots}
       absences={absences}
       viewer={chipViewer}
-      onSelect={showTeam || role === "admin" ? openSlot : undefined}
+      onSelect={
+        showTeam || role === "admin" || asksForOwnDays ? openSlot : undefined
+      }
       onAdd={showTeam ? openCreate : undefined}
     />
   );
@@ -384,8 +468,17 @@ export function PlanningPage() {
         slots={visibleSlots}
         absences={absences}
         viewer={chipViewer}
-        onAdd={editable ? (day) => openCreate(me[0] ?? null, day) : undefined}
-        onEdit={editable ? openSlot : undefined}
+        onAdd={
+          editable
+            ? (day) => openCreate(me[0] ?? null, day)
+            : asksForOwnDays
+              ? (day) => setTarget({ kind: "remote", date: toDateKey(day) })
+              : undefined
+        }
+        canAdd={editable ? undefined : canAskOn}
+        addLabel={editable ? undefined : "Télétravail"}
+        addAriaLabel={editable ? undefined : "Demander le télétravail le"}
+        onEdit={editable || asksForOwnDays ? openSlot : undefined}
       />
     );
   }
@@ -637,6 +730,7 @@ export function PlanningPage() {
               onEdit={(slot) => setTarget({ kind: "edit", slot })}
               onDelete={setToDelete}
               onClose={() => setSelected(null)}
+              actions={ownActions(selected)}
             />
           </div>
         )}
@@ -665,6 +759,38 @@ export function PlanningPage() {
         onConfirm={confirmDelete}
         isPending={isPending}
       />
+
+      <ConfirmDialog
+        open={Boolean(remoteAction)}
+        onOpenChange={(open) => !open && setRemoteAction(null)}
+        title={
+          remoteAction?.kind === "withdraw"
+            ? "Retirer cette demande ?"
+            : "Demander le télétravail ?"
+        }
+        description={remoteAction ? remoteText(remoteAction) : ""}
+        confirmLabel={
+          remoteAction?.kind === "withdraw"
+            ? "Retirer la demande"
+            : "Envoyer la demande"
+        }
+        destructive={remoteAction?.kind === "withdraw"}
+        onConfirm={confirmRemote}
+        isPending={isPending}
+      />
     </div>
   );
+}
+
+/** What the confirmation says about the day concerned. */
+function remoteText({ kind, slot }: RemoteAction) {
+  const day = new Date(`${slot.date}T00:00:00`).toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  const hours = `${shortTime(slot.planned_start)}-${shortTime(slot.planned_end)}`;
+  return kind === "ask"
+    ? `Le ${day} (${hours}) sera en attente jusqu'à la décision de votre manager.`
+    : `Votre demande de télétravail du ${day} sera retirée.`;
 }
