@@ -45,3 +45,9 @@ logs_backend_rush_etendu.txt
 
 # Prod
 .env.prod
+
+frontend/playwright-report/
+frontend/test-results/
+
+frontend/playwright-report/
+frontend/test-results/
