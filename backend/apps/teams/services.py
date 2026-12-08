@@ -105,11 +105,6 @@ def _audit_membership(*, team, user, actor, change):
     )
 
 
-# --------------------------------------------------------------------------
-# Read helpers used by other apps (e.g. corrections) instead of Team models
-# --------------------------------------------------------------------------
-
-
 def manages_user(manager_id, user_id) -> bool:
     """True if `user_id` is a CURRENT member of a team managed by `manager_id`."""
     return Team.objects.filter(
