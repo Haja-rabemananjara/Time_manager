@@ -59,11 +59,6 @@ def clock_out(user) -> Clock:
     return clock
 
 
-# --------------------------------------------------------------------------
-# Corrections: public API used by the `corrections` app (never its models)
-# --------------------------------------------------------------------------
-
-
 def _assert_correctable(clock: Clock, user_id) -> None:
     if clock.user_id != user_id:
         raise PermissionDenied("This clock is not yours.")
