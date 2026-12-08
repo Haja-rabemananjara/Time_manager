@@ -361,3 +361,16 @@ Academic project
 ### Accessibility and dark patterns
 
 Every front-end PR ticks the checklist of the PR template. Accessibility rules and the dark patterns list are in [docs/UI_GUIDELINES.md](docs/UI_GUIDELINES.md) (sections 8 and 9). Each main page has an axe test (`*.a11y.test.tsx`) that runs in CI and blocks the PR on a violation.
+
+## Versions et releases (SemVer)
+
+Format : `vMAJOR.MINOR.PATCH` (ex. `v0.1.0`). Un `-rc.1` ne déplace pas `latest`.
+
+| Tag | Moment |
+|---|---|
+| `v0.1.0` | Fin du Jalon 0 (socle DevOps) |
+| `v0.x.0` | Fin de chaque jalon |
+| `v1.0.0` | Soutenance |
+
+Publier : `git tag -a vX.Y.Z -m "message"` puis `git push origin vX.Y.Z`.
+Le workflow `release.yml` publie les images `ghcr.io/<owner>/time-manager-backend|frontend:vX.Y.Z` et `latest`.
