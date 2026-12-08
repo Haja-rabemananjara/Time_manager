@@ -1,4 +1,10 @@
-import { DownloadIcon, PrinterIcon, RefreshCwIcon } from "lucide-react";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  FileTextIcon,
+  RefreshCwIcon,
+} from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { KpiCard } from "@/components/shared/KpiCard";
@@ -17,6 +23,7 @@ import { getCurrentUser } from "@/features/auth/token-storage";
 import { toDateKey } from "@/features/dashboard/format";
 import { cn } from "@/lib/utils";
 
+import { downloadExport, type ExportFormat } from "./api";
 import {
   useGlobalReport,
   type GlobalReportState,
@@ -29,10 +36,12 @@ import {
   overtimeLeaders,
   sitePresence,
   timeSplit,
-  toCsv,
   weeklyTotals,
 } from "./breakdown";
 import { AbsenceReasons } from "./components/AbsenceReasons";
+import { ComparisonPanel, type ViewKey } from "./components/ComparisonPanel";
+import { useComparedWeeks } from "./hooks/use-compared-weeks";
+import { useKpiHistory } from "./hooks/use-kpi-history";
 import { ArrivalsChart } from "./components/ArrivalsChart";
 import { useArrivals } from "./hooks/use-arrivals";
 import { CollaboratorTable } from "./components/CollaboratorTable";
@@ -49,7 +58,16 @@ import {
   useTeamBreakdown,
   type BreakdownState,
 } from "./hooks/use-team-breakdown";
-import { formatDay, PERIODS, periodRange, type PeriodKey } from "./period";
+import {
+  COMPARES,
+  formatDay,
+  PAST_CHOICES,
+  PERIODS,
+  periodLabel,
+  periodRange,
+  type CompareKey,
+  type PeriodKey,
+} from "./period";
 
 const SELF = "self";
 /** The five directions of the subject, in its order. */
@@ -62,19 +80,6 @@ const PRINT_STYLE = `@media print {
   #report-print, #report-print * { visibility: visible; }
   #report-print { position: absolute; inset: 0 auto auto 0; width: 100%; }
 }`;
-
-function downloadCsv(content: string, filename: string) {
-  // The BOM lets Excel read the accents correctly.
-  const blob = new Blob([`\ufeff${content}`], {
-    type: "text/csv;charset=utf-8",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 /** Single-choice chips to filter the team sections. */
 function TeamChips({
@@ -138,18 +143,40 @@ function Pending({
 /** Global report page: one card per KPI sent by the API. */
 export function ReportsPage() {
   const user = getCurrentUser();
-  const teams = useReportTeams(user);
+  const managedTeams = useReportTeams(user);
+  const teams = managedTeams ?? [];
   const [period, setPeriod] = useState<PeriodKey>("month");
+  // 0 is the current period, 1 the one before, and so on.
+  const [offset, setOffset] = useState(0);
+  const [compare, setCompare] = useState<CompareKey>("previous");
+  const [compareView, setCompareView] = useState<ViewKey>("kpis");
+  // Custom comparison, as an offset like `offset`; null means the period just before.
+  const [compareOffset, setCompareOffset] = useState<number | null>(null);
   // Managers and admins land on their first team, as in the mockup.
   const [chosenTarget, setTarget] = useState<string | null>(null);
   const target =
     chosenTarget ?? (teams.length > 0 ? `team:${teams[0].id}` : SELF);
 
-  const { from, to } = periodRange(period);
+  const { from, to } = periodRange(period, new Date(), offset);
+  const customOffset = compareOffset ?? offset + 1;
+  const compareRange =
+    compare === "custom"
+      ? periodRange(period, new Date(), customOffset)
+      : undefined;
+  const comparison = compareRange
+    ? {
+        short: periodLabel(period, compareRange.from),
+        long: periodLabel(period, compareRange.from),
+      }
+    : { short: COMPARES[compare].short, long: COMPARES[compare].long };
+  // Waits for the teams: asking for the user's own report first is wasted.
   const { state, reload } = useGlobalReport(
     from,
     to,
     target === SELF ? undefined : target,
+    managedTeams !== null,
+    compare,
+    compareRange,
   );
   const today = toDateKey(new Date());
   const [teamFilter, setTeamFilter] = useState(ALL);
@@ -174,6 +201,7 @@ export function ReportsPage() {
       ? data.absences.filter((absence) => ids.has(absence.user.id))
       : data.absences;
     return {
+      ids,
       rows,
       people: new Set(allRows.map((row) => row.id)).size,
       reasons: absenceReasons(absences, { from, to }),
@@ -191,6 +219,61 @@ export function ReportsPage() {
     };
   }, [breakdown.state, teamFilter, from, to, today]);
 
+  // Twelve months ending with the period shown, for the "12 mois" view.
+  const historyEnd = new Date(`${to}T00:00:00`);
+  const historyFrom = toDateKey(
+    new Date(historyEnd.getFullYear(), historyEnd.getMonth() - 11, 1),
+  );
+  const history = useKpiHistory(
+    historyFrom,
+    to,
+    target === SELF ? undefined : target,
+    compareView === "months" && managedTeams !== null,
+  );
+  const comparedRange =
+    state.status === "ready"
+      ? { from: state.report.compare_from, to: state.report.compare_to }
+      : null;
+  const comparedMembers = useComparedWeeks(
+    teams.map((team) => team.id),
+    comparedRange,
+    compareView === "weeks",
+  );
+  const comparedWeeks =
+    comparedMembers.status !== "ready"
+      ? comparedMembers
+      : comparedRange
+        ? {
+            status: "ready" as const,
+            weeks: weeklyTotals(
+              comparedMembers.members,
+              sections?.ids ?? null,
+              comparedRange,
+              today,
+            ),
+          }
+        : { status: "loading" as const };
+
+  const [exporting, setExporting] = useState<ExportFormat | null>(null);
+  const [exportFailed, setExportFailed] = useState(false);
+
+  async function exportReport(format: ExportFormat) {
+    setExporting(format);
+    setExportFailed(false);
+    try {
+      await downloadExport(
+        format,
+        from,
+        to,
+        target === SELF ? undefined : target,
+      );
+    } catch {
+      setExportFailed(true);
+    } finally {
+      setExporting(null);
+    }
+  }
+
   const filterLabel =
     teamFilter === ALL
       ? "Toutes les équipes"
@@ -203,8 +286,8 @@ export function ReportsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Rapports</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Du {formatDay(from)} au {formatDay(to)} · comparé à la période
-            précédente
+            Du {formatDay(from)} au {formatDay(to)} · comparé à{" "}
+            {comparison.long}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
@@ -212,19 +295,26 @@ export function ReportsPage() {
             <>
               <Button
                 variant="outline"
-                disabled={!sections}
-                onClick={() =>
-                  sections &&
-                  downloadCsv(toCsv(sections.rows), `rapport-${from}-${to}.csv`)
-                }
+                disabled={exporting !== null}
+                aria-busy={exporting === "csv"}
+                onClick={() => exportReport("csv")}
               >
                 <DownloadIcon aria-hidden />
                 Exporter en CSV
               </Button>
-              <Button onClick={() => window.print()}>
-                <PrinterIcon aria-hidden />
+              <Button
+                disabled={exporting !== null}
+                aria-busy={exporting === "pdf"}
+                onClick={() => exportReport("pdf")}
+              >
+                <FileTextIcon aria-hidden />
                 Télécharger le PDF
               </Button>
+              {exportFailed && (
+                <p role="alert" className="w-full text-sm text-danger">
+                  Le fichier n'a pas pu être téléchargé. Réessayez.
+                </p>
+              )}
             </>
           )}
         </div>
@@ -255,8 +345,78 @@ export function ReportsPage() {
           label="Période"
           value={period}
           options={PERIODS.map(({ key, label }) => ({ value: key, label }))}
-          onChange={setPeriod}
+          onChange={(value) => {
+            setPeriod(value);
+            setOffset(0);
+            setCompareOffset(null);
+          }}
         />
+        <div className="flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Remonter d'une période"
+            onClick={() => setOffset((value) => value + 1)}
+          >
+            <ChevronLeftIcon aria-hidden />
+          </Button>
+          <p
+            aria-live="polite"
+            className="min-w-32 text-center text-sm font-medium"
+          >
+            {periodLabel(period, from)}
+          </p>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Avancer d'une période"
+            disabled={offset === 0}
+            onClick={() => setOffset((value) => value - 1)}
+          >
+            <ChevronRightIcon aria-hidden />
+          </Button>
+        </div>
+        <SegmentedControl
+          label="Comparer à"
+          value={compare}
+          options={(Object.keys(COMPARES) as CompareKey[]).map((key) => ({
+            value: key,
+            label: COMPARES[key].option,
+          }))}
+          onChange={setCompare}
+        />
+        {compare === "custom" && (
+          <div className="w-full sm:w-52">
+            <Label htmlFor="report-compare-period" className="sr-only">
+              Période de comparaison
+            </Label>
+            <Select
+              value={String(customOffset)}
+              onValueChange={(value) => setCompareOffset(Number(value))}
+            >
+              <SelectTrigger id="report-compare-period" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Array.from({ length: PAST_CHOICES[period] }, (_, index) => {
+                  const past = index + 1;
+                  return (
+                    <SelectItem
+                      key={past}
+                      value={String(past)}
+                      disabled={past === offset}
+                    >
+                      {periodLabel(
+                        period,
+                        periodRange(period, new Date(), past).from,
+                      )}
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         {sections && (
           <p className="text-sm text-muted-foreground sm:ml-auto">
             {sections.people} collaborateur{sections.people > 1 ? "s" : ""} ·{" "}
@@ -265,7 +425,31 @@ export function ReportsPage() {
         )}
       </div>
 
-      <ReportBody state={state} onRetry={reload} />
+      <ReportBody state={state} onRetry={reload} comparison={comparison} />
+
+      {state.status === "ready" && state.report.kpis.length > 0 && (
+        <div className="mt-6">
+          <ComparisonPanel
+            kpis={state.report.kpis}
+            currentLabel={periodLabel(period, from)}
+            comparedLabel={comparison.short}
+            comparedPhrase={comparison.long}
+            weeks={
+              teams.length > 0
+                ? {
+                    current: sections?.weeks ?? [],
+                    compared: sections
+                      ? comparedWeeks
+                      : { status: "loading" as const },
+                  }
+                : undefined
+            }
+            history={history}
+            view={compareView}
+            onViewChange={setCompareView}
+          />
+        </div>
+      )}
 
       {teams.length > 0 && (
         <div className="mt-6 space-y-4">
@@ -375,9 +559,14 @@ export function ReportsPage() {
 
 const GRID = "grid gap-4 sm:grid-cols-2 xl:grid-cols-4";
 
-type ReportBodyProps = { state: GlobalReportState; onRetry: () => void };
+type ReportBodyProps = {
+  state: GlobalReportState;
+  onRetry: () => void;
+  /** Labels of the compared period; left out, only the trend is shown. */
+  comparison?: { short: string; long: string };
+};
 
-export function ReportBody({ state, onRetry }: ReportBodyProps) {
+export function ReportBody({ state, onRetry, comparison }: ReportBodyProps) {
   if (state.status === "loading") {
     return (
       <div aria-busy="true" className={GRID}>
@@ -416,10 +605,11 @@ export function ReportBody({ state, onRetry }: ReportBodyProps) {
 
   return (
     <section aria-label="Indicateurs clés" className={GRID}>
-      {state.report.kpis.map(({ key, ...kpi }) => (
+      {state.report.kpis.map(({ key, previous, ...kpi }) => (
         <KpiCard
           key={key}
           {...kpi}
+          comparison={comparison && { ...comparison, value: previous }}
           {...kpiHints(key, kpi.value)}
           gauge={
             kpi.unit === "%" && kpi.value !== null ? kpi.value / 100 : undefined

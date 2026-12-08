@@ -1,0 +1,164 @@
+from datetime import timedelta
+
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.utils import timezone
+from rest_framework.exceptions import (
+    APIException,
+    NotFound,
+    PermissionDenied,
+    ValidationError,
+)
+
+from apps.audit.models import AuditLog
+from apps.audit.services import record
+from apps.clocks import services as clock_services
+from apps.corrections.models import CorrectionRequest
+from apps.teams import services as team_services
+from apps.users.models import User
+
+MAX_BACKDATE_DAYS = 30
+
+
+class CorrectionConflict(APIException):
+    status_code = 409
+    default_detail = "Conflict with the current state of this correction."
+    default_code = "correction_conflict"
+
+
+def _validate_proposal(clock_in, clock_out) -> None:
+    now = timezone.now()
+    if clock_out <= clock_in:
+        raise ValidationError("The departure must be after the arrival.")
+    if clock_out > now:
+        raise ValidationError("A clock cannot be in the future.")
+    if clock_in < now - timedelta(days=MAX_BACKDATE_DAYS):
+        raise ValidationError(f"Corrections are limited to {MAX_BACKDATE_DAYS} days back.")
+
+
+def _lock(correction_id) -> CorrectionRequest:
+    req = CorrectionRequest.objects.select_for_update().filter(pk=correction_id).first()
+    if req is None:
+        raise NotFound("Correction request not found.")
+    return req
+
+
+def _assert_can_review(reviewer, req: CorrectionRequest) -> None:
+    """Four-eyes rule: nobody decides their own request."""
+    if reviewer.id == req.requester_id:
+        raise PermissionDenied("You cannot decide your own request.")
+    if reviewer.role == User.Role.ADMIN:
+        return
+    if reviewer.role == User.Role.MANAGER and team_services.manages_user(
+        reviewer.id, req.requester_id
+    ):
+        return
+    raise PermissionDenied("You do not manage this employee.")
+
+
+def _assert_pending(req: CorrectionRequest) -> None:
+    if req.status != CorrectionRequest.Status.PENDING:
+        raise CorrectionConflict("This request has already been decided.")
+
+
+@transaction.atomic
+def create_correction(*, requester, clock_in, clock_out, reason, original_clock_id=None):
+    _validate_proposal(clock_in, clock_out)
+    if not reason.strip():
+        raise ValidationError({"reason": "A reason is required."})
+    if original_clock_id is not None:
+        clock_services.assert_correctable(clock_id=original_clock_id, user_id=requester.id)
+    try:
+        with transaction.atomic():
+            return CorrectionRequest.objects.create(
+                requester=requester,
+                original_clock_id=original_clock_id,
+                proposed_clock_in=clock_in,
+                proposed_clock_out=clock_out,
+                reason=reason,
+            )
+    except IntegrityError as exc:
+        # The partial unique index allows a single pending request per clock.
+        raise CorrectionConflict("A request is already pending for this clock.") from exc
+
+
+@transaction.atomic
+def approve(*, correction_id, reviewer, comment="", work_mode=None):
+    req = _lock(correction_id)
+    _assert_can_review(reviewer, req)
+    _assert_pending(req)
+
+    new_clock = clock_services.replace_clock(
+        user_id=req.requester_id,
+        clock_in=req.proposed_clock_in,
+        clock_out=req.proposed_clock_out,
+        original_clock_id=req.original_clock_id,
+        work_mode=work_mode,
+        justification=req.reason,
+    )
+    req.status = CorrectionRequest.Status.APPROVED
+    req.reviewer = reviewer
+    req.decided_at = timezone.now()
+    req.decision_comment = comment
+    req.resulting_clock = new_clock
+    req.save()
+    record(
+        actor=reviewer,
+        action=AuditLog.Action.CORRECTION_DECIDED,
+        entity_type="CorrectionRequest",
+        entity_id=req.id,
+        details={
+            "decision": "approved",
+            "original_clock": str(req.original_clock_id) if req.original_clock_id else None,
+            "resulting_clock": str(new_clock.id),
+        },
+    )
+    return req
+
+
+@transaction.atomic
+def reject(*, correction_id, reviewer, comment):
+    if not comment.strip():
+        raise ValidationError({"comment": "A comment is required to reject."})
+    req = _lock(correction_id)
+    _assert_can_review(reviewer, req)
+    _assert_pending(req)
+
+    req.status = CorrectionRequest.Status.REJECTED
+    req.reviewer = reviewer
+    req.decided_at = timezone.now()
+    req.decision_comment = comment
+    req.save()
+    record(
+        actor=reviewer,
+        action=AuditLog.Action.CORRECTION_DECIDED,
+        entity_type="CorrectionRequest",
+        entity_id=req.id,
+        details={"decision": "rejected"},
+    )
+    return req
+
+
+def visible_corrections(user, *, scope="mine", status=None):
+    """Requests the user may see.
+
+    mine: their own. team: those of the people they manage (admin: all).
+    all: both, used to resolve a single request by id.
+    """
+    qs = CorrectionRequest.objects.select_related("requester", "reviewer")
+    if scope == "mine":
+        qs = qs.filter(requester=user)
+    elif scope == "team":
+        if user.role == User.Role.MANAGER:
+            qs = qs.filter(requester_id__in=team_services.managed_user_ids(user.id))
+        elif user.role != User.Role.ADMIN:
+            raise PermissionDenied()
+    elif scope == "all":
+        if user.role == User.Role.MANAGER:
+            managed = team_services.managed_user_ids(user.id)
+            qs = qs.filter(Q(requester=user) | Q(requester_id__in=managed))
+        elif user.role != User.Role.ADMIN:
+            qs = qs.filter(requester=user)
+    else:
+        raise ValidationError({"scope": "Must be 'mine' or 'team'."})
+    return qs.filter(status=status) if status else qs

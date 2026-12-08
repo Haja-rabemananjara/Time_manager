@@ -1,11 +1,15 @@
+import datetime
+
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.audit.services import record
 from apps.notifications.models import Notification
 from apps.notifications.services import notify
 from apps.schedules.models import Schedule, ScheduleTemplate, WorkMode
+from apps.system.selectors import remote_max_days_per_week
 from apps.users.models import User
 
 
@@ -15,6 +19,10 @@ class ScheduleOverlapError(Exception):
 
 class RemoteDecisionError(Exception):
     """Raised when a remote request cannot be decided."""
+
+
+class RemoteRequestError(Exception):
+    """Raised when a remote request cannot be made or withdrawn."""
 
 
 DECIDABLE_STATUSES = (Schedule.RemoteStatus.PENDING,)
@@ -70,14 +78,43 @@ def _managers_of(user):
     )
 
 
+def _check_remote_quota(schedule):
+    """Without anyone to decide, the rule decides: the on-site days come first.
+
+    Counts the other remote days of the same week, pending or approved.
+    """
+    limit = remote_max_days_per_week()
+    if limit is None:
+        return
+    monday = schedule.date - datetime.timedelta(days=schedule.date.weekday())
+    days = set(
+        Schedule.objects.filter(
+            user=schedule.user,
+            date__range=(monday, monday + datetime.timedelta(days=6)),
+            work_mode=WorkMode.REMOTE,
+        )
+        .exclude(remote_status=Schedule.RemoteStatus.REJECTED)
+        .exclude(pk=schedule.pk)
+        .values_list("date", flat=True)
+    )
+    days.add(schedule.date)
+    if len(days) > limit:
+        raise RemoteRequestError(
+            f"Au moins {5 - limit} jours sur site sont obligatoires chaque semaine : "
+            f"vous avez déjà {limit} jours de télétravail cette semaine."
+        )
+
+
 def _settle_remote_request(schedule):
     """Notifies the deciders, or approves outright when there is nobody to ask.
 
     A request only makes sense if someone can rule on it. A manager has no
-    one above them, so their remote day is a declaration, not a request.
+    one above them, so their remote day is approved at once, as long as the
+    on-site days of the week are kept.
     """
     managers = _managers_of(schedule.user)
     if not managers:
+        _check_remote_quota(schedule)
         schedule.remote_status = Schedule.RemoteStatus.APPROVED
         schedule.save(update_fields=["remote_status"])
         return
@@ -121,6 +158,10 @@ def update_slot(*, slot, actor, **changes):
     previous_owner_id = slot.user_id
     for field, value in changes.items():
         setattr(slot, field, value)
+    # Back at the office, there is no remote request left to track.
+    if isinstance(slot, Schedule) and slot.work_mode != WorkMode.REMOTE:
+        slot.remote_status = ""
+        slot.remote_requested_at = None
     _lock_user(slot.user)
     _CHECKS[type(slot)](slot)
     slot.save()
@@ -158,4 +199,44 @@ def decide_remote(*, schedule, actor, status):
         {"date": schedule.date.isoformat(), "decision": status},
         dedup_key=f"remote_decided:{schedule.id}",
     )
+    return schedule
+
+
+@transaction.atomic
+def request_remote(*, schedule, actor):
+    """Turns one of the actor's own office days into a remote request.
+
+    The day keeps its hours. Until a manager decides, it stays pending.
+    """
+    if schedule.user_id != actor.pk:
+        raise RemoteRequestError("Vous ne pouvez demander le télétravail que pour vous-même.")
+    if schedule.type != Schedule.Type.WORK or schedule.work_mode != WorkMode.OFFICE:
+        raise RemoteRequestError("Seul un jour de travail au bureau peut passer en télétravail.")
+    schedule.work_mode = WorkMode.REMOTE
+    schedule.remote_status = Schedule.RemoteStatus.PENDING
+    schedule.remote_requested_at = timezone.now()
+    schedule.save(update_fields=["work_mode", "remote_status", "remote_requested_at"])
+    _settle_remote_request(schedule)
+    return schedule
+
+
+@transaction.atomic
+def cancel_remote_request(*, schedule, actor):
+    """Withdraws a pending remote request of the actor.
+
+    A day the person asked for from scratch disappears; a day planned by
+    someone else goes back to the office, as it was before the request.
+    Returns None when the slot was deleted.
+    """
+    if schedule.user_id != actor.pk:
+        raise RemoteRequestError("Vous ne pouvez annuler que vos propres demandes.")
+    if schedule.remote_status != Schedule.RemoteStatus.PENDING:
+        raise RemoteRequestError("Seule une demande en attente peut être annulée.")
+    if schedule.created_by_id == actor.pk:
+        schedule.delete()
+        return None
+    schedule.work_mode = WorkMode.OFFICE
+    schedule.remote_status = ""
+    schedule.remote_requested_at = None
+    schedule.save(update_fields=["work_mode", "remote_status", "remote_requested_at"])
     return schedule

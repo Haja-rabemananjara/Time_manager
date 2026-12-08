@@ -11,7 +11,6 @@ import {
   timeSplit,
   overtimeLeaders,
   teamShares,
-  toCsv,
   weeklyTotals,
 } from "./breakdown";
 
@@ -232,17 +231,6 @@ describe("timeSplit", () => {
       timeSplit(DATA.schedules, DATA.absences, new Set(["u1"]), WEEK),
     ).toEqual({ onSite: 1 / 2, remote: 1 / 2, absent: 0 });
     expect(timeSplit([], [], null, WEEK)).toBeNull();
-  });
-});
-
-describe("toCsv", () => {
-  it("writes an Excel-friendly table", () => {
-    const csv = toCsv(collaboratorRows(DATA, WEEK));
-    expect(csv.split("\n")).toEqual([
-      "Collaborateur;Équipe;Heures réalisées;Heures dues;Contrat (%);Heures sup;Retards;Absences (j)",
-      "Lucas Martin;Support;40,00;35,00;114;5,00;0;0",
-      "Inès Benali;Finance;14,00;21,00;67;0,00;0;2",
-    ]);
   });
 });
 

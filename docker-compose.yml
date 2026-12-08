@@ -77,6 +77,10 @@ services:
     build:
       context: ./frontend
       target: runner
+      # Read from .env at build time: Vite writes them into the bundle.
+      args:
+        VITE_AZURE_CLIENT_ID: ${VITE_AZURE_CLIENT_ID:-}
+        VITE_AZURE_TENANT_ID: ${VITE_AZURE_TENANT_ID:-}
     restart: unless-stopped
     expose:
       - "8080"

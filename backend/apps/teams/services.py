@@ -103,3 +103,24 @@ def _audit_membership(*, team, user, actor, change):
         entity_id=team.id,
         details={"user": str(user.id), "change": change},
     )
+
+
+def manages_user(manager_id, user_id) -> bool:
+    """True if `user_id` is a CURRENT member of a team managed by `manager_id`."""
+    return Team.objects.filter(
+        manager_id=manager_id,
+        memberships__user_id=user_id,
+        memberships__left_at__isnull=True,
+    ).exists()
+
+
+def managed_user_ids(manager_id) -> list:
+    """Ids of all CURRENT members of the teams managed by `manager_id`."""
+    return list(
+        TeamMembership.objects.filter(
+            team__manager_id=manager_id,
+            left_at__isnull=True,
+        )
+        .values_list("user_id", flat=True)
+        .distinct()
+    )

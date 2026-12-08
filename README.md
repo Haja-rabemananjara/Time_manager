@@ -291,6 +291,18 @@ development, from the sidebar. Lines come newest first, in Paris time, and can
 be filtered by actor, action type and period; click a line to see its JSON
 payload. The API behind it is `GET /api/v1/audit`, documented in Swagger.
 
+## Clock corrections
+
+An employee can ask to correct one of their clocks, or to add a forgotten
+arrival, with a reason (up to 30 days back, never in the future). A manager of
+the team, or an admin, approves or rejects it; nobody decides their own
+request, so a manager's request goes to an admin. Approving never edits the
+original clock: it creates a new one linked through `replaces` and marks the
+original `superseded`, in one transaction, so hours are counted once. Only one
+request can be pending per clock. For a forgotten arrival, the approver gives
+the work mode. The API is `/api/v1/corrections/` (`scope=mine|team`, `approve`,
+`reject`), documented in Swagger. Every decision is recorded in the audit log.
+
 ## Project Structure
 
 > _To be completed as the project grows._
@@ -345,3 +357,7 @@ The frontend follows [UI_GUIDELINES.md](./UI_GUIDELINES.md) - palette, typograph
 ## License
 
 Academic project
+
+### Accessibility and dark patterns
+
+Every front-end PR ticks the checklist of the PR template. Accessibility rules and the dark patterns list are in [docs/UI_GUIDELINES.md](docs/UI_GUIDELINES.md) (sections 8 and 9). Each main page has an axe test (`*.a11y.test.tsx`) that runs in CI and blocks the PR on a violation.

@@ -24,6 +24,11 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       rollupOptions: {
+        // redirect.html receives the Microsoft sign-in popup (MSAL redirect bridge).
+        input: {
+          main: path.resolve(import.meta.dirname, "index.html"),
+          redirect: path.resolve(import.meta.dirname, "redirect.html"),
+        },
         output: {
           manualChunks(id) {
             if (
@@ -51,6 +56,7 @@ export default defineConfig(({ mode }) => {
         exclude: [
           "src/components/ui/**",
           "src/main.tsx",
+          "src/microsoft-redirect.ts",
           "src/test/**",
           "src/**/*.d.ts",
           "src/features/dashboard/types.ts",

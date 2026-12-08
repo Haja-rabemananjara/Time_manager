@@ -6,15 +6,17 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
 
+import { periodLabel, periodRange } from "./period";
 import { ReportsPage } from "./ReportsPage";
 import type { GlobalReport } from "./types";
 
-/** A fresh cache per render: no test inherits another one's teams. */
+/** A fresh cache per render: no test inherits another one's team. */
 const render = (ui: ReactNode) =>
   renderDom(
     <QueryClientProvider
@@ -43,12 +45,16 @@ const REPORT: GlobalReport = {
   target: "user:u1",
   date_from: "2026-10-01",
   date_to: "2026-10-22",
+  compare: "previous",
+  compare_from: "2026-09-09",
+  compare_to: "2026-09-30",
   kpis: [
     {
       key: "punctuality",
       label: "Taux de ponctualité",
       value: 94,
       unit: "%",
+      previous: 90,
       trend: "up",
     },
     {
@@ -56,6 +62,7 @@ const REPORT: GlobalReport = {
       label: "Indicateur ajouté côté back",
       value: 3,
       unit: "j",
+      previous: null,
       trend: "flat",
     },
   ],
@@ -93,6 +100,104 @@ describe("ReportsPage", () => {
     const [path] = mockedFetch.mock.calls[0];
     expect(path).toMatch(/^\/v1\/reports\/global\/\?from=\d{4}-\d{2}-01&to=/);
     expect(path).not.toContain("target=");
+  });
+
+  it("shows each KPI's value over the compared period", async () => {
+    mockedFetch.mockImplementation(() => respond(REPORT));
+    render(<ReportsPage />);
+
+    expect(
+      await screen.findByText("Période précédente : 90 %"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Période précédente : pas de données"),
+    ).toBeInTheDocument();
+  });
+
+  it("browses back to the previous month, then forward again", async () => {
+    mockedFetch.mockImplementation(() => respond(REPORT));
+    render(<ReportsPage />);
+    await screen.findAllByRole("article");
+    const next = screen.getByRole("button", { name: "Avancer d'une période" });
+    expect(next).toBeDisabled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remonter d'une période" }),
+    );
+
+    const before = periodRange("month", new Date(), 1);
+    await waitFor(() =>
+      expect(String(mockedFetch.mock.lastCall?.[0])).toContain(
+        `from=${before.from}&to=${before.to}`,
+      ),
+    );
+    expect(next).toBeEnabled();
+    fireEvent.click(next);
+    await waitFor(() => expect(next).toBeDisabled());
+  });
+
+  it("compares with the same period a year before", async () => {
+    mockedFetch.mockImplementation(() => respond(REPORT));
+    render(<ReportsPage />);
+    await screen.findAllByRole("article");
+
+    const compare = screen.getByRole("group", { name: "Comparer à" });
+    fireEvent.click(
+      within(compare).getByRole("button", { name: "Année précédente" }),
+    );
+
+    await waitFor(() =>
+      expect(String(mockedFetch.mock.lastCall?.[0])).toContain("compare=year"),
+    );
+    expect(
+      await screen.findByText("Même période N-1 : 90 %"),
+    ).toBeInTheDocument();
+  });
+
+  it("compares with any past month chosen in the list", async () => {
+    // jsdom lacks these, the Radix select uses them (as in PlanningPage tests).
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.scrollIntoView = () => {};
+    mockedFetch.mockImplementation(() => respond(REPORT));
+    render(<ReportsPage />);
+    await screen.findAllByRole("article");
+
+    const compare = screen.getByRole("group", { name: "Comparer à" });
+    fireEvent.click(
+      within(compare).getByRole("button", { name: "Autre période" }),
+    );
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Période de comparaison" }),
+    );
+    const chosen = periodRange("month", new Date(), 3);
+    const label = periodLabel("month", chosen.from);
+    await userEvent.click(await screen.findByRole("option", { name: label }));
+
+    await waitFor(() =>
+      expect(String(mockedFetch.mock.lastCall?.[0])).toContain(
+        `compare=custom&compare_from=${chosen.from}&compare_to=${chosen.to}`,
+      ),
+    );
+    expect(await screen.findByText(`${label} : 90 %`)).toBeInTheDocument();
+  });
+
+  it("loads twelve months of KPIs when the 12 mois view is opened", async () => {
+    mockedFetch.mockImplementation((path) =>
+      String(path).startsWith("/v1/reports/history/")
+        ? respond({ ...REPORT, months: [] })
+        : respond(REPORT),
+    );
+    render(<ReportsPage />);
+    await screen.findAllByRole("article");
+    const views = screen.getByRole("group", { name: "Vue de la comparaison" });
+
+    fireEvent.click(within(views).getByRole("button", { name: "12 mois" }));
+
+    await waitFor(() =>
+      expect(String(mockedFetch.mock.lastCall?.[0])).toMatch(
+        /^\/v1\/reports\/history\/\?from=\d{4}-\d{2}-01&to=/,
+      ),
+    );
   });
 
   it("shows an error with a retry button", async () => {
@@ -151,6 +256,28 @@ describe("ReportsPage", () => {
     ).toBeInTheDocument();
     expect(mockedFetch).toHaveBeenCalledWith("/v1/teams/?page=1&page_size=100");
   });
+
+  it("asks a manager's team report only, not their own one first", async () => {
+    auth.role = "manager";
+    mockedFetch.mockImplementation((path) =>
+      String(path).startsWith("/v1/teams/")
+        ? respond({
+            count: 1,
+            next: null,
+            previous: null,
+            results: [{ id: "t1", name: "Support", manager: { id: "u1" } }],
+          })
+        : respond(REPORT),
+    );
+    render(<ReportsPage />);
+    await screen.findByRole("heading", { name: "Taux de ponctualité" });
+
+    const reports = mockedFetch.mock.calls
+      .map(([path]) => String(path))
+      .filter((path) => path.startsWith("/v1/reports/global/"));
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toContain("target=team%3At1");
+  });
   it("adds the weekly chart, the direction sections and the collaborator table", async () => {
     auth.role = "manager";
     const lucas = {
@@ -199,6 +326,9 @@ describe("ReportsPage", () => {
       ) {
         return respond({ count: 0, next: null, previous: null, results: [] });
       }
+      if (url.startsWith("/v1/reports/export/")) {
+        return Promise.resolve(new Response("file", { status: 200 }));
+      }
       return respond(REPORT);
     });
     const createUrl = vi.fn(() => "blob:report");
@@ -207,7 +337,6 @@ describe("ReportsPage", () => {
       createObjectURL: createUrl,
       revokeObjectURL: vi.fn(),
     });
-    const print = vi.spyOn(window, "print").mockImplementation(() => {});
     render(<ReportsPage />);
 
     expect(
@@ -225,11 +354,54 @@ describe("ReportsPage", () => {
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Exporter en CSV/ }));
-    expect(createUrl).toHaveBeenCalled();
+    await waitFor(() => expect(createUrl).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole("button", { name: /Télécharger le PDF/ }));
-    expect(print).toHaveBeenCalled();
+    await waitFor(() => expect(createUrl).toHaveBeenCalledTimes(2));
+    const exportCalls = mockedFetch.mock.calls
+      .map(([path]) => String(path))
+      .filter((path) => path.startsWith("/v1/reports/export/"));
+    expect(exportCalls).toEqual([
+      expect.stringMatching(
+        /^\/v1\/reports\/export\/csv\/\?.*target=team%3At1/,
+      ),
+      expect.stringMatching(
+        /^\/v1\/reports\/export\/pdf\/\?.*target=team%3At1/,
+      ),
+    ]);
+    expect(
+      screen.queryByText("Le fichier n'a pas pu être téléchargé. Réessayez."),
+    ).not.toBeInTheDocument();
 
     vi.unstubAllGlobals();
-    print.mockRestore();
+  });
+
+  it("says when an export cannot be downloaded", async () => {
+    auth.role = "manager";
+    mockedFetch.mockImplementation((path) => {
+      const url = String(path);
+      if (url.startsWith("/v1/teams/")) {
+        return respond({
+          count: 1,
+          next: null,
+          previous: null,
+          results: [{ id: "t1", name: "Support", manager: { id: "u1" } }],
+        });
+      }
+      if (url.startsWith("/v1/reports/export/")) {
+        return Promise.resolve(new Response("", { status: 500 }));
+      }
+      return respond(REPORT);
+    });
+    render(<ReportsPage />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Exporter en CSV/ }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Le fichier n'a pas pu être téléchargé. Réessayez.",
+      ),
+    ).toHaveAttribute("role", "alert");
   });
 });

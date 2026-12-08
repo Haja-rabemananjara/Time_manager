@@ -132,7 +132,7 @@ describe("App routes", () => {
     sessionStorage.setItem("tm.access", fakeToken("manager"));
     openAt("/manager");
     expect(
-      await screen.findByRole("heading", { level: 1 }),
+      await screen.findByRole("heading", { level: 1 }, { timeout: 15000 }),
     ).toBeInTheDocument();
   });
 

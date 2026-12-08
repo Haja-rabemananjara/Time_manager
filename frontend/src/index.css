@@ -68,7 +68,7 @@
   --success-soft: 150 60% 94%;
   --warning: 38 95% 50%;
   --warning-soft: 38 95% 95%;
-  --danger: 0 75% 55%;
+  --danger: 0 75% 46%;
   --danger-soft: 0 75% 96%;
   --info: 200 90% 50%;
   --info-soft: 200 90% 95%;
@@ -93,7 +93,7 @@
   --popover-foreground: 210 15% 95%;
 
   --primary: 148 55% 55%;
-  --primary-foreground: 0 0% 100%;
+  --primary-foreground: 161 46% 6%;
 
   --secondary: 215 22% 15%;
   --secondary-foreground: 210 15% 95%;
@@ -119,6 +119,7 @@
   --text-subtle: 215 10% 50%;
   --success-soft: 150 60% 15%;
   --warning-soft: 38 95% 15%;
+  --danger: 0 80% 62%;
   --danger-soft: 0 75% 15%;
   --info-soft: 200 90% 15%;
   --ink: 90 13% 95%;
