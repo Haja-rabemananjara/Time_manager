@@ -1,8 +1,10 @@
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 
 from apps.clocks.models import Clock
+from apps.schedules.models import WorkMode
 
 
 class NoOpenClock(ValidationError):
@@ -10,6 +12,14 @@ class NoOpenClock(ValidationError):
 
     default_detail = "No open clock to close."
     default_code = "no_open_clock"
+
+
+class ClockNotCorrectable(APIException):
+    """Raised when a clock cannot be replaced (already replaced, still running)."""
+
+    status_code = 409
+    default_detail = "This clock cannot be corrected."
+    default_code = "clock_not_correctable"
 
 
 def _open_clocks(user):
@@ -47,3 +57,74 @@ def clock_out(user) -> Clock:
     clock.clock_out = timezone.now()
     clock.save(update_fields=["clock_out"])
     return clock
+
+
+def _assert_correctable(clock: Clock, user_id) -> None:
+    if clock.user_id != user_id:
+        raise PermissionDenied("This clock is not yours.")
+    if clock.status == Clock.Status.SUPERSEDED:
+        raise ClockNotCorrectable("This clock has already been replaced.")
+    if clock.status == Clock.Status.ACTIVE and clock.clock_out is None:
+        raise ClockNotCorrectable("This clock is still running: clock out first.")
+
+
+def assert_correctable(*, clock_id, user_id) -> None:
+    """Checks (without changing anything) that `user_id` may correct this clock."""
+    clock = Clock.objects.filter(pk=clock_id).first()
+    if clock is None:
+        raise NotFound("Clock not found.")
+    _assert_correctable(clock, user_id)
+
+
+@transaction.atomic
+def replace_clock(
+    *,
+    user_id,
+    clock_in,
+    clock_out,
+    original_clock_id=None,
+    work_mode=None,
+    justification="",
+) -> Clock:
+    """Creates the corrected clock and, if any, marks the original SUPERSEDED.
+
+    The original keeps its times: it is never edited, only flagged. The new
+    clock points to it through `replaces`. All or nothing (one transaction,
+    row lock on the original).
+    """
+    original = None
+    if original_clock_id is not None:
+        original = Clock.objects.select_for_update().filter(pk=original_clock_id).first()
+        if original is None:
+            raise NotFound("Clock not found.")
+        _assert_correctable(original, user_id)
+        work_mode = work_mode or original.work_mode
+
+    if not work_mode:
+        raise ValidationError({"work_mode": "Required when there is no original clock."})
+    if work_mode not in WorkMode.values:
+        raise ValidationError({"work_mode": "Invalid work mode."})
+
+    overlap = Clock.objects.filter(
+        user_id=user_id,
+        status=Clock.Status.ACTIVE,
+        clock_in__lt=clock_out,
+    ).filter(Q(clock_out__gt=clock_in) | Q(clock_out__isnull=True))
+    if original is not None:
+        overlap = overlap.exclude(pk=original.pk)
+    if overlap.exists():
+        raise ValidationError("Overlaps with another clock of this user.")
+
+    new = Clock.objects.create(
+        user_id=user_id,
+        clock_in=clock_in,
+        clock_out=clock_out,
+        work_mode=work_mode,
+        source=Clock.Source.MANUAL,
+        justification=justification,
+        replaces=original,
+    )
+    if original is not None:
+        original.status = Clock.Status.SUPERSEDED
+        original.save(update_fields=["status"])
+    return new

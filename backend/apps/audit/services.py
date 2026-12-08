@@ -17,6 +17,7 @@ ALLOWED_DETAILS = {
     "Absence": {"user", "change", "start_date", "end_date"},
     "Schedule": {"user", "change"},
     "ScheduleTemplate": {"user", "change"},
+    "CorrectionRequest": {"decision", "original_clock", "resulting_clock"},
     "Report": {"format", "scope", "from", "to"},
 }
 
