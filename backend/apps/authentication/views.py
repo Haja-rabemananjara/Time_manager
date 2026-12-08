@@ -88,7 +88,7 @@ class MicrosoftLoginView(APIView):
             "Échange l'id_token obtenu auprès de Microsoft Entra ID contre une paire "
             "de tokens JWT. Seul un compte PrimeBank actif avec le même e-mail est "
             "accepté ; sinon la réponse est 401. 503 si la connexion Microsoft "
-            "n'est pas configurée."
+            "n'est pas configurée ou si Microsoft ne répond pas."
         ),
         auth=[],
         request=MicrosoftLoginSerializer,

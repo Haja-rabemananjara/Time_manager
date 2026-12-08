@@ -23,6 +23,12 @@ class MicrosoftLoginDisabled(APIException):
     default_code = "microsoft_login_disabled"
 
 
+class MicrosoftUnreachable(APIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = "Microsoft ne répond pas. Réessayez dans un instant."
+    default_code = "microsoft_unreachable"
+
+
 @lru_cache
 def _jwks_client(tenant: str) -> jwt.PyJWKClient:
     """Public keys of the tenant, fetched once and then kept in memory."""
@@ -44,6 +50,8 @@ def verify_id_token(id_token: str) -> dict:
             issuer=f"https://login.microsoftonline.com/{tenant}/v2.0",
             options={"require": ["exp", "iat", "aud", "iss", "oid"]},
         )
+    except jwt.PyJWKClientConnectionError as exc:
+        raise MicrosoftUnreachable() from exc
     except jwt.PyJWTError as exc:
         raise AuthenticationFailed(REFUSED) from exc
 
