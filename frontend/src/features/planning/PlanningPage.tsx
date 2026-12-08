@@ -35,7 +35,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useMediaQuery } from "@/features/auth/hooks/use-media-query";
 import { useNow } from "@/features/auth/hooks/use-now";
 import { getCurrentUser } from "@/features/auth/token-storage";
-import { formatMinutes, isoWeek, toDateKey } from "@/features/dashboard/format";
+import { formatMinutes } from "@/features/dashboard/format";
+import {
+  addDays,
+  formatDay,
+  fromPickerDate,
+  isoWeek,
+  startOfWeek,
+  today as dayOf,
+  toPickerDate,
+  type Day,
+} from "@/lib/day";
 import { cn } from "@/lib/utils";
 
 import {
@@ -59,11 +69,9 @@ import type { SlotFormValues } from "./schemas";
 import { personName, type Person, type Schedule } from "./types";
 import {
   absenceOn,
-  addDays,
   plannedMinutes,
   shortTime,
   slotsOn,
-  startOfWeek,
   weekDays,
   weekRangeLabel,
 } from "./week";
@@ -128,7 +136,8 @@ export function PlanningPage() {
   const wide = useMediaQuery("(min-width: 1024px)");
 
   const now = useNow(60_000);
-  const [monday, setMonday] = useState(() => startOfWeek(new Date()));
+  const today = dayOf(now);
+  const [monday, setMonday] = useState(() => startOfWeek(dayOf()));
   const [params, setParams] = useSearchParams();
   const view: View = params.get("vue") === "equipe" ? "team" : "me";
   const mode: Mode = params.get("affichage") === "jour" ? "day" : "week";
@@ -145,15 +154,14 @@ export function PlanningPage() {
 
   const showTeam = canPlan && view === "team";
   const days = useMemo(() => weekDays(monday), [monday]);
-  const todayIndex = days.findIndex((day) => toDateKey(day) === toDateKey(now));
+  const todayIndex = days.indexOf(today);
   const dayIndex = pickedDay ?? Math.max(todayIndex, 0);
   // "me": only the viewer's slots. "team": everyone the viewer may see.
   const week = useWeekPlanning(monday, showTeam ? undefined : viewerId);
   const teams = useManagedTeams(viewer);
   const teamId = pickedTeam ?? teams.data?.[0]?.id;
   const team = useTeamPeople(showTeam ? teamId : undefined, viewerId);
-  const isCurrentWeek = toDateKey(monday) === toDateKey(startOfWeek(now));
-  const todayKey = toDateKey(now);
+  const isCurrentWeek = monday === startOfWeek(today);
   const chipViewer = { id: viewerId, role };
 
   const people = useMemo(() => {
@@ -247,7 +255,7 @@ export function PlanningPage() {
     setParam("affichage", next === "day" ? "jour" : null);
   }
 
-  function goTo(nextMonday: Date) {
+  function goTo(nextMonday: Day) {
     setMonday(nextMonday);
     setSelected(null);
   }
@@ -257,14 +265,14 @@ export function PlanningPage() {
     if (!asksForOwnDays || slot.user.id !== viewerId || slot.type !== "work")
       return null;
     if (slot.remote_status === "pending") return "withdraw";
-    if (slot.work_mode === "office" && slot.date >= todayKey) return "ask";
+    if (slot.work_mode === "office" && slot.date >= today) return "ask";
     return null;
   }
 
   /** A free day of the viewer's own week, from today on, can be asked for. */
-  function canAskOn(day: Date) {
+  function canAskOn(day: Day) {
     return (
-      toDateKey(day) >= todayKey &&
+      day >= today &&
       slotsOn(shownSlots, day).length === 0 &&
       !absenceOn(absences, day)
     );
@@ -285,8 +293,8 @@ export function PlanningPage() {
     setSelected((current) => (current?.id === slot.id ? null : slot));
   }
 
-  function openCreate(person: Person | null, day: Date) {
-    setTarget({ kind: "create", person, date: toDateKey(day) });
+  function openCreate(person: Person | null, day: Day) {
+    setTarget({ kind: "create", person, date: day });
   }
 
   async function saveSlot(values: SlotFormValues, personId?: string) {
@@ -441,7 +449,7 @@ export function PlanningPage() {
         <div className="hidden md:block">
           <TeamWeek
             days={days}
-            today={now}
+            today={today}
             people={people}
             slots={visibleSlots}
             absences={absences}
@@ -464,7 +472,7 @@ export function PlanningPage() {
     body = (
       <PersonalWeek
         days={days}
-        today={now}
+        today={today}
         slots={visibleSlots}
         absences={absences}
         viewer={chipViewer}
@@ -472,7 +480,7 @@ export function PlanningPage() {
           editable
             ? (day) => openCreate(me[0] ?? null, day)
             : asksForOwnDays
-              ? (day) => setTarget({ kind: "remote", date: toDateKey(day) })
+              ? (date) => setTarget({ kind: "remote", date })
               : undefined
         }
         canAdd={editable ? undefined : canAskOn}
@@ -543,7 +551,7 @@ export function PlanningPage() {
             variant="outline"
             disabled={isCurrentWeek}
             className="bg-card"
-            onClick={() => goTo(startOfWeek(new Date()))}
+            onClick={() => goTo(startOfWeek(dayOf()))}
           >
             Aujourd'hui
           </Button>
@@ -581,11 +589,11 @@ export function PlanningPage() {
                 locale={fr}
                 weekStartsOn={1}
                 showWeekNumber
-                selected={monday}
-                defaultMonth={monday}
+                selected={toPickerDate(monday)}
+                defaultMonth={toPickerDate(monday)}
                 onSelect={(day) => {
                   if (!day) return;
-                  goTo(startOfWeek(day));
+                  goTo(startOfWeek(fromPickerDate(day)));
                   setPickerOpen(false);
                 }}
               />
@@ -751,7 +759,7 @@ export function PlanningPage() {
         title="Supprimer ce créneau ?"
         description={
           toDelete
-            ? `Le créneau du ${new Date(`${toDelete.date}T00:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} de ${personName(toDelete.user)} sera retiré du planning.`
+            ? `Le créneau du ${formatDay(toDelete.date, { weekday: "long", day: "numeric", month: "long" })} de ${personName(toDelete.user)} sera retiré du planning.`
             : ""
         }
         confirmLabel="Supprimer"
@@ -784,7 +792,7 @@ export function PlanningPage() {
 
 /** What the confirmation says about the day concerned. */
 function remoteText({ kind, slot }: RemoteAction) {
-  const day = new Date(`${slot.date}T00:00:00`).toLocaleDateString("fr-FR", {
+  const day = formatDay(slot.date, {
     weekday: "long",
     day: "numeric",
     month: "long",

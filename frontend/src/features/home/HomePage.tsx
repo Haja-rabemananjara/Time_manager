@@ -13,27 +13,28 @@ import { RecentHistory } from "@/features/dashboard/components/RecentHistory";
 import { StatTile } from "@/features/dashboard/components/StatTile";
 import { WeekHoursChart } from "@/features/dashboard/components/WeekHoursChart";
 import { getEmployeeDashboard } from "@/features/dashboard/dashboard-data";
-import { formatMinutes, isoWeek } from "@/features/dashboard/format";
+import { formatMinutes } from "@/features/dashboard/format";
+import { formatDay, isoWeek, today as dayOf } from "@/lib/day";
 import { useClock } from "../dashboard/hooks/use-clock";
 
 /** Employee dashboard: today's clock, key figures, the week and recent history. */
 export function HomePage() {
   const now = useNow(10_000);
   const { state } = useMe();
-  const today = now.toDateString();
+  const today = dayOf(now);
   // Recomputed once a day, not every time the clock ticks.
-  const data = useMemo(() => getEmployeeDashboard(new Date(today)), [today]);
+  const data = useMemo(() => getEmployeeDashboard(today), [today]);
 
   const hour = now.getHours();
   const greeting = hour >= 18 || hour < 5 ? "Bonsoir" : "Bonjour";
   const firstName = state.status === "ready" ? state.me.first_name : "";
-  const date = now.toLocaleDateString("fr-FR", {
+  const date = formatDay(today, {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
   });
-  const week = isoWeek(now);
+  const week = isoWeek(today);
   const { state: clockState, pending, clockIn, clockOut } = useClock();
   const openClock = clockState.status === "ready" ? clockState.openClock : null;
 

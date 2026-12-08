@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { demoDashboard, emptyDashboard } from "./dashboard-data";
 
-const wednesday = new Date(2026, 9, 14, 15, 0);
+const wednesday = "2026-10-14";
 
 describe("dashboard data", () => {
   it("starts empty until the clocks API exists", () => {
@@ -23,5 +23,6 @@ describe("dashboard data", () => {
       false,
     ]);
     expect(data.weekMinutes).toBe(486 + 468 + 498);
+    expect(data.clockedInAt).toBe("2026-10-14T06:32:00.000Z");
   });
 });

@@ -1,6 +1,7 @@
+import { dayOf, formatDay } from "@/lib/day";
 import { cn } from "@/lib/utils";
 
-import { formatMinutes, toDateKey } from "../format";
+import { formatMinutes } from "../format";
 import type { DayHours } from "../types";
 
 const DAILY_TARGET = 7 * 60;
@@ -9,7 +10,7 @@ type WeekHoursChartProps = { week: DayHours[]; now: Date };
 
 /** Hours worked each day of the week, as simple vertical bars. */
 export function WeekHoursChart({ week, now }: WeekHoursChartProps) {
-  const todayKey = toDateKey(now);
+  const todayKey = dayOf(now);
   const max = Math.max(DAILY_TARGET * 1.3, ...week.map((day) => day.minutes));
 
   return (
@@ -18,8 +19,7 @@ export function WeekHoursChart({ week, now }: WeekHoursChartProps) {
       aria-label="Heures par jour"
     >
       {week.map((day) => {
-        const date = new Date(`${day.date}T00:00:00`);
-        const label = date.toLocaleDateString("fr-FR", { weekday: "short" });
+        const label = formatDay(day.date, { weekday: "short" });
         const isToday = day.date === todayKey;
         const height =
           day.minutes === 0 ? 0 : Math.max((day.minutes / max) * 100, 4);

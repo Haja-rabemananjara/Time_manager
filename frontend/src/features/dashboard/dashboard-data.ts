@@ -1,4 +1,6 @@
-import { toDateKey, workWeek } from "./format";
+import { instantAt, today as currentDay, weekday, type Day } from "@/lib/day";
+
+import { workWeek } from "./format";
 import type { EmployeeDashboard } from "./types";
 
 /**
@@ -8,13 +10,15 @@ import type { EmployeeDashboard } from "./types";
  * Set VITE_DEMO_DATA=true to display sample values instead (demos, screenshots).
  * When the API is ready, replace getEmployeeDashboard with an apiFetch call.
  */
-export function getEmployeeDashboard(now = new Date()): EmployeeDashboard {
+export function getEmployeeDashboard(
+  today: Day = currentDay(),
+): EmployeeDashboard {
   return import.meta.env.VITE_DEMO_DATA === "true"
-    ? demoDashboard(now)
-    : emptyDashboard(now);
+    ? demoDashboard(today)
+    : emptyDashboard(today);
 }
 
-export function emptyDashboard(now: Date): EmployeeDashboard {
+export function emptyDashboard(today: Day): EmployeeDashboard {
   return {
     clockedInAt: null,
     breakLabel: null,
@@ -23,29 +27,23 @@ export function emptyDashboard(now: Date): EmployeeDashboard {
     punctualityRate: null,
     lateCount: 0,
     overtimeMinutes: 0,
-    week: workWeek(now).map((day) => ({ date: toDateKey(day), minutes: 0 })),
+    week: workWeek(today).map((date) => ({ date, minutes: 0 })),
     history: [],
   };
 }
 
-function at(day: Date, hours: number, minutes: number): string {
-  const value = new Date(day);
-  value.setHours(hours, minutes, 0, 0);
-  return value.toISOString();
-}
-
-export function demoDashboard(now: Date): EmployeeDashboard {
-  const days = workWeek(now);
-  const todayIndex = Math.min((now.getDay() + 6) % 7, 4);
+export function demoDashboard(today: Day): EmployeeDashboard {
+  const days = workWeek(today);
+  const todayIndex = Math.min(weekday(today), 4);
   const sample = [486, 468, 498, 480, 392];
   const week = days.map((day, index) => ({
-    date: toDateKey(day),
+    date: day,
     minutes: index <= todayIndex ? sample[index] : 0,
   }));
-  const today = days[todayIndex];
+  const shown = days[todayIndex];
   const yesterday = days[Math.max(todayIndex - 1, 0)];
   return {
-    clockedInAt: at(today, 8, 32),
+    clockedInAt: instantAt(shown, "08:32"),
     breakLabel: "12:00 - 13:00",
     todayMinutes: sample[todayIndex],
     weekMinutes: week.reduce((sum, day) => sum + day.minutes, 0),
@@ -54,9 +52,9 @@ export function demoDashboard(now: Date): EmployeeDashboard {
     overtimeMinutes: 255,
     week,
     history: [
-      { type: "in", at: at(today, 8, 32) },
-      { type: "out", at: at(yesterday, 18, 5) },
-      { type: "in", at: at(yesterday, 8, 28) },
+      { type: "in", at: instantAt(shown, "08:32") },
+      { type: "out", at: instantAt(yesterday, "18:05") },
+      { type: "in", at: instantAt(yesterday, "08:28") },
     ],
   };
 }

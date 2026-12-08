@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/features/auth/token-storage";
-import { toDateKey } from "@/features/dashboard/format";
+import { addMonths, today as currentDay } from "@/lib/day";
 import { cn } from "@/lib/utils";
 
 import { downloadExport, type ExportFormat } from "./api";
@@ -157,12 +157,11 @@ export function ReportsPage() {
   const target =
     chosenTarget ?? (teams.length > 0 ? `team:${teams[0].id}` : SELF);
 
-  const { from, to } = periodRange(period, new Date(), offset);
+  const today = currentDay();
+  const { from, to } = periodRange(period, today, offset);
   const customOffset = compareOffset ?? offset + 1;
   const compareRange =
-    compare === "custom"
-      ? periodRange(period, new Date(), customOffset)
-      : undefined;
+    compare === "custom" ? periodRange(period, today, customOffset) : undefined;
   const comparison = compareRange
     ? {
         short: periodLabel(period, compareRange.from),
@@ -178,7 +177,6 @@ export function ReportsPage() {
     compare,
     compareRange,
   );
-  const today = toDateKey(new Date());
   const [teamFilter, setTeamFilter] = useState(ALL);
   const breakdown = useTeamBreakdown(teams, from, to);
   const arrivals = useArrivals(
@@ -220,10 +218,7 @@ export function ReportsPage() {
   }, [breakdown.state, teamFilter, from, to, today]);
 
   // Twelve months ending with the period shown, for the "12 mois" view.
-  const historyEnd = new Date(`${to}T00:00:00`);
-  const historyFrom = toDateKey(
-    new Date(historyEnd.getFullYear(), historyEnd.getMonth() - 11, 1),
-  );
+  const historyFrom = addMonths(to, -11);
   const history = useKpiHistory(
     historyFrom,
     to,
@@ -408,7 +403,7 @@ export function ReportsPage() {
                     >
                       {periodLabel(
                         period,
-                        periodRange(period, new Date(), past).from,
+                        periodRange(period, today, past).from,
                       )}
                     </SelectItem>
                   );

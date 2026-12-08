@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { apiFetch } from "@/lib/api-client";
+import { formatDay } from "@/lib/day";
 
 type Contract = {
   id: string;
@@ -15,11 +16,7 @@ type State =
   | { status: "ready"; contract: Contract | null };
 
 const formatDate = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  formatDay(iso, { day: "numeric", month: "long", year: "numeric" });
 
 /** Current work contract of the signed-in user, read only (GET /v1/contracts/). */
 export function ContractSection({ userId }: { userId: string }) {

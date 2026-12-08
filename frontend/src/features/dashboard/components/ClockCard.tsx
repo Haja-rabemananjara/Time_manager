@@ -14,9 +14,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { formatTime } from "@/lib/day";
 
 import type { WorkMode } from "../hooks/use-clock";
-import { formatMinutes, formatTime } from "../format";
+import { formatMinutes } from "../format";
 
 type ClockCardProps = {
   now: Date;

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { formatMinutes } from "@/features/dashboard/format";
+import { formatDay } from "@/lib/day";
 import { cn } from "@/lib/utils";
 
 import { KIND_STYLES } from "../kinds";
@@ -45,7 +46,7 @@ export function SlotDetail({
   onClose,
   actions,
 }: SlotDetailProps) {
-  const day = new Date(`${slot.date}T00:00:00`);
+  const day = slot.date;
   const person =
     people.find((entry) => entry.id === slot.user.id) ??
     ({ ...slot.user, role: "employee" } as Person);
@@ -57,7 +58,7 @@ export function SlotDetail({
       slotsOn(slots, day, entry.id).length === 0 &&
       !absenceOn(absences, day, entry.id),
   );
-  const dateLabel = day.toLocaleDateString("fr-FR", {
+  const dateLabel = formatDay(day, {
     weekday: "long",
     day: "numeric",
     month: "long",

@@ -1,6 +1,6 @@
 import { PlusIcon } from "lucide-react";
 
-import { toDateKey } from "@/features/dashboard/format";
+import type { Day } from "@/lib/day";
 import { cn } from "@/lib/utils";
 
 import type { Absence, Schedule } from "../types";
@@ -9,16 +9,16 @@ import type { Viewer } from "../labels";
 import { AbsenceChip, SlotChip } from "./SlotChip";
 
 type PersonalWeekProps = {
-  days: Date[];
-  today: Date;
+  days: Day[];
+  today: Day;
   slots: Schedule[];
   absences: Absence[];
   viewer: Viewer;
   /** Given only when the viewer may plan this person (an admin for himself). */
-  onAdd?: (day: Date) => void;
+  onAdd?: (day: Day) => void;
   onEdit?: (slot: Schedule) => void;
   /** Days that get the add button; every day by default. */
-  canAdd?: (day: Date) => boolean;
+  canAdd?: (day: Day) => boolean;
   /** Text of the add button, "Ajouter" by default. */
   addLabel?: string;
   /** Spoken name of the add button, completed with the day. */
@@ -38,8 +38,6 @@ export function PersonalWeek({
   addLabel = "Ajouter",
   addAriaLabel = "Ajouter un créneau le",
 }: PersonalWeekProps) {
-  const todayKey = toDateKey(today);
-
   return (
     <ol
       aria-label="Semaine jour par jour"
@@ -47,7 +45,7 @@ export function PersonalWeek({
     >
       {days.map((day) => {
         const labels = dayLabels(day);
-        const isToday = toDateKey(day) === todayKey;
+        const isToday = day === today;
         const daySlots = slotsOn(slots, day);
         const absence = absenceOn(absences, day);
         const isEmpty = daySlots.length === 0 && !absence;
@@ -55,7 +53,7 @@ export function PersonalWeek({
 
         return (
           <li
-            key={day.toISOString()}
+            key={day}
             aria-current={isToday ? "date" : undefined}
             className={cn(
               "group flex gap-4 p-3 md:min-h-64 md:flex-col md:gap-3",
