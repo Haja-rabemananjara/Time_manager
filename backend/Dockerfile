@@ -13,7 +13,7 @@ RUN python -m venv /opt/venv
 WORKDIR /build
 COPY requirements/ requirements/
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --no-compile -r requirements/prod.txt
+    pip install --no-compile --only-binary :all: -r requirements/prod.txt
 
 # --- dev ---
 FROM builder AS dev
@@ -22,7 +22,7 @@ ENV PYTHONUNBUFFERED=1 \
     DJANGO_SETTINGS_MODULE=config.settings.dev
 
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --no-compile -r requirements/dev.txt
+    pip install --no-compile --only-binary :all: -r requirements/dev.txt
 
 WORKDIR /app
 EXPOSE 8000
