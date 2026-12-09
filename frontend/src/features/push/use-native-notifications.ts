@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import { apiFetch } from "@/lib/api-client";
@@ -18,6 +19,7 @@ type Item = {
  */
 export function useNativeNotifications(enabled: boolean) {
   const seen = useRef<Set<string> | null>(null);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (
@@ -45,10 +47,12 @@ export function useNativeNotifications(enabled: boolean) {
           seen.current = new Set(items.map((item) => String(item.id)));
           return;
         }
+        let fresh = false;
         for (const item of items) {
           const id = String(item.id);
           if (seen.current.has(id)) continue;
           seen.current.add(id);
+          fresh = true;
           const notification = new Notification(item.title ?? "Time Manager", {
             body: item.message ?? item.body ?? "",
             tag: id,
@@ -57,6 +61,13 @@ export function useNativeNotifications(enabled: boolean) {
             window.focus();
             notification.close();
           };
+        }
+        // Refresh the bell right away instead of waiting for its own timer.
+        if (fresh) {
+          void queryClient.invalidateQueries({
+            predicate: (query) =>
+              JSON.stringify(query.queryKey).toLowerCase().includes("notification"),
+          });
         }
       } catch {
         // Network hiccup: try again at the next tick.
@@ -69,5 +80,5 @@ export function useNativeNotifications(enabled: boolean) {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [enabled]);
+  }, [enabled, queryClient]);
 }
