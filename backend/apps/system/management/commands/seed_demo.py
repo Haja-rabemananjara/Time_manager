@@ -5,6 +5,13 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.system import demo_data
 
+# Second barrier, independent of DEBUG: the seed must not reach a database
+# that is not the local one. It catches the ordinary accident, an .env still
+# pointing at a shared or remote server, which --reset would then empty. It is
+# not a protection against production, where DEBUG is already False.
+# "db" is the compose service name of the development database.
+LOCAL_DB_HOSTS = ("", "localhost", "127.0.0.1", "db")
+
 
 class Command(BaseCommand):
     """
@@ -30,6 +37,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if not settings.DEBUG:
             raise CommandError("Refusé : seed_demo ne tourne qu'en développement (DEBUG=True).")
+        host = settings.DATABASES["default"].get("HOST", "")
+        if host not in LOCAL_DB_HOSTS:
+            raise CommandError(f"Refusé : seed_demo ne vise pas une base distante ('{host}').")
         if options["users"] < 2:
             raise CommandError("Il faut au moins 2 comptes (un admin et un employé).")
         if options["reset"]:

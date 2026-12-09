@@ -1,5 +1,6 @@
 from datetime import timedelta
 from io import StringIO
+from unittest.mock import patch
 
 import pytest
 from django.core.management import CommandError, call_command
@@ -271,6 +272,16 @@ def test_reset_purges_the_audit_lines_of_the_demo_accounts():
 def test_refused_outside_development(settings):
     settings.DEBUG = False
     with pytest.raises(CommandError, match="développement"):
+        seed()
+    assert not demo_data.demo_users().exists()
+
+
+def test_a_database_on_another_host_is_refused(settings):
+    """DEBUG ne couvre pas un .env resté branché sur une base partagée."""
+    with (
+        patch.dict(settings.DATABASES["default"], {"HOST": "pgbouncer"}),
+        pytest.raises(CommandError, match="base distante"),
+    ):
         seed()
     assert not demo_data.demo_users().exists()
 
