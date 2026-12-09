@@ -1,0 +1,73 @@
+import { useEffect, useRef } from "react";
+
+import { apiFetch } from "@/lib/api-client";
+
+const POLL_MS = 4_000;
+
+type Item = {
+  id: string | number;
+  title?: string;
+  message?: string;
+  body?: string;
+};
+
+/**
+ * Shows an operating-system notification for each new unread notification,
+ * while the app is open. It polls the API itself, so it does not depend on
+ * the browser's push service.
+ */
+export function useNativeNotifications(enabled: boolean) {
+  const seen = useRef<Set<string> | null>(null);
+
+  useEffect(() => {
+    if (
+      !enabled ||
+      typeof Notification === "undefined" ||
+      Notification.permission !== "granted"
+    ) {
+      return;
+    }
+    let cancelled = false;
+
+    async function poll() {
+      try {
+        const response = await apiFetch(
+          "/v1/notifications?unread=true&page_size=20",
+        );
+        if (!response.ok || cancelled) return;
+        const data = (await response.json()) as
+          | Item[]
+          | { results?: Item[] };
+        const items = Array.isArray(data) ? data : (data.results ?? []);
+
+        // First pass only records what is already there: no burst of old alerts.
+        if (seen.current === null) {
+          seen.current = new Set(items.map((item) => String(item.id)));
+          return;
+        }
+        for (const item of items) {
+          const id = String(item.id);
+          if (seen.current.has(id)) continue;
+          seen.current.add(id);
+          const notification = new Notification(item.title ?? "Time Manager", {
+            body: item.message ?? item.body ?? "",
+            tag: id,
+          });
+          notification.onclick = () => {
+            window.focus();
+            notification.close();
+          };
+        }
+      } catch {
+        // Network hiccup: try again at the next tick.
+      }
+    }
+
+    void poll();
+    const timer = setInterval(poll, POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [enabled]);
+}
