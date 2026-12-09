@@ -7,6 +7,7 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getCurrentUser } from "@/features/auth/token-storage";
@@ -15,15 +16,39 @@ import { AppSidebar } from "./AppSidebar";
 import { AppTopbar } from "./AppTopbar";
 import { titleForPath } from "./nav-config";
 
-/** Shown while a page's own code is still downloading. */
-function PageLoading() {
+const wave = (index: number) => ({ animationDelay: `${index * 0.15}s` });
+
+/**
+ * Shown while a page's own code is still downloading. The real page title is
+ * already visible; only what is still loading is grey.
+ */
+function PageLoading({ title }: { title?: string }) {
   return (
     <div
       role="status"
       aria-live="polite"
-      className="py-16 text-center text-sm text-muted-foreground"
+      aria-busy="true"
+      className="mx-auto max-w-6xl"
     >
-      Chargement de la page…
+      <span className="sr-only">Chargement de la page…</span>
+      <div aria-hidden>
+        <div className="mb-6 space-y-2">
+          {title && (
+            <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+          )}
+          <Skeleton className="h-4 w-48" style={wave(0)} />
+        </div>
+        <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton
+              key={index}
+              className="h-24 rounded-xl"
+              style={wave(index + 1)}
+            />
+          ))}
+        </div>
+        <Skeleton className="h-80 rounded-xl" style={wave(5)} />
+      </div>
     </div>
   );
 }
@@ -64,7 +89,7 @@ export function AppLayout() {
             onOpenMenu={() => setMenuOpen(true)}
           />
           <main className="flex-1 p-4 sm:p-7">
-            <Suspense fallback={<PageLoading />}>
+            <Suspense fallback={<PageLoading title={titleForPath(pathname)} />}>
               <Outlet />
             </Suspense>
           </main>
