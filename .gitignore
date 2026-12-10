@@ -51,3 +51,7 @@ frontend/test-results/
 
 frontend/playwright-report/
 frontend/test-results/
+
+backup-*.sql
+
+backup-*.sql

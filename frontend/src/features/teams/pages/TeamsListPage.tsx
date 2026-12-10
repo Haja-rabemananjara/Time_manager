@@ -167,10 +167,11 @@ export default function TeamsListPage({
         <>
           <StatStrip stats={stats} />
 
-          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_420px]">
+          {/* Grand écran : hauteur fixe, chaque colonne défile seule. */}
+          <div className="grid grid-cols-1 items-start gap-4 lg:h-[calc(100dvh-7rem)] lg:min-h-[36rem] lg:grid-cols-[minmax(0,1fr)_420px] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch">
             <section
               aria-label="Liste des équipes"
-              className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-soft"
+              className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-soft lg:flex lg:min-h-0 lg:flex-col"
             >
               <div className="flex gap-6 border-b border-border px-4">
                 {tabs.map((item) => (
@@ -223,61 +224,64 @@ export default function TeamsListPage({
                 <span className="text-right">Membres</span>
               </div>
 
-              <ul className="divide-y divide-border">
-                {rows.map((team) => {
-                  const active = team.id === selected?.id;
-                  const manager = team.manager
-                    ? personName(team.manager)
-                    : "Aucun manager";
-                  return (
-                    <li key={team.id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(team.id)}
-                        aria-pressed={active}
-                        className={cn(
-                          "flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-muted/50 sm:grid sm:grid-cols-[minmax(0,1fr)_11rem_5rem]",
-                          active && "bg-primary-soft hover:bg-primary-soft",
-                        )}
-                      >
-                        <span className="flex min-w-0 flex-1 items-center gap-3">
-                          <span
-                            aria-hidden
-                            className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground"
-                          >
-                            {teamInitials(team.name)}
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-medium">
-                              {team.name}
+              {/* Seule cette zone défile dans la colonne de gauche. */}
+              <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
+                <ul className="divide-y divide-border">
+                  {rows.map((team) => {
+                    const active = team.id === selected?.id;
+                    const manager = team.manager
+                      ? personName(team.manager)
+                      : "Aucun manager";
+                    return (
+                      <li key={team.id}>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedId(team.id)}
+                          aria-pressed={active}
+                          className={cn(
+                            "flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-muted/50 sm:grid sm:grid-cols-[minmax(0,1fr)_11rem_5rem]",
+                            active && "bg-primary-soft hover:bg-primary-soft",
+                          )}
+                        >
+                          <span className="flex min-w-0 flex-1 items-center gap-3">
+                            <span
+                              aria-hidden
+                              className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-semibold text-primary-foreground"
+                            >
+                              {teamInitials(team.name)}
                             </span>
-                            <span className="block truncate text-xs text-muted-foreground">
-                              <span className="sm:hidden">{manager}</span>
-                              <span className="hidden sm:inline">
-                                {team.description}
+                            <span className="min-w-0">
+                              <span className="block truncate text-sm font-medium">
+                                {team.name}
+                              </span>
+                              <span className="block truncate text-xs text-muted-foreground">
+                                <span className="sm:hidden">{manager}</span>
+                                <span className="hidden sm:inline">
+                                  {team.description}
+                                </span>
                               </span>
                             </span>
                           </span>
-                        </span>
-                        <span className="hidden truncate text-sm sm:block">
-                          {manager}
-                        </span>
-                        <span className="text-right text-sm tabular-nums">
-                          {team.member_count}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+                          <span className="hidden truncate text-sm sm:block">
+                            {manager}
+                          </span>
+                          <span className="text-right text-sm tabular-nums">
+                            {team.member_count}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
 
-              {visible.length === 0 && (
-                <p className="p-6 text-center text-sm text-muted-foreground">
-                  {query
-                    ? `Aucune équipe ne correspond à « ${query} ».`
-                    : "Aucune équipe dans cette liste."}
-                </p>
-              )}
+                {visible.length === 0 && (
+                  <p className="p-6 text-center text-sm text-muted-foreground">
+                    {query
+                      ? `Aucune équipe ne correspond à « ${query} ».`
+                      : "Aucune équipe dans cette liste."}
+                  </p>
+                )}
+              </div>
 
               {visible.length > 0 && (
                 <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 text-sm text-muted-foreground">
@@ -314,11 +318,13 @@ export default function TeamsListPage({
             </section>
 
             {selected && (
-              <TeamPanel
-                team={selected}
-                isAdmin={isAdmin}
-                onDeleted={() => setSelectedId(null)}
-              />
+              <div className="min-w-0 lg:flex lg:min-h-0 lg:flex-col">
+                <TeamPanel
+                  team={selected}
+                  isAdmin={isAdmin}
+                  onDeleted={() => setSelectedId(null)}
+                />
+              </div>
             )}
           </div>
         </>

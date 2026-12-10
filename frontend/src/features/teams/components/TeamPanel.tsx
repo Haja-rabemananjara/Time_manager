@@ -73,7 +73,7 @@ export function TeamPanel({ team, isAdmin, onDeleted }: Props) {
   return (
     <aside
       aria-label={`Équipe ${team.name}`}
-      className="min-w-0 rounded-xl border border-border bg-card p-5 shadow-soft sm:p-6 lg:sticky lg:top-6"
+      className="min-w-0 rounded-xl border border-border bg-card p-5 shadow-soft sm:p-6 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
     >
       <div className="flex items-start gap-3">
         <span
@@ -138,61 +138,64 @@ export function TeamPanel({ team, isAdmin, onDeleted }: Props) {
         />
       </div>
 
-      {members.isLoading && <Skeleton className="mt-4 h-40" />}
-      {members.isError && (
-        <p role="alert" className="mt-4 text-sm">
-          Les membres n'ont pas pu être chargés.
-        </p>
-      )}
-      {members.isSuccess && rows.length === 0 && (
-        <p className="mt-6 text-center text-sm text-muted-foreground">
-          Aucun membre pour le moment.
-        </p>
-      )}
+      {/* Seule cette zone défile : tout ce qui précède reste fixe. */}
+      <div className="mt-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
+        {members.isLoading && <Skeleton className="mt-2 h-40" />}
+        {members.isError && (
+          <p role="alert" className="mt-4 text-sm">
+            Les membres n'ont pas pu être chargés.
+          </p>
+        )}
+        {members.isSuccess && rows.length === 0 && (
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            Aucun membre pour le moment.
+          </p>
+        )}
 
-      <ul className="mt-2 divide-y divide-border">
-        {visible.map(({ user }) => {
-          const name = personName(user);
-          const hours = hoursOf(user.id);
-          return (
-            <li key={user.id} className="flex items-center gap-3 py-3">
-              <span
-                aria-hidden
-                className={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-                  avatarTone(user.id),
-                )}
-              >
-                {personInitials(user)}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2">
-                  <span className="truncate text-sm font-medium">{name}</span>
-                  {user.id === team.manager?.id && (
-                    <span className="shrink-0 rounded-md bg-foreground px-1.5 py-0.5 text-[11px] font-medium text-background">
-                      Manager
-                    </span>
+        <ul className="divide-y divide-border">
+          {visible.map(({ user }) => {
+            const name = personName(user);
+            const hours = hoursOf(user.id);
+            return (
+              <li key={user.id} className="flex items-center gap-3 py-3">
+                <span
+                  aria-hidden
+                  className={cn(
+                    "flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
+                    avatarTone(user.id),
                   )}
+                >
+                  {personInitials(user)}
                 </span>
-                <span className="block truncate text-xs text-muted-foreground">
-                  {hours !== undefined && `${formatHours(hours)} · `}
-                  {user.email}
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate text-sm font-medium">{name}</span>
+                    {user.id === team.manager?.id && (
+                      <span className="shrink-0 rounded-md bg-foreground px-1.5 py-0.5 text-[11px] font-medium text-background">
+                        Manager
+                      </span>
+                    )}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {hours !== undefined && `${formatHours(hours)} · `}
+                    {user.email}
+                  </span>
                 </span>
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="shrink-0 text-muted-foreground"
-                disabled={remove.isPending}
-                onClick={() => removeMember(user.id, name)}
-                aria-label={`Retirer ${name} de l'équipe`}
-              >
-                Retirer
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="shrink-0 text-muted-foreground"
+                  disabled={remove.isPending}
+                  onClick={() => removeMember(user.id, name)}
+                  aria-label={`Retirer ${name} de l'équipe`}
+                >
+                  Retirer
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
 
       {isAdmin && (
         <div className="mt-4 flex justify-end border-t border-border pt-4">

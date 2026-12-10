@@ -1,5 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { useContext, useEffect, useRef } from "react";
 
 import { apiFetch } from "@/lib/api-client";
 
@@ -19,7 +19,8 @@ type Item = {
  */
 export function useNativeNotifications(enabled: boolean) {
   const seen = useRef<Set<string> | null>(null);
-  const queryClient = useQueryClient();
+  // Optional on purpose: the toggle must also render without a provider.
+  const queryClient = useContext(QueryClientContext);
 
   useEffect(() => {
     if (
@@ -64,7 +65,7 @@ export function useNativeNotifications(enabled: boolean) {
         }
         // Refresh the bell right away instead of waiting for its own timer.
         if (fresh) {
-          void queryClient.invalidateQueries({
+          void queryClient?.invalidateQueries({
             predicate: (query) =>
               JSON.stringify(query.queryKey).toLowerCase().includes("notification"),
           });

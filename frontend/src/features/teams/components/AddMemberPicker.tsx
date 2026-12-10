@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -61,7 +62,16 @@ export function AddMemberPicker({ teamId, memberIds }: Props) {
           <CommandInput placeholder="Nom ou e-mail" />
           <CommandList>
             <CommandEmpty>
-              {users.isLoading ? "Chargement…" : "Personne à ajouter."}
+              {users.isLoading ? (
+                <div role="status" aria-busy="true" className="space-y-2 px-2 py-1">
+                  <span className="sr-only">Chargement en cours</span>
+                  <Skeleton aria-hidden className="h-6 w-full" />
+                  <Skeleton aria-hidden className="h-6 w-4/5" style={{ animationDelay: "0.15s" }} />
+                  <Skeleton aria-hidden className="h-6 w-3/5" style={{ animationDelay: "0.3s" }} />
+                </div>
+              ) : (
+                "Personne à ajouter."
+              )}
             </CommandEmpty>
             <CommandGroup>
               {candidates.map((user) => (
