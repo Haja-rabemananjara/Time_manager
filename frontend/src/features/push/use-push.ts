@@ -61,9 +61,7 @@ async function currentSubscription(): Promise<PushSubscription | null> {
 
 export function usePush() {
   const [status, setStatus] = useState<PushStatus>(initialStatus);
-  const [mode, setMode] = useState<PushMode>(
-    readPageMode() ? "page" : "push",
-  );
+  const [mode, setMode] = useState<PushMode>(readPageMode() ? "page" : "push");
   const [isPending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

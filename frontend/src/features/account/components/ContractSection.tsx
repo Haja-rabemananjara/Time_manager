@@ -64,10 +64,20 @@ export function ContractSection({ userId }: { userId: string }) {
 
       {state.status === "loading" && (
         <div className="mt-5 space-y-3" aria-busy="true">
-          <span className="sr-only" role="status">Chargement du contrat</span>
+          <span className="sr-only" role="status">
+            Chargement du contrat
+          </span>
           <Skeleton aria-hidden className="h-5 w-48" />
-          <Skeleton aria-hidden className="h-5 w-64" style={{ animationDelay: "0.15s" }} />
-          <Skeleton aria-hidden className="h-5 w-40" style={{ animationDelay: "0.3s" }} />
+          <Skeleton
+            aria-hidden
+            className="h-5 w-64"
+            style={{ animationDelay: "0.15s" }}
+          />
+          <Skeleton
+            aria-hidden
+            className="h-5 w-40"
+            style={{ animationDelay: "0.3s" }}
+          />
         </div>
       )}
 

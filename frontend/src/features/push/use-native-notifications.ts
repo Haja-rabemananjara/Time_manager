@@ -38,9 +38,7 @@ export function useNativeNotifications(enabled: boolean) {
           "/v1/notifications?unread=true&page_size=20",
         );
         if (!response.ok || cancelled) return;
-        const data = (await response.json()) as
-          | Item[]
-          | { results?: Item[] };
+        const data = (await response.json()) as Item[] | { results?: Item[] };
         const items = Array.isArray(data) ? data : (data.results ?? []);
 
         // First pass only records what is already there: no burst of old alerts.
@@ -67,7 +65,9 @@ export function useNativeNotifications(enabled: boolean) {
         if (fresh) {
           void queryClient?.invalidateQueries({
             predicate: (query) =>
-              JSON.stringify(query.queryKey).toLowerCase().includes("notification"),
+              JSON.stringify(query.queryKey)
+                .toLowerCase()
+                .includes("notification"),
           });
         }
       } catch {

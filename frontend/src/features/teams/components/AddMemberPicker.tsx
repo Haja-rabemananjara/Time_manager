@@ -63,11 +63,23 @@ export function AddMemberPicker({ teamId, memberIds }: Props) {
           <CommandList>
             <CommandEmpty>
               {users.isLoading ? (
-                <div role="status" aria-busy="true" className="space-y-2 px-2 py-1">
+                <div
+                  role="status"
+                  aria-busy="true"
+                  className="space-y-2 px-2 py-1"
+                >
                   <span className="sr-only">Chargement en cours</span>
                   <Skeleton aria-hidden className="h-6 w-full" />
-                  <Skeleton aria-hidden className="h-6 w-4/5" style={{ animationDelay: "0.15s" }} />
-                  <Skeleton aria-hidden className="h-6 w-3/5" style={{ animationDelay: "0.3s" }} />
+                  <Skeleton
+                    aria-hidden
+                    className="h-6 w-4/5"
+                    style={{ animationDelay: "0.15s" }}
+                  />
+                  <Skeleton
+                    aria-hidden
+                    className="h-6 w-3/5"
+                    style={{ animationDelay: "0.3s" }}
+                  />
                 </div>
               ) : (
                 "Personne à ajouter."
