@@ -173,8 +173,8 @@ export function UsersPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mx-auto max-w-6xl lg:flex lg:h-[calc(100dvh-7rem)] lg:min-h-[40rem] lg:flex-col">
+      <header className="mb-6 flex shrink-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm text-muted-foreground">
             Gestion des accès et des équipes
@@ -194,8 +194,9 @@ export function UsersPage() {
         </Button>
       </header>
 
+      {/* Zone bleue n°1 : les 4 cartes, toujours visibles. */}
       {counts && (
-        <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="mb-6 grid shrink-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <StatTile label="Utilisateurs" value={counts.total} />
           <StatTile label="Actifs" value={counts.active} />
           <StatTile label="Comptes désactivés" value={counts.inactive} />
@@ -203,8 +204,9 @@ export function UsersPage() {
         </div>
       )}
 
-      <section className="rounded-xl border border-border bg-card shadow-soft">
-        <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center">
+      <section className="rounded-xl border border-border bg-card shadow-soft lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+        {/* Zone bleue n°2 : recherche et filtres, toujours visibles. */}
+        <div className="flex shrink-0 flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center">
           <div className="relative w-full lg:max-w-xs">
             <SearchIcon
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -256,179 +258,184 @@ export function UsersPage() {
           )}
         </div>
 
-        {state.status === "loading" && (
-          <div
-            className="space-y-3 p-4"
-            aria-busy="true"
-            aria-label="Chargement"
-          >
-            {Array.from({ length: 5 }, (_, index) => (
-              <Skeleton key={index} className="h-10 w-full" />
-            ))}
-          </div>
-        )}
-
-        {state.status === "error" && (
-          <div className="flex flex-col items-center px-6 py-14 text-center">
-            <span className="flex size-10 items-center justify-center rounded-full bg-danger-soft text-danger">
-              <UserXIcon className="size-5" aria-hidden />
-            </span>
-            <p className="mt-3 font-medium">
-              La liste n'a pas pu être chargée.
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Vérifiez votre connexion, puis réessayez.
-            </p>
-            <Button variant="outline" className="mt-4" onClick={reload}>
-              <RefreshCwIcon aria-hidden />
-              Réessayer
-            </Button>
-          </div>
-        )}
-
-        {state.status === "ready" && users.length === 0 && (
-          <div className="flex flex-col items-center px-6 py-14 text-center">
-            <span className="flex size-10 items-center justify-center rounded-full bg-primary-soft text-primary">
-              <UsersIcon className="size-5" aria-hidden />
-            </span>
-            <p className="mt-3 font-medium">
-              {isFiltered
-                ? "Aucun résultat"
-                : "Aucun utilisateur pour l'instant"}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {isFiltered
-                ? "Essayez un autre nom, une autre adresse e-mail ou un autre rôle."
-                : "Ajoutez un premier collaborateur pour commencer."}
-            </p>
-            {!isFiltered && (
-              <Button className="mt-4" onClick={openCreate}>
-                <PlusIcon aria-hidden />
-                Ajouter un utilisateur
-              </Button>
-            )}
-          </div>
-        )}
-
-        {state.status === "ready" && users.length > 0 && (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <SortableHead
-                  label="Nom"
-                  column="last_name"
-                  sort={sort}
-                  onSort={changeSort}
-                  className="pl-4"
-                />
-                <SortableHead
-                  label="Rôle"
-                  column="role"
-                  sort={sort}
-                  onSort={changeSort}
-                  className="hidden md:table-cell"
-                />
-                <SortableHead
-                  label="Département"
-                  column="pole"
-                  sort={sort}
-                  onSort={changeSort}
-                  className="hidden lg:table-cell"
-                />
-                <SortableHead
-                  label="Statut"
-                  column="is_active"
-                  sort={sort}
-                  onSort={changeSort}
-                />
-                <TableHead className="w-12 pr-4">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {users.map((user) => (
-                <TableRow key={user.id} className="hover:bg-surface-alt">
-                  <TableCell className="pl-4">
-                    <div className="flex items-center gap-3">
-                      <span
-                        aria-hidden
-                        className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-muted sm:flex text-xs font-semibold text-muted-foreground"
-                      >
-                        {userInitials(user)}
-                      </span>
-                      <div className="max-w-[11rem] min-w-0 sm:max-w-none">
-                        <p className="truncate font-medium">{fullName(user)}</p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {user.email}
-                        </p>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="hidden text-muted-foreground md:table-cell">
-                    {ROLE_LABELS[user.role]}
-                  </TableCell>
-                  <TableCell className="hidden text-muted-foreground lg:table-cell">
-                    {user.pole ? POLE_LABELS[user.pole] : "Aucun"}
-                  </TableCell>
-                  <TableCell>
-                    {user.is_active ? (
-                      <Badge className="bg-success-soft text-success">
-                        Actif
-                      </Badge>
-                    ) : (
-                      <Badge
-                        variant="outline"
-                        className="text-muted-foreground"
-                      >
-                        Désactivé
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="pr-4 text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Actions pour ${fullName(user)}`}
-                        >
-                          <MoreHorizontalIcon aria-hidden />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-48">
-                        <DropdownMenuItem onSelect={() => openEdit(user)}>
-                          <PencilIcon aria-hidden />
-                          Modifier
-                        </DropdownMenuItem>
-                        {isAdmin && user.id !== actor?.user_id && (
-                          <DropdownMenuItem
-                            onSelect={() => setToToggle(user)}
-                            className={
-                              user.is_active ? "text-danger" : undefined
-                            }
-                          >
-                            {user.is_active ? (
-                              <UserXIcon aria-hidden />
-                            ) : (
-                              <UserCheckIcon aria-hidden />
-                            )}
-                            {user.is_active ? "Désactiver" : "Réactiver"}
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
+        {/* Seule cette zone défile ; les titres de colonnes restent collés en haut. */}
+        <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:[&>div]:overflow-visible">
+          {state.status === "loading" && (
+            <div
+              className="space-y-3 p-4"
+              aria-busy="true"
+              aria-label="Chargement"
+            >
+              {Array.from({ length: 5 }, (_, index) => (
+                <Skeleton key={index} className="h-10 w-full" />
               ))}
-            </TableBody>
-          </Table>
-        )}
+            </div>
+          )}
+
+          {state.status === "error" && (
+            <div className="flex flex-col items-center px-6 py-14 text-center">
+              <span className="flex size-10 items-center justify-center rounded-full bg-danger-soft text-danger">
+                <UserXIcon className="size-5" aria-hidden />
+              </span>
+              <p className="mt-3 font-medium">
+                La liste n'a pas pu être chargée.
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Vérifiez votre connexion, puis réessayez.
+              </p>
+              <Button variant="outline" className="mt-4" onClick={reload}>
+                <RefreshCwIcon aria-hidden />
+                Réessayer
+              </Button>
+            </div>
+          )}
+
+          {state.status === "ready" && users.length === 0 && (
+            <div className="flex flex-col items-center px-6 py-14 text-center">
+              <span className="flex size-10 items-center justify-center rounded-full bg-primary-soft text-primary">
+                <UsersIcon className="size-5" aria-hidden />
+              </span>
+              <p className="mt-3 font-medium">
+                {isFiltered
+                  ? "Aucun résultat"
+                  : "Aucun utilisateur pour l'instant"}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {isFiltered
+                  ? "Essayez un autre nom, une autre adresse e-mail ou un autre rôle."
+                  : "Ajoutez un premier collaborateur pour commencer."}
+              </p>
+              {!isFiltered && (
+                <Button className="mt-4" onClick={openCreate}>
+                  <PlusIcon aria-hidden />
+                  Ajouter un utilisateur
+                </Button>
+              )}
+            </div>
+          )}
+
+          {state.status === "ready" && users.length > 0 && (
+            <Table>
+              <TableHeader className="sticky top-0 z-10 bg-card">
+                <TableRow>
+                  <SortableHead
+                    label="Nom"
+                    column="last_name"
+                    sort={sort}
+                    onSort={changeSort}
+                    className="pl-4"
+                  />
+                  <SortableHead
+                    label="Rôle"
+                    column="role"
+                    sort={sort}
+                    onSort={changeSort}
+                    className="hidden md:table-cell"
+                  />
+                  <SortableHead
+                    label="Département"
+                    column="pole"
+                    sort={sort}
+                    onSort={changeSort}
+                    className="hidden lg:table-cell"
+                  />
+                  <SortableHead
+                    label="Statut"
+                    column="is_active"
+                    sort={sort}
+                    onSort={changeSort}
+                  />
+                  <TableHead className="w-12 pr-4">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {users.map((user) => (
+                  <TableRow key={user.id} className="hover:bg-surface-alt">
+                    <TableCell className="pl-4">
+                      <div className="flex items-center gap-3">
+                        <span
+                          aria-hidden
+                          className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-muted sm:flex text-xs font-semibold text-muted-foreground"
+                        >
+                          {userInitials(user)}
+                        </span>
+                        <div className="max-w-[11rem] min-w-0 sm:max-w-none">
+                          <p className="truncate font-medium">
+                            {fullName(user)}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {user.email}
+                          </p>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden text-muted-foreground md:table-cell">
+                      {ROLE_LABELS[user.role]}
+                    </TableCell>
+                    <TableCell className="hidden text-muted-foreground lg:table-cell">
+                      {user.pole ? POLE_LABELS[user.pole] : "Aucun"}
+                    </TableCell>
+                    <TableCell>
+                      {user.is_active ? (
+                        <Badge className="bg-success-soft text-success">
+                          Actif
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="text-muted-foreground"
+                        >
+                          Désactivé
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="pr-4 text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Actions pour ${fullName(user)}`}
+                          >
+                            <MoreHorizontalIcon aria-hidden />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                          <DropdownMenuItem onSelect={() => openEdit(user)}>
+                            <PencilIcon aria-hidden />
+                            Modifier
+                          </DropdownMenuItem>
+                          {isAdmin && user.id !== actor?.user_id && (
+                            <DropdownMenuItem
+                              onSelect={() => setToToggle(user)}
+                              className={
+                                user.is_active ? "text-danger" : undefined
+                              }
+                            >
+                              {user.is_active ? (
+                                <UserXIcon aria-hidden />
+                              ) : (
+                                <UserCheckIcon aria-hidden />
+                              )}
+                              {user.is_active ? "Désactiver" : "Réactiver"}
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </div>
 
         {state.status === "ready" && users.length > 0 && (
           <nav
             aria-label="Pagination"
-            className="flex items-center justify-end gap-2 border-t border-border p-3"
+            className="flex shrink-0 items-center justify-end gap-2 border-t border-border p-3"
           >
             <p className="mr-auto text-sm text-muted-foreground">
               {users.length} utilisateur{users.length > 1 ? "s" : ""} affiché

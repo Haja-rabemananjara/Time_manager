@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 
 import { apiFetch } from "@/lib/api-client";
@@ -62,9 +63,22 @@ export function ContractSection({ userId }: { userId: string }) {
       </div>
 
       {state.status === "loading" && (
-        <p className="mt-5 text-sm text-muted-foreground" aria-busy="true">
-          Chargement du contrat…
-        </p>
+        <div className="mt-5 space-y-3" aria-busy="true">
+          <span className="sr-only" role="status">
+            Chargement du contrat
+          </span>
+          <Skeleton aria-hidden className="h-5 w-48" />
+          <Skeleton
+            aria-hidden
+            className="h-5 w-64"
+            style={{ animationDelay: "0.15s" }}
+          />
+          <Skeleton
+            aria-hidden
+            className="h-5 w-40"
+            style={{ animationDelay: "0.3s" }}
+          />
+        </div>
       )}
 
       {state.status === "error" && (
