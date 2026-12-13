@@ -2,10 +2,14 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
+import { useNativeNotifications } from "./use-native-notifications";
 import { usePush } from "./use-push";
 
 export function PushToggle() {
-  const { status, isPending, error, enable, disable } = usePush();
+  const { status, mode, isPending, error, enable, disable } = usePush();
+
+  // System notifications while the app is open (used when web push is unreachable).
+  useNativeNotifications(status === "subscribed" && mode === "page");
 
   if (status === "unsupported") {
     return (
@@ -21,7 +25,9 @@ export function PushToggle() {
   const help = denied
     ? "Les notifications sont bloquées. Autorisez-les dans les réglages de votre navigateur (icône à gauche de l'adresse), puis rechargez la page."
     : checked
-      ? "Activées sur cet appareil."
+      ? mode === "page"
+        ? "Activées tant que l'application est ouverte."
+        : "Activées sur cet appareil."
       : "Alertes actives même app fermée.";
 
   return (
