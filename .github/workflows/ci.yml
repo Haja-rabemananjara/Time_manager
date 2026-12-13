@@ -71,6 +71,8 @@ jobs:
       - run: pip install -r requirements/dev.txt
       - run: ruff check .
       - run: ruff format --check .
+      - name: App boundaries (import-linter)
+        run: lint-imports
 
   backend-test:
     name: "Backend Test"
