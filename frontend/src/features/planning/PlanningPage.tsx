@@ -156,10 +156,14 @@ export function PlanningPage() {
   const days = useMemo(() => weekDays(monday), [monday]);
   const todayIndex = days.indexOf(today);
   const dayIndex = pickedDay ?? Math.max(todayIndex, 0);
-  // "me": only the viewer's slots. "team": everyone the viewer may see.
-  const week = useWeekPlanning(monday, showTeam ? undefined : viewerId);
   const teams = useManagedTeams(viewer);
   const teamId = pickedTeam ?? teams.data?.[0]?.id;
+  // "me": only the viewer's slots. "team": those of the team on screen.
+  const shownId = showTeam ? teamId : viewerId;
+  const week = useWeekPlanning(
+    monday,
+    shownId ? (showTeam ? { team: shownId } : { user: shownId }) : null,
+  );
   const team = useTeamPeople(showTeam ? teamId : undefined, viewerId);
   const isCurrentWeek = monday === startOfWeek(today);
   const chipViewer = { id: viewerId, role };

@@ -234,6 +234,31 @@ class TestTeamReport:
         assert members[str(data["member"].id)]["late_count"] == 1
         assert members[str(data["colleague"].id)]["late_count"] == 0
 
+    def test_counts_the_planned_slots_per_weekday(self, data):
+        """The page draws its site charts from these counts, not from every slot."""
+        tuesday = MONDAY + datetime.timedelta(days=1)
+        for day, start, extra in (
+            (MONDAY, 9, {}),
+            (MONDAY, 13, {"work_mode": "remote", "remote_status": "rejected"}),
+            (tuesday, 9, {"work_mode": "remote", "remote_status": "approved"}),
+            (tuesday, 13, {"type": "leave"}),
+        ):
+            Schedule.objects.create(
+                user=data["member"],
+                created_by=data["manager"],
+                date=day,
+                planned_start=datetime.time(start),
+                planned_end=datetime.time(start + 3),
+                **extra,
+            )
+        response = client_for(data["manager"]).get(team_url(data["team"]), PERIOD)
+        members = {row["user"]["id"]: row for row in response.data["per_member"]}
+        assert members[str(data["member"].id)]["planned_slots"] == [
+            {"weekday": 0, "on_site": 2, "remote": 0},
+            {"weekday": 1, "on_site": 0, "remote": 1},
+        ]
+        assert members[str(data["colleague"].id)]["planned_slots"] == []
+
     def test_members_who_left_before_the_period_are_ignored(self, data):
         former = UserFactory()
         before = MONDAY - datetime.timedelta(days=30)

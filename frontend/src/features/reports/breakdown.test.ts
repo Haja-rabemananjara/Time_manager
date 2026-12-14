@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ReportPerson, TeamReport, WeekHours } from "./api";
+import type { PlannedSlots, ReportPerson, TeamReport, WeekHours } from "./api";
 import type { Breakdown, CollaboratorRow } from "./breakdown";
 import {
   absenceReasons,
@@ -32,14 +32,20 @@ const ines: ReportPerson = {
 const team = (
   id: string,
   name: string,
-  people: [ReportPerson, number, number | null, WeekHours[]?][],
+  people: [
+    ReportPerson,
+    number,
+    number | null,
+    WeekHours[]?,
+    PlannedSlots[]?,
+  ][],
 ): TeamReport => ({
   team: { id, name },
   date_from: "2026-10-12",
   date_to: "2026-10-18",
   daily_avg: 0,
   weekly_avg: 0,
-  per_member: people.map(([user, total_hours, due_hours, weeks]) => ({
+  per_member: people.map(([user, total_hours, due_hours, weeks, slots]) => ({
     user,
     total_hours,
     daily_avg: 0,
@@ -48,33 +54,24 @@ const team = (
     due_hours,
     gap_hours: due_hours === null ? null : total_hours - due_hours,
     weeks: weeks ?? [{ week_start: "2026-10-12", hours: total_hours }],
+    planned_slots: slots ?? [],
   })),
 });
 
-function slot(
-  user: ReportPerson,
-  date: string,
-  work_mode: "office" | "remote",
-  remote_status: "" | "pending" | "rejected",
-) {
-  return {
-    id: `${user.id}-${date}`,
-    user,
-    date,
-    planned_start: "09:00:00",
-    planned_end: "17:00:00",
-    type: "work" as const,
-    work_mode,
-    remote_status,
-    created_by: "m1",
-    created_at: "",
-    updated_at: "",
-  };
-}
-
 const DATA: Breakdown = {
   reports: [
-    team("t1", "Support", [[lucas, 40, 35]]),
+    team("t1", "Support", [
+      [
+        lucas,
+        40,
+        35,
+        undefined,
+        [
+          { weekday: 1, on_site: 1, remote: 0 },
+          { weekday: 2, on_site: 0, remote: 1 },
+        ],
+      ],
+    ]),
     team("t2", "Finance", [
       [
         ines,
@@ -84,6 +81,7 @@ const DATA: Breakdown = {
           { week_start: "2026-10-12", hours: 14 },
           { week_start: "2026-10-19", hours: 7 },
         ],
+        [{ weekday: 2, on_site: 1, remote: 0 }],
       ],
     ]),
   ],
@@ -102,11 +100,6 @@ const DATA: Breakdown = {
       start_date: "2026-10-15",
       end_date: "2026-10-16",
     },
-  ],
-  schedules: [
-    slot(lucas, "2026-10-13", "office", ""),
-    slot(lucas, "2026-10-14", "remote", "pending"),
-    slot(ines, "2026-10-14", "remote", "rejected"),
   ],
   directions: { u1: { id: "it", name: "IT" } },
 };
@@ -219,7 +212,7 @@ describe("timeSplit", () => {
   it("shares the planned days between site, remote and absences", () => {
     // Site: Lucas on the 13th, Inès whose remote day was refused.
     // Remote: Lucas on the 14th. Absent: Inès on the 15th and 16th.
-    expect(timeSplit(DATA.schedules, DATA.absences, null, WEEK)).toEqual({
+    expect(timeSplit(members(DATA), DATA.absences, null, WEEK)).toEqual({
       onSite: 2 / 5,
       remote: 1 / 5,
       absent: 2 / 5,
@@ -228,7 +221,7 @@ describe("timeSplit", () => {
 
   it("keeps only the chosen people and is null when nothing is planned", () => {
     expect(
-      timeSplit(DATA.schedules, DATA.absences, new Set(["u1"]), WEEK),
+      timeSplit(members(DATA), DATA.absences, new Set(["u1"]), WEEK),
     ).toEqual({ onSite: 1 / 2, remote: 1 / 2, absent: 0 });
     expect(timeSplit([], [], null, WEEK)).toBeNull();
   });
@@ -306,7 +299,7 @@ describe("directions", () => {
   });
 
   it("shares the slots on site per weekday", () => {
-    const result = sitePresence(DATA, null, WEEK, ORDER);
+    const result = sitePresence(DATA, null, ORDER);
 
     // Lucas (IT): on site on Tuesday, remote on Wednesday.
     expect(result[0]).toEqual({
@@ -314,7 +307,9 @@ describe("directions", () => {
       name: "IT",
       days: [null, 1, 0, null, null],
     });
-    // Inès: her remote day was refused, so she is on site.
     expect(result[1].days[2]).toBe(1);
+
+    // Only the chosen people.
+    expect(sitePresence(DATA, new Set(["u1"]), ORDER)).toHaveLength(1);
   });
 });

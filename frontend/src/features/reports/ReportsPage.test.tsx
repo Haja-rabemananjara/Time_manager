@@ -314,6 +314,7 @@ describe("ReportsPage", () => {
               due_hours: 35,
               gap_hours: 5,
               weeks: [{ week_start: "2026-10-05", hours: 40 }],
+              planned_slots: [{ weekday: 0, on_site: 2, remote: 0 }],
             },
           ],
         });

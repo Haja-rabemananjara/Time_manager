@@ -212,8 +212,8 @@ export function ReportsPage() {
         data.contracts,
       ),
       completion: directionCompletion(data, rows, POLE_ORDER),
-      presence: sitePresence(data, ids, { from, to }, POLE_ORDER),
-      split: timeSplit(data.schedules, data.absences, ids, { from, to }),
+      presence: sitePresence(data, ids, POLE_ORDER),
+      split: timeSplit(members(data), data.absences, ids, { from, to }),
     };
   }, [breakdown.state, teamFilter, from, to, today]);
 
