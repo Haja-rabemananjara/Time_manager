@@ -101,7 +101,7 @@ export function useWeather(location: Location = HEAD_OFFICE): Weather | null {
         // Decorative feature: on failure the page simply shows no weather.
       }
     }
-    if (!readCache()) load();
+    if (!readCache()) void load();
     const id = window.setInterval(load, REFRESH_MS);
     return () => {
       cancelled = true;
