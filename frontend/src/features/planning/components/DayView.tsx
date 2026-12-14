@@ -1,3 +1,4 @@
+import { PresenceDot } from "@/components/shared/PresenceDot";
 import { PlusIcon } from "lucide-react";
 
 import { ROLE_LABELS } from "@/features/auth/jwt";
@@ -42,11 +43,12 @@ export function Avatar({ person }: { person: Person }) {
     <span
       aria-hidden
       className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white",
+        "relative flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white",
         avatarColour(person.id),
       )}
     >
       {initials(person)}
+      <PresenceDot userId={person.id} />
     </span>
   );
 }

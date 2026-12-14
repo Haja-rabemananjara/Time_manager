@@ -1,9 +1,12 @@
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
+from django.utils import timezone
 
+from apps.absences.selectors import absences_on
 from apps.clocks.models import Clock
+from apps.schedules.selectors import slots_on
 
 BUSINESS_TZ = ZoneInfo("Europe/Paris")
 LOCAL_TZ = BUSINESS_TZ
@@ -127,3 +130,78 @@ def get_open_clock(user) -> Clock | None:
         .order_by("-clock_in")
         .first()
     )
+
+
+# How far back a clock left open or incomplete still shows as forgotten.
+FORGOTTEN_LOOKBACK_DAYS = 7
+# Slot types during which nobody is expected to clock in.
+OFF_SLOT_TYPES = ("leave", "sick")
+
+
+def _hour(moment) -> str:
+    """9h05, the way the app writes a time of day."""
+    return f"{moment.hour}h{moment.minute:02d}"
+
+
+def _is_forgotten(clock, start_of_day) -> bool:
+    """A clock of a previous day never closed, or flagged and not fixed."""
+    if clock.clock_in >= start_of_day:
+        return False
+    left_open = clock.status == Clock.Status.ACTIVE and clock.clock_out is None
+    return left_open or clock.status == Clock.Status.INCOMPLETE or clock.needs_review
+
+
+def presence(users, now=None) -> list[dict]:
+    """Where each person stands today, from clocks, slots and absences.
+
+    Three queries whatever the number of people. The first rule that applies
+    wins: absent, forgotten clock, clocked in (office or remote), late to clock
+    in, then idle. Each row has a short label anyone may read and a detail for
+    the person and those who manage them.
+    """
+    now = (now or timezone.now()).astimezone(LOCAL_TZ)
+    today = now.date()
+    start_of_day, _ = period_bounds(today, today)
+    since, _ = period_bounds(today - timedelta(days=FORGOTTEN_LOOKBACK_DAYS), today)
+    ids = [user.pk for user in users]
+
+    clocks: dict = {}
+    for clock in (
+        Clock.objects.filter(user_id__in=ids)
+        .filter(Q(clock_in__gte=since) | Q(status=Clock.Status.ACTIVE, clock_out__isnull=True))
+        .exclude(status=Clock.Status.SUPERSEDED)
+        .order_by("clock_in")
+    ):
+        clocks.setdefault(clock.user_id, []).append(clock)
+    slots = slots_on(ids, today)
+    absences = absences_on(ids, today)
+
+    rows = []
+    for user in users:
+        own_clocks = clocks.get(user.pk, [])
+        own_slots = slots.get(user.pk, [])
+        forgotten = [clock for clock in own_clocks if _is_forgotten(clock, start_of_day)]
+        today_clocks = [clock for clock in own_clocks if clock.clock_in >= start_of_day]
+        work = [slot for slot in own_slots if slot.type not in OFF_SLOT_TYPES]
+        if user.pk in absences or (own_slots and not work):
+            row = ("absent", "Absent", "Absent aujourd'hui")
+        elif forgotten:
+            day = forgotten[-1].clock_in.astimezone(LOCAL_TZ)
+            row = ("forgotten", "Oubli de pointage", f"Oubli de pointage le {day:%d/%m}")
+        elif today_clocks:
+            first = today_clocks[0]
+            arrival = _hour(first.clock_in.astimezone(LOCAL_TZ))
+            if first.work_mode == "remote":
+                row = ("remote", "En télétravail", f"Pointé en télétravail à {arrival}")
+            else:
+                row = ("office", "Au bureau", f"Pointé au bureau à {arrival}")
+        elif work and work[0].planned_start <= now.time():
+            planned = _hour(work[0].planned_start)
+            row = ("missing", "Pas encore pointé", f"Pas pointé, prévu à {planned}")
+        elif work:
+            row = ("idle", "Pas encore arrivé", f"Prévu à {_hour(work[0].planned_start)}")
+        else:
+            row = ("idle", "Rien de prévu", "Rien de prévu aujourd'hui")
+        status, label, detail = row
+        rows.append({"user": user, "status": status, "label": label, "detail": detail})
+    return rows

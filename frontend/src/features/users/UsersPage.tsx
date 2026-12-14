@@ -1,3 +1,4 @@
+import { PresenceDot } from "@/components/shared/PresenceDot";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -357,9 +358,10 @@ export function UsersPage() {
                       <div className="flex items-center gap-3">
                         <span
                           aria-hidden
-                          className="hidden size-9 shrink-0 items-center justify-center rounded-full bg-muted sm:flex text-xs font-semibold text-muted-foreground"
+                          className="relative hidden size-9 shrink-0 items-center justify-center rounded-full bg-muted sm:flex text-xs font-semibold text-muted-foreground"
                         >
                           {userInitials(user)}
+                          <PresenceDot userId={user.id} />
                         </span>
                         <div className="max-w-[11rem] min-w-0 sm:max-w-none">
                           <p className="truncate font-medium">

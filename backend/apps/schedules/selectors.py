@@ -1,6 +1,9 @@
+from collections import defaultdict
+
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.schedules.models import Schedule
 from apps.users.models import User
 
 
@@ -59,3 +62,14 @@ def can_read_period(actor, user, date_from, date_to):
     if actor.role == User.Role.ADMIN:
         return True
     return managed_during(actor, date_from, date_to).filter(pk=user.pk).exists()
+
+
+def slots_on(user_ids, day):
+    """Every slot of the day for these people, by person, earliest first.
+
+    One query whatever the number of people.
+    """
+    slots = defaultdict(list)
+    for slot in Schedule.objects.filter(user_id__in=user_ids, date=day).order_by("planned_start"):
+        slots[slot.user_id].append(slot)
+    return slots

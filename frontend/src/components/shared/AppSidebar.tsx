@@ -9,6 +9,7 @@ import {
 import { ROLE_LABELS, type TokenClaims } from "@/features/auth/jwt";
 
 import { initialsFromEmail, sectionsForRole, type NavItem } from "./nav-config";
+import { PresenceDot } from "./PresenceDot";
 
 const ITEM_CLASS =
   "relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150";
@@ -99,9 +100,10 @@ export function AppSidebar({ user, onNavigate }: AppSidebarProps) {
       <div className="relative flex items-center gap-3 border-t border-sidebar-border p-4">
         <span
           aria-hidden
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-semibold text-primary-foreground"
+          className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-semibold text-primary-foreground"
         >
           {initialsFromEmail(user.email)}
+          <PresenceDot userId={user.user_id} />
         </span>
         <div className="min-w-0 leading-tight">
           <p className="truncate text-[13px] font-medium text-sidebar-foreground-strong">
