@@ -53,6 +53,7 @@ class AuditLog(models.Model):
         KIOSK_CHANGED = "kiosk_changed", "Kiosk changed"
         SETTINGS_CHANGED = "settings_changed", "Settings changed"
         DATA_EXPORTED = "data_exported", "Data exported"
+        ASSISTANT_ASKED = "assistant_asked", "Assistant asked"
         LOGIN_FAILED = "login_failed", "Login failed"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
