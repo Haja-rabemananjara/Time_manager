@@ -15,6 +15,7 @@ import {
   fromPickerDate,
   instantAt,
   isoWeek,
+  minutesOfDay,
   isWeekend,
   monthOf,
   startOfMonth,
@@ -106,6 +107,8 @@ describe("formatting", () => {
     expect(formatInstant("2026-10-12T22:30:00Z", { weekday: "long" })).toBe(
       "mardi",
     );
+    expect(minutesOfDay("2026-10-12T22:30:00Z")).toBe(30);
+    expect(minutesOfDay("2026-07-01T06:32:00Z")).toBe(8 * 60 + 32);
   });
 });
 

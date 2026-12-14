@@ -15,7 +15,7 @@ import { StatTile } from "@/features/dashboard/components/StatTile";
 import { WeekHoursChart } from "@/features/dashboard/components/WeekHoursChart";
 import { getEmployeeDashboard } from "@/features/dashboard/dashboard-data";
 import { formatMinutes } from "@/features/dashboard/format";
-import { formatDay, isoWeek, today as dayOf } from "@/lib/day";
+import { formatDay, isoWeek, minutesOfDay, today as dayOf } from "@/lib/day";
 import { useClock } from "../dashboard/hooks/use-clock";
 
 const wave = (index: number) => ({ animationDelay: `${index * 0.15}s` });
@@ -70,7 +70,7 @@ export function HomePage() {
   // Recomputed once a day, not every time the clock ticks.
   const data = useMemo(() => getEmployeeDashboard(today), [today]);
 
-  const hour = now.getHours();
+  const hour = minutesOfDay(now) / 60;
   const greeting = hour >= 18 || hour < 5 ? "Bonsoir" : "Bonjour";
   const firstName = state.status === "ready" ? state.me.first_name : "";
   const date = formatDay(today, {

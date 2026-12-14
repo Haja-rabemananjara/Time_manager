@@ -141,6 +141,12 @@ export function formatTime(instant: string | Date): string {
   });
 }
 
+/** Minutes since midnight on the clock of Paris. */
+export function minutesOfDay(instant: string | Date): number {
+  const { hour, minute } = parisClock(new Date(instant));
+  return hour * 60 + minute;
+}
+
 /** Formats an instant in French, read in Paris. */
 export function formatInstant(
   instant: string | Date,
