@@ -39,6 +39,8 @@ def test_one_row_per_month_cut_to_the_period():
     ]
     assert rows[0]["month"] == datetime.date(2025, 12, 1)
     assert [kpi["key"] for kpi in rows[0]["kpis"]] == list(KPI_REGISTRY)
+    # Nobody clocked in: no month has anything to show.
+    assert [row["has_data"] for row in rows] == [False, False, False]
 
 
 def test_a_month_gives_the_same_values_as_the_global_report():
@@ -48,6 +50,7 @@ def test_a_month_gives_the_same_values_as_the_global_report():
         user=user, clock_in=start, clock_out=start.replace(hour=17), work_mode="office"
     )
     january = kpis.monthly_history([user], datetime.date(2026, 1, 1), datetime.date(2026, 1, 31))
+    assert january[0]["has_data"] is True
     report = kpis.global_report([user], datetime.date(2026, 1, 1), datetime.date(2026, 1, 31))
     assert [kpi["value"] for kpi in january[0]["kpis"]] == [kpi["value"] for kpi in report]
 

@@ -415,6 +415,9 @@ def monthly_history(users, start, end):
                 "month": month,
                 "date_from": first,
                 "date_to": last,
+                # Without a single clock, a month has nothing to show: the
+                # hours owed alone would draw a false negative balance.
+                "has_data": any(data.clocks.values()),
                 "kpis": [
                     {
                         "key": key,
