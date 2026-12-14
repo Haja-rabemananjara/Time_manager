@@ -47,6 +47,8 @@ const daysOf = ({ from, to }: Range) => daysFrom(from, to);
 
 const isWeekday = (iso: string) => !isWeekend(iso);
 
+const byDate = (a: string, b: string) => a.localeCompare(b);
+
 function absentDays(absences: AbsenceRow[], userId: string, range: Range) {
   return new Set(
     daysOf(range).filter((day) =>
@@ -184,10 +186,10 @@ export function weeklyTotals(
       );
     }
   }
-  return [...totals.keys()].sort().map((weekStart) => {
+  return [...totals.keys()].sort(byDate).map((weekStart) => {
     const sunday = addDays(weekStart, 6);
     const first = weekStart < range.from ? range.from : weekStart;
-    const lastKey = [sunday, range.to, today].sort()[0];
+    const lastKey = [sunday, range.to, today].sort(byDate)[0];
     const workdays = daysOf({ from: first, to: lastKey }).filter(
       isWeekday,
     ).length;
