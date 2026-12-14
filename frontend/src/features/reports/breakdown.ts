@@ -1,17 +1,10 @@
-import type { Schedule } from "@/features/planning/types";
-import {
-  addDays,
-  daysFrom,
-  formatDay,
-  isoWeek,
-  isWeekend,
-  weekday,
-} from "@/lib/day";
+import { addDays, daysFrom, formatDay, isoWeek, isWeekend } from "@/lib/day";
 
 import type {
   AbsenceRow,
   Contract,
   MemberStats,
+  PlannedSlots,
   ReportPerson,
   TeamReport,
   WeekHours,
@@ -22,7 +15,6 @@ export type Breakdown = {
   reports: TeamReport[];
   contracts: Contract[];
   absences: AbsenceRow[];
-  schedules: Schedule[];
   /** Direction (pole) of each visible user, by user id. */
   directions: Record<string, Direction>;
 };
@@ -265,26 +257,19 @@ export type TimeSplit = { onSite: number; remote: number; absent: number };
 
 /** Planned days on site, remote or absent; shares of the total, or null when empty. */
 export function timeSplit(
-  schedules: Schedule[],
+  employees: MemberStats[],
   absences: AbsenceRow[],
   ids: Set<string> | null,
   range: Range,
 ): TimeSplit | null {
-  const keep = (userId: string) => !ids || ids.has(userId);
-  const work = schedules.filter(
-    (slot) =>
-      slot.type === "work" &&
-      keep(slot.user.id) &&
-      slot.date >= range.from &&
-      slot.date <= range.to,
-  );
-  const remote = work.filter(
-    (slot) => slot.work_mode === "remote" && slot.remote_status !== "rejected",
-  ).length;
-  const onSite = work.length - remote;
+  const people = employees.filter(({ user }) => !ids || ids.has(user.id));
+  const kept = new Set(people.map(({ user }) => user.id));
+  const slots = people.flatMap((person) => person.planned_slots);
+  const onSite = slots.reduce((sum, day) => sum + day.on_site, 0);
+  const remote = slots.reduce((sum, day) => sum + day.remote, 0);
   const workdays = daysOf(range).filter(isWeekday);
   const absent = absences
-    .filter((absence) => keep(absence.user.id))
+    .filter((absence) => kept.has(absence.user.id))
     .reduce(
       (sum, absence) =>
         sum +
@@ -368,36 +353,25 @@ export type SitePresence = Direction & {
 export function sitePresence(
   data: Breakdown,
   ids: Set<string> | null,
-  range: Range,
   order: string[],
 ): SitePresence[] {
-  const slots = data.schedules.filter(
-    (slot) =>
-      slot.type === "work" &&
-      (!ids || ids.has(slot.user.id)) &&
-      slot.date >= range.from &&
-      slot.date <= range.to,
-  );
-  const groups = new Map<string, Direction>();
-  for (const slot of slots) {
-    const direction = directionOf(data, slot.user.id);
-    groups.set(direction.id, direction);
+  const groups = new Map<string, Direction & { slots: PlannedSlots[] }>();
+  for (const { user, planned_slots } of members(data)) {
+    if (planned_slots.length === 0 || (ids && !ids.has(user.id))) continue;
+    const direction = directionOf(data, user.id);
+    const group = groups.get(direction.id) ?? { ...direction, slots: [] };
+    group.slots.push(...planned_slots);
+    groups.set(direction.id, group);
   }
   return sortDirections(
-    [...groups.values()].map((direction) => {
-      const mine = slots.filter(
-        (slot) => directionOf(data, slot.user.id).id === direction.id,
-      );
+    [...groups.values()].map(({ id, name, slots }) => {
       const days = [0, 1, 2, 3, 4].map((index) => {
-        const ofDay = mine.filter((slot) => weekday(slot.date) === index);
-        if (ofDay.length === 0) return null;
-        const onSite = ofDay.filter(
-          (slot) =>
-            slot.work_mode === "office" || slot.remote_status === "rejected",
-        ).length;
-        return onSite / ofDay.length;
+        const ofDay = slots.filter((slot) => slot.weekday === index);
+        const onSite = ofDay.reduce((sum, slot) => sum + slot.on_site, 0);
+        const remote = ofDay.reduce((sum, slot) => sum + slot.remote, 0);
+        return onSite + remote ? onSite / (onSite + remote) : null;
       });
-      return { ...direction, days };
+      return { id, name, days };
     }),
     order,
   );
