@@ -7,6 +7,7 @@ from .views import (
     ClockOutView,
     ClockReviewView,
     ClockSummaryView,
+    PresenceView,
 )
 
 urlpatterns = [
@@ -16,4 +17,5 @@ urlpatterns = [
     path("clocks/me/summary", ClockSummaryView.as_view(), name="clock-me-summary"),
     path("clocks/me/review", ClockReviewView.as_view(), name="clock-me-review"),
     path("clocks/me/current", ClockCurrentView.as_view(), name="clock-me-current"),
+    path("presence", PresenceView.as_view(), name="presence"),
 ]
