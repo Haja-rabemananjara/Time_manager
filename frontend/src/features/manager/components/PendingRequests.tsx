@@ -4,17 +4,14 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Schedule } from "@/features/planning/types";
+import { formatDay } from "@/lib/day";
 
 import { DecisionError } from "../api";
 import { useDecideRemote } from "../hooks";
 import { fullName, initials } from "../insights";
 
 const day = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+  formatDay(iso, { weekday: "long", day: "numeric", month: "long" });
 
 const hhmm = (time: string) => time.slice(0, 5);
 

@@ -1,6 +1,7 @@
 import { PlusIcon } from "lucide-react";
 
 import { ROLE_LABELS } from "@/features/auth/jwt";
+import type { Day } from "@/lib/day";
 import { cn } from "@/lib/utils";
 
 import { avatarColour, KIND_STYLES } from "../kinds";
@@ -51,7 +52,7 @@ export function Avatar({ person }: { person: Person }) {
 }
 
 type DayPickerStripProps = {
-  days: Date[];
+  days: Day[];
   value: number;
   todayIndex: number;
   onChange: (index: number) => void;
@@ -75,7 +76,7 @@ export function DayPickerStrip({
         const selected = index === value;
         return (
           <button
-            key={day.toISOString()}
+            key={day}
             type="button"
             aria-pressed={selected}
             aria-label={labels.long}
@@ -105,13 +106,13 @@ export function DayPickerStrip({
 }
 
 type DayViewProps = {
-  day: Date;
+  day: Day;
   people: Person[];
   slots: Schedule[];
   absences: Absence[];
   viewer: Viewer;
   onSelect?: (slot: Schedule) => void;
-  onAdd?: (person: Person, day: Date) => void;
+  onAdd?: (person: Person, day: Day) => void;
 };
 
 /** Who works on one day, grouped by morning, day and evening. */

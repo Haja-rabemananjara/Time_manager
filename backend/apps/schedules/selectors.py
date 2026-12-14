@@ -21,6 +21,13 @@ def visible_users(actor):
     return User.objects.filter(pk=actor.pk)
 
 
+def active_members(team_id):
+    """Accounts currently in a team: the members its page lists."""
+    return User.objects.filter(
+        team_memberships__team_id=team_id, team_memberships__left_at__isnull=True
+    )
+
+
 def can_plan(actor, user):
     """True if actor can create or modify user's time slots."""
     if actor.role == User.Role.ADMIN:

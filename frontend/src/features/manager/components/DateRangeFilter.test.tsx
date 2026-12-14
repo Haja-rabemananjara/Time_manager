@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DateRangeFilter } from "./DateRangeFilter";
 
 // Wednesday 14 October 2026.
-const today = new Date(2026, 9, 14, 12);
+const today = "2026-10-14";
 const value = { from: "2026-10-05", to: "2026-10-09" };
 
 async function openFilter() {

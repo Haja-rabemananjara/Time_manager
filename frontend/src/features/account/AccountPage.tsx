@@ -15,6 +15,7 @@ import {
   userInitials,
   type User,
 } from "@/features/users/types";
+import { formatInstant } from "@/lib/day";
 
 import { ContractSection } from "./components/ContractSection";
 import { DeleteAccountSection } from "./components/DeleteAccountSection";
@@ -238,7 +239,7 @@ export function AccountPage() {
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Arrivée</dt>
                 <dd className="font-medium">
-                  {new Date(state.me.date_joined).toLocaleDateString("fr-FR", {
+                  {formatInstant(state.me.date_joined, {
                     day: "numeric",
                     month: "long",
                     year: "numeric",

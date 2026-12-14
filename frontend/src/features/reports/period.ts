@@ -1,4 +1,14 @@
-import { toDateKey } from "@/features/dashboard/format";
+import {
+  addDays,
+  addMonths,
+  formatDay as formatDayIn,
+  monthOf,
+  startOfMonth,
+  startOfWeek,
+  today as currentDay,
+  yearOf,
+  type Day,
+} from "@/lib/day";
 
 export type PeriodKey = "week" | "month" | "quarter" | "year";
 
@@ -38,86 +48,60 @@ export const PAST_CHOICES: Record<PeriodKey, number> = {
   year: 5,
 };
 
+/** First day of the period holding `day`. */
+function periodStart(period: PeriodKey, day: Day): Day {
+  switch (period) {
+    case "week":
+      return startOfWeek(day);
+    case "month":
+      return startOfMonth(day);
+    case "quarter":
+      return addMonths(day, -(monthOf(day) % 3));
+    case "year":
+      return `${yearOf(day)}-01-01`;
+  }
+}
+
+/** Number of months in a period that is not a week. */
+const MONTHS = { month: 1, quarter: 3, year: 12 } as const;
+
 /**
  * A period as ISO dates, bounds included. `offset` 0 is the current period up
  * to `today`; 1 is the whole period before, and so on.
  */
 export function periodRange(
   period: PeriodKey,
-  today: Date = new Date(),
+  today: Day = currentDay(),
   offset = 0,
-): { from: string; to: string } {
-  const start = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate(),
-  );
-  switch (period) {
-    case "week":
-      start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-      break;
-    case "month":
-      start.setDate(1);
-      break;
-    case "quarter":
-      start.setMonth(start.getMonth() - (start.getMonth() % 3), 1);
-      break;
-    case "year":
-      start.setMonth(0, 1);
-      break;
+): { from: Day; to: Day } {
+  const start = periodStart(period, today);
+  if (offset === 0) return { from: start, to: today };
+  if (period === "week") {
+    const from = addDays(start, -7 * offset);
+    return { from, to: addDays(from, 6) };
   }
-  if (offset === 0) return { from: toDateKey(start), to: toDateKey(today) };
-
-  const year = start.getFullYear();
-  const month = start.getMonth();
-  let from: Date;
-  let to: Date;
-  switch (period) {
-    case "week":
-      from = new Date(year, month, start.getDate() - 7 * offset);
-      to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 6);
-      break;
-    case "month":
-      from = new Date(year, month - offset, 1);
-      to = new Date(year, month - offset + 1, 0);
-      break;
-    case "quarter":
-      from = new Date(year, month - 3 * offset, 1);
-      to = new Date(year, month - 3 * offset + 3, 0);
-      break;
-    case "year":
-      from = new Date(year - offset, 0, 1);
-      to = new Date(year - offset, 11, 31);
-      break;
-  }
-  return { from: toDateKey(from), to: toDateKey(to) };
+  const months = MONTHS[period];
+  const from = addMonths(start, -months * offset);
+  return { from, to: addDays(addMonths(from, months), -1) };
 }
 
 /** "Semaine du 19 octobre", "Octobre 2026", "T4 2026" or "2026". */
-export function periodLabel(period: PeriodKey, from: string): string {
-  const start = new Date(`${from}T00:00:00`);
-  const year = start.getFullYear();
+export function periodLabel(period: PeriodKey, from: Day): string {
   switch (period) {
     case "week":
       return `Semaine du ${formatDay(from)}`;
     case "month": {
-      const label = start.toLocaleDateString("fr-FR", {
-        month: "long",
-        year: "numeric",
-      });
+      const label = formatDayIn(from, { month: "long", year: "numeric" });
       return label.charAt(0).toUpperCase() + label.slice(1);
     }
     case "quarter":
-      return `T${Math.floor(start.getMonth() / 3) + 1} ${year}`;
+      return `T${Math.floor(monthOf(from) / 3) + 1} ${yearOf(from)}`;
     case "year":
-      return String(year);
+      return String(yearOf(from));
   }
 }
 
 /** "2026-10-01" -> "1 octobre". */
-export function formatDay(iso: string): string {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "long",
-  });
+export function formatDay(iso: Day): string {
+  return formatDayIn(iso, { day: "numeric", month: "long" });
 }

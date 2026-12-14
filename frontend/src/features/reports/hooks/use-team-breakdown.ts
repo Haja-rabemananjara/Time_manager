@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { getSchedules } from "@/features/manager/api";
 import { POLE_LABELS } from "@/features/users/types";
 
 import * as api from "../api";
@@ -14,7 +13,7 @@ export type BreakdownState =
 
 type Result = { key: string; data: Breakdown | null };
 
-/** Team reports, weekly hours of each member, contracts, absences and slots for a period. */
+/** Team reports (hours and planned slots of each member), contracts and absences for a period. */
 export function useTeamBreakdown(
   teams: ReportTeam[],
   from: string,
@@ -32,17 +31,15 @@ export function useTeamBreakdown(
           reports: [],
           contracts: [],
           absences: [],
-          schedules: [],
           directions: {},
         };
       }
       const reports = await Promise.all(
         teams.map((team) => api.getTeamReport(team.id, from, to)),
       );
-      const [contracts, absences, schedules] = await Promise.all([
+      const [contracts, absences] = await Promise.all([
         api.getContracts(),
         api.getAbsences(from, to),
-        getSchedules(from, to),
       ]);
       const directions: Record<string, Direction> = {};
       for (const report of reports) {
@@ -55,7 +52,7 @@ export function useTeamBreakdown(
           }
         }
       }
-      return { reports, contracts, absences, schedules, directions };
+      return { reports, contracts, absences, directions };
     }
     load()
       .then((data) => !cancelled && setResult({ key, data }))

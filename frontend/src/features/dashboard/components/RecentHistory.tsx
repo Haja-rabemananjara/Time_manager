@@ -1,15 +1,15 @@
 import { HistoryIcon, LogInIcon, LogOutIcon } from "lucide-react";
 
-import { formatTime, toDateKey } from "../format";
+import { addDays, dayOf, formatInstant, formatTime } from "@/lib/day";
+
 import type { ClockEvent } from "../types";
 
 function dayLabel(iso: string, now: Date): string {
-  const date = new Date(iso);
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (toDateKey(date) === toDateKey(now)) return "Aujourd'hui";
-  if (toDateKey(date) === toDateKey(yesterday)) return "Hier";
-  return date.toLocaleDateString("fr-FR", { weekday: "long" });
+  const day = dayOf(iso);
+  const today = dayOf(now);
+  if (day === today) return "Aujourd'hui";
+  if (day === addDays(today, -1)) return "Hier";
+  return formatInstant(iso, { weekday: "long" });
 }
 
 type RecentHistoryProps = { events: ClockEvent[]; now: Date };

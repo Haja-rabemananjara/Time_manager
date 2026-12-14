@@ -11,6 +11,7 @@ import {
 
 import { SegmentedControl } from "@/components/shared/SegmentedControl";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatDay } from "@/lib/day";
 
 import type { KpiHistory, KpiValue } from "../api";
 import type { WeekTotal } from "../breakdown";
@@ -260,10 +261,7 @@ function WeeksChart({
 }
 
 const SHORT_MONTH = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", {
-    month: "short",
-    year: "2-digit",
-  });
+  formatDay(iso, { month: "short", year: "2-digit" });
 
 const LONG_MONTH = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", {

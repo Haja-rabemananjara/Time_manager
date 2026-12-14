@@ -7,8 +7,8 @@ import { rangeBounds } from "./api";
 
 const clock = (over: Partial<OpenClock> = {}): OpenClock => ({
   id: "c1",
-  clock_in: "2026-11-02T09:00:00",
-  clock_out: "2026-11-02T17:30:00",
+  clock_in: "2026-11-02T09:00:00+01:00",
+  clock_out: "2026-11-02T17:30:00+01:00",
   work_mode: "office",
   status: "active",
   ...over,
@@ -20,8 +20,9 @@ describe("rangeBounds", () => {
       from: "2026-11-02",
       to: "2026-11-03",
     });
-    expect(new Date(date_from)).toEqual(new Date("2026-11-02T00:00:00"));
-    expect(new Date(date_to)).toEqual(new Date("2026-11-04T00:00:00"));
+    // Midnight in Paris (UTC+1 in November), whatever the zone of the browser.
+    expect(date_from).toBe("2026-11-01T23:00:00.000Z");
+    expect(date_to).toBe("2026-11-03T23:00:00.000Z");
   });
 });
 

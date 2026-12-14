@@ -1,3 +1,5 @@
+import { minutesOfDay } from "@/lib/day";
+
 function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
@@ -7,7 +9,7 @@ function formatDuration(minutes: number): string {
 /** Elapsed and remaining time of the working day, as a short sentence. */
 export function describeDay(now: Date, startHour: number, endHour: number) {
   const totalMinutes = (endHour - startHour) * 60;
-  const nowMinutes = now.getHours() * 60 + now.getMinutes() - startHour * 60;
+  const nowMinutes = minutesOfDay(now) - startHour * 60;
   const elapsed = Math.min(Math.max(nowMinutes, 0), totalMinutes);
   let caption: string;
   if (nowMinutes < 0) caption = `La journée commence à ${startHour} h`;

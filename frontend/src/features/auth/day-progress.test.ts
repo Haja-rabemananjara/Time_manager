@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { describeDay } from "./day-progress";
 
+/** Paris time, two hours ahead of UTC in October. */
 const at = (hours: number, minutes = 0) =>
-  new Date(2026, 9, 15, hours, minutes);
+  new Date(Date.UTC(2026, 9, 15, hours - 2, minutes));
 
 describe("describeDay", () => {
   it("announces the start before the working day", () => {

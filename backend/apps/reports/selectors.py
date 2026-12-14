@@ -4,6 +4,7 @@ from django.db.models import Q
 
 from apps.clocks.selectors import get_daily_hours, period_bounds
 from apps.reports import kpis
+from apps.schedules.models import Schedule, WorkMode
 from apps.users.models import User
 
 
@@ -40,6 +41,22 @@ def employee_hours(user, date_from, date_to):
         "days": days,
         "weeks": _weeks(days),
     }
+
+
+def _planned_slots(schedules):
+    """Planned work slots per weekday (0 = Monday), on site or remote.
+
+    A refused remote day is spent on site.
+    """
+    totals: dict[int, dict[str, int]] = {}
+    for slot in schedules:
+        remote = (
+            slot.work_mode == WorkMode.REMOTE
+            and slot.remote_status != Schedule.RemoteStatus.REJECTED
+        )
+        day = totals.setdefault(slot.date.weekday(), {"on_site": 0, "remote": 0})
+        day["remote" if remote else "on_site"] += 1
+    return [{"weekday": weekday, **totals[weekday]} for weekday in sorted(totals)]
 
 
 def _averages(report, period_length):
@@ -86,6 +103,7 @@ def members_stats(members, date_from, date_to):
                 "gap_hours": None if due is None else round(stats["total_hours"] - due, 1),
                 "late_count": kpis.late_count(data, member),
                 "weeks": _weeks(days),
+                "planned_slots": _planned_slots(data.schedules.get(member.pk, [])),
             }
         )
     return per_member

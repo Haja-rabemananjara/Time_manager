@@ -8,7 +8,7 @@ from rest_framework.response import Response
 
 from apps.schedules import services
 from apps.schedules.models import Schedule, ScheduleTemplate, WorkMode
-from apps.schedules.selectors import can_plan, visible_users
+from apps.schedules.selectors import active_members, can_plan, visible_users
 from apps.schedules.serializers import (
     RemoteDecisionSerializer,
     ScheduleSerializer,
@@ -31,6 +31,7 @@ class Conflict(APIException):
 
 class ScheduleFilterSerializer(serializers.Serializer):
     user = serializers.UUIDField(required=False)
+    team = serializers.UUIDField(required=False, help_text="Membres actuels de cette équipe.")
     date_from = serializers.DateField(required=False)
     date_to = serializers.DateField(required=False)
     remote_status = serializers.ChoiceField(choices=Schedule.RemoteStatus.choices, required=False)
@@ -160,6 +161,8 @@ class ScheduleViewSet(_PlanningViewSet):
 
     def apply_filters(self, slots, filters):
         slots = super().apply_filters(slots, filters)
+        if "team" in filters:
+            slots = slots.filter(user__in=active_members(filters["team"]))
         if "date_from" in filters:
             slots = slots.filter(date__gte=filters["date_from"])
         if "date_to" in filters:
