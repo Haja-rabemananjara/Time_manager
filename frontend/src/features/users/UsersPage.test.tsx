@@ -1,32 +1,19 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiFetch } from "@/lib/api-client";
 import { fakeToken } from "@/test/fake-token";
+import {
+  json,
+  marie,
+  mockedFetch,
+  page,
+  renderPage,
+} from "@/test/fixtures/users";
 
-import { UsersPage } from "./UsersPage";
 import type { User } from "./types";
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
-const mockedFetch = vi.mocked(apiFetch);
-
-const marie: User = {
-  id: "u1",
-  email: "marie.dupont@primebank.fr",
-  first_name: "Marie",
-  last_name: "Dupont",
-  phone: "",
-  role: "employee",
-  pole: "finance",
-  is_active: true,
-  avatar: null,
-  date_joined: "2026-10-01T08:00:00Z",
-};
-
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status });
 
 const counts = (over: Record<string, unknown> = {}) => ({
   total: 0,
@@ -36,19 +23,9 @@ const counts = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function renderPage() {
-  render(
-    <MemoryRouter>
-      <UsersPage />
-    </MemoryRouter>,
-  );
-}
-
 async function openCreateDialog() {
   mockedFetch.mockImplementation(async (_path, init) =>
-    init?.method === "POST"
-      ? json(marie, 201)
-      : json({ count: 0, next: null, previous: null, results: [] }),
+    init?.method === "POST" ? json(marie, 201) : json(page([])),
   );
   renderPage();
   await screen.findByText("Aucun utilisateur pour l'instant");
@@ -82,9 +59,7 @@ describe("UsersPage", () => {
   });
 
   it("lists the users returned by the API", async () => {
-    mockedFetch.mockResolvedValue(
-      json({ count: 1, next: null, previous: null, results: [marie] }),
-    );
+    mockedFetch.mockResolvedValue(json(page([marie])));
     renderPage();
     expect(await screen.findByText("Marie Dupont")).toBeInTheDocument();
     expect(screen.getByText("Finance")).toBeInTheDocument();
@@ -100,18 +75,14 @@ describe("UsersPage", () => {
     expect(
       await screen.findByText("La liste n'a pas pu être chargée."),
     ).toBeInTheDocument();
-    mockedFetch.mockResolvedValueOnce(
-      json({ count: 1, next: null, previous: null, results: [marie] }),
-    );
+    mockedFetch.mockResolvedValueOnce(json(page([marie])));
     await userEvent.click(screen.getByRole("button", { name: /Réessayer/ }));
     expect(await screen.findByText("Marie Dupont")).toBeInTheDocument();
   });
 
   it("hands the search to the API instead of filtering the page", async () => {
     mockedFetch.mockImplementation(async (path) =>
-      String(path).includes("search=")
-        ? json({ count: 0, next: null, previous: null, results: [] })
-        : json({ count: 1, next: null, previous: null, results: [marie] }),
+      String(path).includes("search=") ? json(page([])) : json(page([marie])),
     );
     renderPage();
     await screen.findByText("Marie Dupont");
@@ -128,9 +99,7 @@ describe("UsersPage", () => {
   });
 
   it("asks the API for the selected role", async () => {
-    mockedFetch.mockResolvedValue(
-      json({ count: 1, next: null, previous: null, results: [marie] }),
-    );
+    mockedFetch.mockResolvedValue(json(page([marie])));
     renderPage();
     await screen.findByText("Marie Dupont");
     await userEvent.click(screen.getByRole("button", { name: /Managers/ }));
@@ -166,13 +135,9 @@ describe("UsersPage", () => {
 
   it("creates a user and reloads the list", async () => {
     mockedFetch
-      .mockResolvedValueOnce(
-        json({ count: 0, next: null, previous: null, results: [] }),
-      )
+      .mockResolvedValueOnce(json(page([])))
       .mockResolvedValueOnce(json(marie, 201))
-      .mockResolvedValueOnce(
-        json({ count: 1, next: null, previous: null, results: [marie] }),
-      );
+      .mockResolvedValueOnce(json(page([marie])));
     renderPage();
     await screen.findByText("Aucun utilisateur pour l'instant");
     await userEvent.click(
@@ -256,9 +221,7 @@ describe("UsersPage", () => {
   });
 
   it("asks for confirmation before deactivating", async () => {
-    mockedFetch.mockResolvedValue(
-      json({ count: 1, next: null, previous: null, results: [marie] }),
-    );
+    mockedFetch.mockResolvedValue(json(page([marie])));
     renderPage();
     await screen.findByText("Marie Dupont");
     await userEvent.click(
@@ -276,7 +239,7 @@ describe("UsersPage", () => {
     mockedFetch.mockImplementation(async (_path, init) =>
       init?.method === "DELETE"
         ? new Response(null, { status: 204 })
-        : json({ count: 1, next: null, previous: null, results: [marie] }),
+        : json(page([marie])),
     );
     renderPage();
     await screen.findByText("Marie Dupont");
@@ -302,7 +265,7 @@ describe("UsersPage", () => {
     mockedFetch.mockImplementation(async (_path, init) =>
       init?.method === "PATCH"
         ? json({ ...marie, phone: "0601020304" })
-        : json({ count: 1, next: null, previous: null, results: [marie] }),
+        : json(page([marie])),
     );
     renderPage();
     await screen.findByText("Marie Dupont");
@@ -339,9 +302,7 @@ describe("UsersPage", () => {
   });
 
   it("asks the API to sort when a column header is clicked", async () => {
-    mockedFetch.mockImplementation(async () =>
-      json({ count: 1, next: null, previous: null, results: [marie] }),
-    );
+    mockedFetch.mockImplementation(async () => json(page([marie])));
     renderPage();
     await screen.findByText("Marie Dupont");
     await userEvent.click(screen.getByRole("button", { name: /Nom/ }));
@@ -385,7 +346,7 @@ describe("UsersPage", () => {
     };
     mockedFetch.mockImplementation(async (path) =>
       String(path).includes("role=manager")
-        ? json({ count: 1, next: null, previous: null, results: [paul] })
+        ? json(page([paul]))
         : json({
             count: 2,
             next: null,

@@ -42,13 +42,13 @@ function groupByPerson(requests: Schedule[]): PersonGroup[] {
   return [...people.values()];
 }
 
+const earliest = (a: string, b: string) => (a < b ? a : b);
+const latest = (a: string, b: string) => (a > b ? a : b);
+
 /** "09:00 - 17:00" over every slot of the day. */
 function span(slots: Schedule[]): string {
-  const start = slots.map((slot) => slot.planned_start).sort()[0];
-  const end = slots
-    .map((slot) => slot.planned_end)
-    .sort()
-    .at(-1) as string;
+  const start = slots.map((slot) => slot.planned_start).reduce(earliest);
+  const end = slots.map((slot) => slot.planned_end).reduce(latest);
   return `${hhmm(start)} - ${hhmm(end)}`;
 }
 

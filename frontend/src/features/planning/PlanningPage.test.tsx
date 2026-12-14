@@ -11,15 +11,21 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Role } from "@/features/auth/jwt";
-import { apiFetch } from "@/lib/api-client";
-import { fakeToken } from "@/test/fake-token";
+import {
+  absence,
+  ana,
+  body,
+  leo,
+  mockedFetch,
+  page,
+  signIn,
+  slot,
+} from "@/test/fixtures/planning";
 
 import { PlanningPage } from "./PlanningPage";
 import type { Absence, Schedule } from "./types";
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
-const mockedFetch = vi.mocked(apiFetch);
 
 /** A fresh cache per render: no test inherits another one's team. */
 const render = (ui: ReactNode) =>
@@ -34,45 +40,6 @@ const render = (ui: ReactNode) =>
       </QueryClientProvider>
     </MemoryRouter>,
   );
-
-const ana = {
-  id: "u2",
-  email: "ana@primebank.fr",
-  first_name: "Ana",
-  last_name: "Bello",
-};
-const leo = {
-  id: "u3",
-  email: "leo@primebank.fr",
-  first_name: "Léo",
-  last_name: "Diallo",
-};
-
-const slot: Schedule = {
-  id: "s1",
-  user: ana,
-  date: "2026-10-19",
-  planned_start: "09:00:00",
-  planned_end: "17:00:00",
-  type: "work",
-  work_mode: "office",
-  remote_status: "",
-  created_by: "u1",
-  created_at: "",
-  updated_at: "",
-};
-
-const absence: Absence = {
-  id: "a1",
-  user: ana,
-  type: "paid_leave",
-  start_date: "2026-10-21",
-  end_date: "2026-10-21",
-};
-
-const page = (results: unknown[]) =>
-  new Response(JSON.stringify({ count: results.length, next: null, results }));
-const body = (value: unknown) => new Response(JSON.stringify(value));
 
 const team = (id: string, name: string) => ({
   id,
@@ -132,13 +99,6 @@ function backend({
     if (path.startsWith("/v1/teams/")) return page(owned);
     return new Response(null, { status: 404 });
   });
-}
-
-function signIn(role: Role, id = "u1") {
-  sessionStorage.setItem(
-    "tm.access",
-    fakeToken(role, "lauren@primebank.fr", { user_id: id }),
-  );
 }
 
 const calledPaths = () => mockedFetch.mock.calls.map(([path]) => path);
