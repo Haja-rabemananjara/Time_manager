@@ -1,60 +1,51 @@
-import { instantAt, today as currentDay, weekday, type Day } from "@/lib/day";
+import type { ClockSummary } from "@/features/clocks/api";
+import type { ArrivalsReport } from "@/features/reports/hooks/use-arrivals";
+import type { GlobalReport } from "@/features/reports/types";
+import type { Day } from "@/lib/day";
 
 import { workWeek } from "./format";
-import type { EmployeeDashboard } from "./types";
+import type { OpenClock } from "./hooks/use-clock";
+import type { ClockEvent, DayHours, MonthFigures } from "./types";
 
-/**
- * Data source of the employee dashboard.
- *
- * The clocks API does not exist yet, so the dashboard shows empty values.
- * Set VITE_DEMO_DATA=true to display sample values instead (demos, screenshots).
- * When the API is ready, replace getEmployeeDashboard with an apiFetch call.
- */
-export function getEmployeeDashboard(
-  today: Day = currentDay(),
-): EmployeeDashboard {
-  return import.meta.env.VITE_DEMO_DATA === "true"
-    ? demoDashboard(today)
-    : emptyDashboard(today);
-}
+const HISTORY_LENGTH = 6;
 
-export function emptyDashboard(today: Day): EmployeeDashboard {
-  return {
-    clockedInAt: null,
-    breakLabel: null,
-    todayMinutes: 0,
-    weekMinutes: 0,
-    punctualityRate: null,
-    lateCount: 0,
-    overtimeMinutes: 0,
-    week: workWeek(today).map((date) => ({ date, minutes: 0 })),
-    history: [],
-  };
-}
+/** The API counts decimal hours, the dashboard minutes. */
+export const toMinutes = (hours: number) => Math.round(hours * 60);
 
-export function demoDashboard(today: Day): EmployeeDashboard {
-  const days = workWeek(today);
-  const todayIndex = Math.min(weekday(today), 4);
-  const sample = [486, 468, 498, 480, 392];
-  const week = days.map((day, index) => ({
-    date: day,
-    minutes: index <= todayIndex ? sample[index] : 0,
+/** Monday to Friday, with 0 on the days nobody worked. */
+export function weekHours(today: Day, summary: ClockSummary): DayHours[] {
+  const worked = new Map(summary.days.map((day) => [day.date, day.hours]));
+  return workWeek(today).map((date) => ({
+    date,
+    minutes: toMinutes(worked.get(date) ?? 0),
   }));
-  const shown = days[todayIndex];
-  const yesterday = days[Math.max(todayIndex - 1, 0)];
+}
+
+/** Last arrivals and departures, newest first; replaced clocks are left out. */
+export function recentEvents(clocks: OpenClock[]): ClockEvent[] {
+  return clocks
+    .filter((clock) => clock.status !== "superseded")
+    .flatMap((clock): ClockEvent[] => [
+      { type: "in", at: clock.clock_in },
+      ...(clock.clock_out
+        ? [{ type: "out" as const, at: clock.clock_out }]
+        : []),
+    ])
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .slice(0, HISTORY_LENGTH);
+}
+
+/** The same numbers as the reports page: the server owns the rules. */
+export function monthFigures(
+  report: GlobalReport,
+  arrivals: ArrivalsReport,
+): MonthFigures {
+  const kpi = (key: string) =>
+    report.kpis.find((item) => item.key === key)?.value ?? null;
+  const balance = kpi("hours_balance");
   return {
-    clockedInAt: instantAt(shown, "08:32"),
-    breakLabel: "12:00 - 13:00",
-    todayMinutes: sample[todayIndex],
-    weekMinutes: week.reduce((sum, day) => sum + day.minutes, 0),
-    punctualityRate: 96,
-    lateCount: 1,
-    overtimeMinutes: 255,
-    week,
-    history: [
-      { type: "in", at: instantAt(shown, "08:32") },
-      { type: "out", at: instantAt(yesterday, "18:05") },
-      { type: "in", at: instantAt(yesterday, "08:28") },
-    ],
+    punctualityRate: kpi("punctuality"),
+    lateCount: arrivals.late,
+    overtimeMinutes: balance === null ? null : toMinutes(Math.max(0, balance)),
   };
 }
