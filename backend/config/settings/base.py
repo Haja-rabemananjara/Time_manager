@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "apps.administration",
     "apps.system",
     "apps.absences",
+    "apps.assistant",
 ]
 
 MIDDLEWARE = [
@@ -132,6 +133,7 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
     "ENUM_NAME_OVERRIDES": {
+        "RoleEnum": "apps.users.models.User.Role",
         "ScheduleTypeEnum": "apps.schedules.models.Schedule.Type",
         "AbsenceTypeEnum": "apps.absences.models.Absence.Type",
         "RemoteStatusEnum": "apps.schedules.models.Schedule.RemoteStatus",
@@ -169,3 +171,11 @@ FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")
 # Microsoft Entra ID sign-in; empty values turn it off.
 AZURE_CLIENT_ID = config("AZURE_CLIENT_ID", default="")
 AZURE_TENANT_ID = config("AZURE_TENANT_ID", default="")
+
+# AI assistant of the managers; an empty key turns it off. Any service with an
+# OpenAI-compatible API works: Gemini by default, or Mistral, Groq, Ollama...
+ASSISTANT_API_KEY = config("ASSISTANT_API_KEY", default="")
+ASSISTANT_API_URL = config(
+    "ASSISTANT_API_URL", default="https://generativelanguage.googleapis.com/v1beta/openai"
+)
+ASSISTANT_MODEL = config("ASSISTANT_MODEL", default="gemini-3.5-flash-lite")

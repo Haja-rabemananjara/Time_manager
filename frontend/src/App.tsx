@@ -35,6 +35,11 @@ const ReportsPage = lazy(() =>
     default: m.ReportsPage,
   })),
 );
+const AssistantPage = lazy(() =>
+  import("@/features/assistant/AssistantPage").then((m) => ({
+    default: m.AssistantPage,
+  })),
+);
 const UsersPage = lazy(() =>
   import("@/features/users/UsersPage").then((m) => ({ default: m.UsersPage })),
 );
@@ -132,6 +137,14 @@ function App() {
             element={
               <RequireAuth roles={["manager", "admin"]}>
                 <ReportsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/assistant"
+            element={
+              <RequireAuth roles={["manager", "admin"]}>
+                <AssistantPage />
               </RequireAuth>
             }
           />

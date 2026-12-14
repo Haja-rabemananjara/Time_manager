@@ -303,6 +303,35 @@ request can be pending per clock. For a forgotten arrival, the approver gives
 the work mode. The API is `/api/v1/corrections/` (`scope=mine|team`, `approve`,
 `reject`), documented in Swagger. Every decision is recorded in the audit log.
 
+## AI assistant
+
+Managers and admins can question the hours of a team in plain French, from
+"Assistant IA" in the sidebar: a summary of the month, who is over their
+contract, how punctuality evolves, what to look at first.
+
+- **Off by default.** Set `ASSISTANT_API_KEY` in `.env` (never in Git) and
+  restart the backend. The key comes from <https://aistudio.google.com/apikey>.
+- **Free for development only.** Google's
+  [terms](https://ai.google.dev/gemini-api/terms) ask for a project with billing
+  on as soon as the application is open to users in Europe, and for no personal
+  data on the free tier: use the demo accounts.
+- **Any service.** Gemini is the default. `ASSISTANT_API_URL` and
+  `ASSISTANT_MODEL` point to another OpenAI-compatible API (Mistral, Groq, or
+  Ollama), without a change in the code. One call has 40 s to answer: too short
+  for Ollama on a laptop without a graphics card.
+- **Read only, same rights as the reports.** The team is checked by the API and
+  is not something the model can choose. Figures come from the services behind
+  the reports page; the list under each answer shows what was read.
+- **Names stay here.** The model reads codes (`COLLAB_3`); the backend puts the
+  names back in the answer. E-mails, identifiers and reasons of absence are
+  never sent. Hours are, under those codes. A name typed with a spelling
+  mistake, or of someone outside the team, is not recognised and is sent as is.
+- **Nothing is stored.** The conversation lives in the page. The audit log keeps
+  who asked about which team, without the question. 30 questions per hour each.
+
+The code is in `backend/apps/assistant/`: `pseudonyms.py` (names), `tools.py`
+(what can be read), `agent.py` (the conversation with the AI service).
+
 ## Project Structure
 
 > _To be completed as the project grows._

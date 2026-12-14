@@ -19,6 +19,7 @@ ALLOWED_DETAILS = {
     "ScheduleTemplate": {"user", "change"},
     "CorrectionRequest": {"decision", "original_clock", "resulting_clock"},
     "Report": {"format", "scope", "from", "to"},
+    "Assistant": {"scope"},
 }
 
 # Never allowed, whatever the allow-list says (matched inside the key name).
