@@ -246,6 +246,10 @@ describe("PlanningPage", () => {
     await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     await screen.findByRole("table", { name: "Planning de l'équipe" });
     expect(calledPaths()).toContain("/v1/teams/t1/members/");
+    // Nor for the slots of the whole company: they would not fit in a page.
+    expect(calledPaths()).toContain(
+      "/v1/schedules/?date_from=2026-10-19&date_to=2026-10-25&team=t1&page=1&page_size=100",
+    );
     expect(calledPaths().some((path) => path.startsWith("/v1/users/"))).toBe(
       false,
     );
@@ -272,6 +276,7 @@ describe("PlanningPage", () => {
     await waitFor(() =>
       expect(calledPaths()).toContain("/v1/teams/t2/members/"),
     );
+    expect(calledPaths().some((path) => path.includes("&team=t2&"))).toBe(true);
   });
 
   it("lets a manager add a slot for a team member", async () => {

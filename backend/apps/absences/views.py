@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from apps.absences import services
 from apps.absences.models import Absence
 from apps.absences.serializers import AbsenceSerializer, AbsenceWriteSerializer
-from apps.schedules.selectors import can_plan, visible_users
+from apps.schedules.selectors import active_members, can_plan, visible_users
 from core.pagination import StandardPagination
 from core.permissions import IsManager
 
@@ -20,6 +20,7 @@ class Conflict(APIException):
 
 class AbsenceFilterSerializer(serializers.Serializer):
     user = serializers.UUIDField(required=False)
+    team = serializers.UUIDField(required=False, help_text="Membres actuels de cette équipe.")
     date_from = serializers.DateField(required=False)
     date_to = serializers.DateField(required=False)
 
@@ -72,6 +73,8 @@ class AbsenceViewSet(viewsets.ModelViewSet):
             filters = params.validated_data
             if "user" in filters:
                 absences = absences.filter(user_id=filters["user"])
+            if "team" in filters:
+                absences = absences.filter(user__in=active_members(filters["team"]))
             if "date_from" in filters:
                 absences = absences.filter(end_date__gte=filters["date_from"])
             if "date_to" in filters:
