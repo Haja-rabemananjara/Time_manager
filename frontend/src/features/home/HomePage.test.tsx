@@ -95,6 +95,15 @@ describe("HomePage", () => {
     expect(await screen.findByText(/, Lauren$/)).toBeInTheDocument();
   });
 
+  it("greets without a name when the profile cannot be loaded", async () => {
+    serve(/users\/me/);
+    renderPage();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Bonjour" }),
+    ).toHaveAttribute("aria-busy", "false");
+    expect(await screen.findByText("91,7 %")).toBeInTheDocument();
+  });
+
   it("shows the figures of the API", async () => {
     serve();
     const { container } = renderPage();
