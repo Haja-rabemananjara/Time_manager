@@ -283,6 +283,7 @@ function TeamDashboard() {
   const planned = rows.filter(
     (row) => row.tone === "office" || row.tone === "remote",
   );
+  const onSite = rows.filter((row) => row.tone === "office");
   const remote = rows.filter((row) => row.tone === "remote");
   const absent = rows.filter((row) => row.tone === "absent");
   const todayQueries = [today, schedules, upcoming];
@@ -330,9 +331,7 @@ function TeamDashboard() {
               label="Prévus aujourd'hui"
               value={planned.length}
               total={rows.length}
-              hint={
-                weekend ? "Week-end" : `Dont ${remote.length} en télétravail`
-              }
+              hint={weekend ? "Week-end" : `Dont ${onSite.length} sur site`}
               dot="bg-success"
             />
             <TodayStat
