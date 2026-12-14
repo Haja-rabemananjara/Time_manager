@@ -221,6 +221,8 @@ What differs from the local stack:
 TLS is terminated upstream, by the cloud load balancer, so no certificate
 lives in Compose and nginx serves plain HTTP on port 80.
 
+To put it online on a single Azure machine, with HTTPS: [docs/AZURE.md](docs/AZURE.md).
+
 ### Emails
 
 Development emails are captured by MailHog — nothing leaves the machine.
