@@ -18,8 +18,8 @@ const json = (body: unknown, status = 200) =>
 
 const finished = {
   id: "c1",
-  clock_in: "2026-11-02T09:00:00",
-  clock_out: "2026-11-02T17:00:00",
+  clock_in: "2026-11-02T09:00:00+01:00",
+  clock_out: "2026-11-02T17:00:00+01:00",
   work_mode: "remote",
   status: "active",
 };

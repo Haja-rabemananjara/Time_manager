@@ -29,7 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-import { toDateKey } from "@/features/dashboard/format";
+import { formatDay, fromPickerDate, toPickerDate } from "@/lib/day";
 
 import { SlotError } from "../api";
 import { slotFormSchema, type SlotFormValues } from "../schemas";
@@ -63,7 +63,7 @@ type SlotDialogProps = {
 };
 
 const longDate = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", {
+  formatDay(iso, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -235,12 +235,10 @@ export function SlotDialog({
                       locale={fr}
                       autoFocus
                       selected={
-                        field.value
-                          ? new Date(`${field.value}T00:00:00`)
-                          : undefined
+                        field.value ? toPickerDate(field.value) : undefined
                       }
                       onSelect={(picked) => {
-                        field.onChange(picked ? toDateKey(picked) : "");
+                        field.onChange(picked ? fromPickerDate(picked) : "");
                         setDateOpen(false);
                       }}
                     />

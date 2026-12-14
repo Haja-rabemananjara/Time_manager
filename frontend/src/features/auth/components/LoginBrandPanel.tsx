@@ -1,3 +1,4 @@
+import { formatInstant, formatTime } from "@/lib/day";
 import { cn } from "@/lib/utils";
 import primebankLogo from "@/assets/primebank-logo-white.png";
 
@@ -17,15 +18,12 @@ export function LoginBrandPanel() {
   const now = useNow();
   const weather = useWeather();
   const WeatherIcon = weather ? WEATHER_ICONS[weather.kind] : null;
-  const date = now.toLocaleDateString("fr-FR", {
+  const date = formatInstant(now, {
     weekday: "long",
     day: "numeric",
     month: "long",
   });
-  const time = now.toLocaleTimeString("fr-FR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const time = formatTime(now);
 
   return (
     <div className="relative hidden w-[55%] shrink-0 lg:block">

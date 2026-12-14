@@ -51,7 +51,7 @@ const absence = (overrides: Partial<Absence>): Absence => ({
 const WEEK = { from: "2026-10-12", to: "2026-10-18" };
 
 describe("periods", () => {
-  const thursday = new Date(2026, 9, 22);
+  const thursday = "2026-10-22";
 
   it("builds the current and the previous week, Monday to Sunday", () => {
     expect(weekRange(thursday)).toEqual({

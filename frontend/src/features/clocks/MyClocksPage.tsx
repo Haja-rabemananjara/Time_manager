@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/features/auth/hooks/use-now";
 import { ClockCard } from "@/features/dashboard/components/ClockCard";
 import { StatTile } from "@/features/dashboard/components/StatTile";
-import { formatMinutes, toDateKey } from "@/features/dashboard/format";
+import { formatMinutes } from "@/features/dashboard/format";
 import { useClock } from "@/features/dashboard/hooks/use-clock";
 import { DateRangeFilter } from "@/features/manager/components/DateRangeFilter";
 import { monthRange, type Range } from "@/features/manager/insights";
@@ -25,6 +25,7 @@ import { useArrivals } from "@/features/reports/hooks/use-arrivals";
 import { useGlobalReport } from "@/features/reports/hooks/use-global-report";
 import { formatDay } from "@/features/reports/period";
 import { ReportBody } from "@/features/reports/ReportsPage";
+import { today as dayOf } from "@/lib/day";
 
 import { clockRows, clockStats, weeklyHours } from "./analysis";
 import { ClockHistoryTable } from "./components/ClockHistoryTable";
@@ -35,8 +36,8 @@ const minutes = (hours: number) => Math.round(hours * 60);
 /** Clock in and out, then the detailed analysis of a chosen period. */
 export function MyClocksPage() {
   const now = useNow(10_000);
-  const today = toDateKey(now);
-  const [range, setRange] = useState<Range>(() => monthRange(new Date()));
+  const today = dayOf(now);
+  const [range, setRange] = useState<Range>(() => monthRange(dayOf()));
 
   const queryClient = useQueryClient();
   const { state: clockState, pending, clockIn, clockOut } = useClock();
@@ -74,7 +75,7 @@ export function MyClocksPage() {
             Du {formatDay(range.from)} au {formatDay(range.to)}
           </p>
         </div>
-        <DateRangeFilter value={range} today={now} onChange={setRange} />
+        <DateRangeFilter value={range} today={today} onChange={setRange} />
       </header>
 
       <ClockCard

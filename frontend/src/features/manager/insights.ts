@@ -1,13 +1,18 @@
-import { toDateKey } from "@/features/dashboard/format";
 import type { Absence, PlannedUser, Schedule } from "@/features/planning/types";
+import {
+  addDays,
+  daysFrom,
+  formatDay,
+  startOfMonth,
+  startOfWeek,
+  type Day,
+} from "@/lib/day";
 
 /** First and last hour shown on the day timeline. */
 export const DAY_START = 7;
 export const DAY_END = 20;
 
-export type Range = { from: string; to: string };
-
-const parse = (iso: string) => new Date(`${iso}T00:00:00`);
+export type Range = { from: Day; to: Day };
 
 export const fullName = (user: Pick<PlannedUser, "first_name" | "last_name">) =>
   `${user.first_name} ${user.last_name}`.trim();
@@ -16,44 +21,26 @@ export const initials = (user: Pick<PlannedUser, "first_name" | "last_name">) =>
   `${user.first_name[0] ?? ""}${user.last_name[0] ?? ""}`.toUpperCase();
 
 /** Monday to Sunday of the week `offset` weeks away from `today`. */
-export function weekRange(today: Date, offset = 0): Range {
-  const monday = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate(),
-  );
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7) + offset * 7);
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
-  return { from: toDateKey(monday), to: toDateKey(sunday) };
+export function weekRange(today: Day, offset = 0): Range {
+  const monday = addDays(startOfWeek(today), offset * 7);
+  return { from: monday, to: addDays(monday, 6) };
 }
 
 /** From the 1st of the month to `today`. */
-export function monthRange(today: Date): Range {
-  return {
-    from: toDateKey(new Date(today.getFullYear(), today.getMonth(), 1)),
-    to: toDateKey(today),
-  };
+export function monthRange(today: Day): Range {
+  return { from: startOfMonth(today), to: today };
 }
 
 const shortDay = (iso: string) =>
-  parse(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  formatDay(iso, { day: "numeric", month: "short" });
 
 /** "13 oct. - 19 oct." */
 export const rangeLabel = ({ from, to }: Range) =>
   from === to ? shortDay(from) : `${shortDay(from)} - ${shortDay(to)}`;
 
 /** Every date of the range, bounds included. */
-export function daysOf({ from, to }: Range): string[] {
-  const days: string[] = [];
-  for (
-    let day = parse(from);
-    toDateKey(day) <= to;
-    day.setDate(day.getDate() + 1)
-  ) {
-    days.push(toDateKey(day));
-  }
-  return days;
+export function daysOf({ from, to }: Range): Day[] {
+  return daysFrom(from, to);
 }
 
 /** "09:30:00" -> minutes since midnight. */
@@ -100,10 +87,7 @@ export function timelineRows(
         item.end_date >= today,
     );
     if (absence) {
-      const until = parse(absence.end_date).toLocaleDateString("fr-FR", {
-        day: "numeric",
-        month: "short",
-      });
+      const until = shortDay(absence.end_date);
       return {
         ...base,
         status: `Absent jusqu'au ${until}`,

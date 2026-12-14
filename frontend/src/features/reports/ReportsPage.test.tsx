@@ -125,7 +125,7 @@ describe("ReportsPage", () => {
       screen.getByRole("button", { name: "Remonter d'une période" }),
     );
 
-    const before = periodRange("month", new Date(), 1);
+    const before = periodRange("month", undefined, 1);
     await waitFor(() =>
       expect(String(mockedFetch.mock.lastCall?.[0])).toContain(
         `from=${before.from}&to=${before.to}`,
@@ -169,7 +169,7 @@ describe("ReportsPage", () => {
     await userEvent.click(
       screen.getByRole("combobox", { name: "Période de comparaison" }),
     );
-    const chosen = periodRange("month", new Date(), 3);
+    const chosen = periodRange("month", undefined, 3);
     const label = periodLabel("month", chosen.from);
     await userEvent.click(await screen.findByRole("option", { name: label }));
 

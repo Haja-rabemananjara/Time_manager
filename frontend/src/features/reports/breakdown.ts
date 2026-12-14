@@ -1,5 +1,12 @@
-import { toDateKey } from "@/features/dashboard/format";
 import type { Schedule } from "@/features/planning/types";
+import {
+  addDays,
+  daysFrom,
+  formatDay,
+  isoWeek,
+  isWeekend,
+  weekday,
+} from "@/lib/day";
 
 import type {
   AbsenceRow,
@@ -38,27 +45,15 @@ export type Range = { from: string; to: string };
 export const LOW_RATIO = 0.9;
 const WORKDAYS_PER_WEEK = 5;
 
-const parse = (iso: string) => new Date(`${iso}T00:00:00`);
-
 const name = (person: ReportPerson) =>
   `${person.first_name} ${person.last_name}`.trim();
 
 const initials = (person: ReportPerson) =>
   `${person.first_name[0] ?? ""}${person.last_name[0] ?? ""}`.toUpperCase();
 
-function daysOf({ from, to }: Range): string[] {
-  const days: string[] = [];
-  for (
-    let day = parse(from);
-    toDateKey(day) <= to;
-    day.setDate(day.getDate() + 1)
-  ) {
-    days.push(toDateKey(day));
-  }
-  return days;
-}
+const daysOf = ({ from, to }: Range) => daysFrom(from, to);
 
-const isWeekday = (iso: string) => ![0, 6].includes(parse(iso).getDay());
+const isWeekday = (iso: string) => !isWeekend(iso);
 
 function absentDays(absences: AbsenceRow[], userId: string, range: Range) {
   return new Set(
@@ -170,24 +165,8 @@ export type WeekTotal = {
   partial: boolean;
 };
 
-const short = (date: Date) =>
-  date.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-
-/** ISO week number of a Monday. */
-function isoWeek(monday: Date) {
-  const thursday = new Date(monday);
-  thursday.setDate(monday.getDate() + 3);
-  const firstThursday = new Date(thursday.getFullYear(), 0, 4);
-  return (
-    1 +
-    Math.round(
-      ((thursday.getTime() - firstThursday.getTime()) / 86_400_000 -
-        3 +
-        ((firstThursday.getDay() + 6) % 7)) /
-        7,
-    )
-  );
-}
+const short = (day: string) =>
+  formatDay(day, { day: "numeric", month: "short" });
 
 /** The weeks of one person, whichever report they come from. */
 type WeeklyPerson = { user: { id: string }; weeks: WeekHours[] };
@@ -214,12 +193,10 @@ export function weeklyTotals(
     }
   }
   return [...totals.keys()].sort().map((weekStart) => {
-    const monday = parse(weekStart);
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-    const first = weekStart < range.from ? parse(range.from) : monday;
-    const lastKey = [toDateKey(sunday), range.to, today].sort()[0];
-    const workdays = daysOf({ from: toDateKey(first), to: lastKey }).filter(
+    const sunday = addDays(weekStart, 6);
+    const first = weekStart < range.from ? range.from : weekStart;
+    const lastKey = [sunday, range.to, today].sort()[0];
+    const workdays = daysOf({ from: first, to: lastKey }).filter(
       isWeekday,
     ).length;
     const weekly = people
@@ -234,11 +211,11 @@ export function weeklyTotals(
       : null;
     return {
       weekStart,
-      label: `Sem. ${isoWeek(monday)}`,
-      range: `${short(first)} - ${short(parse(lastKey))}`,
+      label: `Sem. ${isoWeek(weekStart)}`,
+      range: `${short(first)} - ${short(lastKey)}`,
       hours: Math.round((totals.get(weekStart) ?? 0) * 100) / 100,
       planned,
-      partial: weekStart < range.from || lastKey < toDateKey(sunday),
+      partial: weekStart < range.from || lastKey < sunday,
     };
   });
 }
@@ -411,10 +388,8 @@ export function sitePresence(
       const mine = slots.filter(
         (slot) => directionOf(data, slot.user.id).id === direction.id,
       );
-      const days = [1, 2, 3, 4, 5].map((weekday) => {
-        const ofDay = mine.filter(
-          (slot) => parse(slot.date).getDay() === weekday,
-        );
+      const days = [0, 1, 2, 3, 4].map((index) => {
+        const ofDay = mine.filter((slot) => weekday(slot.date) === index);
         if (ofDay.length === 0) return null;
         const onSite = ofDay.filter(
           (slot) =>

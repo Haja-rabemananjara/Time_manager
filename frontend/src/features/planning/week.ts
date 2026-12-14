@@ -1,54 +1,34 @@
-import { toDateKey } from "@/features/dashboard/format";
+import { addDays, dateOf, formatDay, monthOf, type Day } from "@/lib/day";
 
 import type { Absence, Schedule } from "./types";
 
-/** Monday of the week containing `date`, at midnight. */
-export function startOfWeek(date: Date): Date {
-  const monday = new Date(date);
-  monday.setHours(0, 0, 0, 0);
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  return monday;
-}
-
-export function addDays(date: Date, days: number): Date {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
-}
-
 /** The 7 days of the week starting on `monday`. */
-export function weekDays(monday: Date): Date[] {
+export function weekDays(monday: Day): Day[] {
   return Array.from({ length: 7 }, (_, index) => addDays(monday, index));
 }
 
 /** "19 au 25 octobre 2026", or "27 octobre au 2 novembre 2026". */
-export function weekRangeLabel(monday: Date): string {
+export function weekRangeLabel(monday: Day): string {
   const sunday = addDays(monday, 6);
-  const end = sunday.toLocaleDateString("fr-FR", {
+  const end = formatDay(sunday, {
     day: "numeric",
     month: "long",
     year: "numeric",
   });
-  const sameMonth = monday.getMonth() === sunday.getMonth();
-  const start = monday.toLocaleDateString(
-    "fr-FR",
+  const sameMonth = monthOf(monday) === monthOf(sunday);
+  const start = formatDay(
+    monday,
     sameMonth ? { day: "numeric" } : { day: "numeric", month: "long" },
   );
   return `${start} au ${end}`;
 }
 
 /** "lun." and "19" for the column headers. */
-export function dayLabels(day: Date) {
+export function dayLabels(day: Day) {
   return {
-    weekday: day
-      .toLocaleDateString("fr-FR", { weekday: "short" })
-      .replace(".", ""),
-    long: day.toLocaleDateString("fr-FR", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-    }),
-    number: String(day.getDate()),
+    weekday: formatDay(day, { weekday: "short" }).replace(".", ""),
+    long: formatDay(day, { weekday: "long", day: "numeric", month: "long" }),
+    number: String(dateOf(day)),
   };
 }
 
@@ -79,26 +59,24 @@ export function plannedMinutes(slots: Schedule[]): number {
 /** Slots of one person on one day, sorted by start time. */
 export function slotsOn(
   slots: Schedule[],
-  day: Date,
+  day: Day,
   userId?: string,
 ): Schedule[] {
-  const key = toDateKey(day);
   return slots
-    .filter((slot) => slot.date === key && (!userId || slot.user.id === userId))
+    .filter((slot) => slot.date === day && (!userId || slot.user.id === userId))
     .sort((a, b) => a.planned_start.localeCompare(b.planned_start));
 }
 
 /** The absence covering `day` for this person, if any. */
 export function absenceOn(
   absences: Absence[],
-  day: Date,
+  day: Day,
   userId?: string,
 ): Absence | undefined {
-  const key = toDateKey(day);
   return absences.find(
     (absence) =>
-      absence.start_date <= key &&
-      absence.end_date >= key &&
+      absence.start_date <= day &&
+      absence.end_date >= day &&
       (!userId || absence.user.id === userId),
   );
 }

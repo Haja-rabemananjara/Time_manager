@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { toDateKey } from "@/features/dashboard/format";
+import { addDays, type Day } from "@/lib/day";
 
 import { fetchAll } from "../api";
 import type { Absence, Schedule } from "../types";
-import { addDays } from "../week";
 
 type Loaded =
   | { status: "error" }
@@ -17,15 +16,15 @@ type State = { status: "loading" } | Loaded;
  * (GET /api/v1/schedules/ and /api/v1/absences/).
  * With `userId`, only that person; otherwise everyone the viewer may see.
  */
-export function useWeekPlanning(monday: Date, userId?: string) {
+export function useWeekPlanning(monday: Day, userId?: string) {
   const [version, setVersion] = useState(0);
   const [result, setResult] = useState<{
     week: string;
     key: string;
     value: Loaded;
   } | null>(null);
-  const from = toDateKey(monday);
-  const to = toDateKey(addDays(monday, 6));
+  const from = monday;
+  const to = addDays(monday, 6);
   // Another week or person shows the loading state until its answer arrives.
   // A reload of the same week keeps the current data on screen meanwhile.
   const week = `${from}|${to}|${userId ?? ""}`;

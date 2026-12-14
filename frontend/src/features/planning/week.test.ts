@@ -3,13 +3,11 @@ import { describe, expect, it } from "vitest";
 import type { Absence, Schedule } from "./types";
 import {
   absenceOn,
-  addDays,
   dayLabels,
   plannedMinutes,
   shortTime,
   slotMinutes,
   slotsOn,
-  startOfWeek,
   weekDays,
   weekRangeLabel,
 } from "./week";
@@ -34,28 +32,20 @@ function slot(partial: Partial<Schedule>): Schedule {
 }
 
 describe("week helpers", () => {
-  it("finds the Monday of any day, Sunday included", () => {
-    expect(startOfWeek(new Date(2026, 9, 21)).getDate()).toBe(19);
-    expect(startOfWeek(new Date(2026, 9, 25)).getDate()).toBe(19);
-    expect(startOfWeek(new Date(2026, 9, 19)).getDate()).toBe(19);
-  });
-
   it("lists the 7 days of the week", () => {
-    const days = weekDays(new Date(2026, 9, 19));
+    const days = weekDays("2026-10-26");
     expect(days).toHaveLength(7);
-    expect(days[6].getDate()).toBe(25);
-    expect(addDays(days[6], 1).getMonth()).toBe(9);
+    expect(days[0]).toBe("2026-10-26");
+    expect(days[6]).toBe("2026-11-01");
   });
 
   it("writes the week range in French", () => {
-    expect(weekRangeLabel(new Date(2026, 9, 19))).toBe("19 au 25 octobre 2026");
-    expect(weekRangeLabel(new Date(2026, 9, 26))).toBe(
-      "26 octobre au 1 novembre 2026",
-    );
+    expect(weekRangeLabel("2026-10-19")).toBe("19 au 25 octobre 2026");
+    expect(weekRangeLabel("2026-10-26")).toBe("26 octobre au 1 novembre 2026");
   });
 
   it("gives short labels for the column headers", () => {
-    const labels = dayLabels(new Date(2026, 9, 19));
+    const labels = dayLabels("2026-10-19");
     expect(labels.weekday).toBe("lun");
     expect(labels.number).toBe("19");
     expect(labels.long).toBe("lundi 19 octobre");
@@ -81,7 +71,7 @@ describe("week helpers", () => {
       slot({ id: "other-day", date: "2026-10-20" }),
       slot({ id: "other-user", user: { ...user, id: "u2" } }),
     ];
-    const monday = new Date(2026, 9, 19);
+    const monday = "2026-10-19";
     expect(slotsOn(slots, monday, "u1").map((s) => s.id)).toEqual([
       "early",
       "late",
@@ -99,9 +89,9 @@ describe("week helpers", () => {
         end_date: "2026-10-21",
       },
     ];
-    expect(absenceOn(absences, new Date(2026, 9, 21), "u1")?.id).toBe("a1");
-    expect(absenceOn(absences, new Date(2026, 9, 22), "u1")).toBeUndefined();
-    expect(absenceOn(absences, new Date(2026, 9, 20), "u2")).toBeUndefined();
-    expect(absenceOn(absences, new Date(2026, 9, 20))?.id).toBe("a1");
+    expect(absenceOn(absences, "2026-10-21", "u1")?.id).toBe("a1");
+    expect(absenceOn(absences, "2026-10-22", "u1")).toBeUndefined();
+    expect(absenceOn(absences, "2026-10-20", "u2")).toBeUndefined();
+    expect(absenceOn(absences, "2026-10-20")?.id).toBe("a1");
   });
 });
