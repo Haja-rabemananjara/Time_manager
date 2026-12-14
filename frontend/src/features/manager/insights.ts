@@ -67,6 +67,10 @@ export type TimelineRow = {
 
 const shortTime = (time: string) => time.slice(0, 5);
 
+/** A refused remote day is spent at the office. */
+const isRemote = (slot: Schedule) =>
+  slot.work_mode === "remote" && slot.remote_status !== "rejected";
+
 /** One row per member for today: planned work slots or absence. */
 export function timelineRows(
   members: PlannedUser[],
@@ -111,7 +115,7 @@ export function timelineRows(
         slots: [],
       };
     }
-    const remote = work.every((slot) => slot.work_mode === "remote");
+    const remote = work.every(isRemote);
     const first = work[0];
     const last = work[work.length - 1];
     return {
@@ -121,7 +125,7 @@ export function timelineRows(
       slots: work.map((slot) => ({
         start: minutesOf(slot.planned_start),
         end: minutesOf(slot.planned_end),
-        remote: slot.work_mode === "remote",
+        remote: isRemote(slot),
       })),
     };
   });
