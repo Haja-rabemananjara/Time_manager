@@ -181,7 +181,7 @@ describe("ReportsPage", () => {
     expect(await screen.findByText(`${label} : 90 %`)).toBeInTheDocument();
   });
 
-  it("loads twelve months of KPIs when the 12 mois view is opened", async () => {
+  it("loads twelve months of KPIs when the monthly view is opened", async () => {
     mockedFetch.mockImplementation((path) =>
       String(path).startsWith("/v1/reports/history/")
         ? respond({ ...REPORT, months: [] })
@@ -191,7 +191,7 @@ describe("ReportsPage", () => {
     await screen.findAllByRole("article");
     const views = screen.getByRole("group", { name: "Vue de la comparaison" });
 
-    fireEvent.click(within(views).getByRole("button", { name: "12 mois" }));
+    fireEvent.click(within(views).getByRole("button", { name: "Par mois" }));
 
     await waitFor(() =>
       expect(String(mockedFetch.mock.lastCall?.[0])).toMatch(

@@ -219,7 +219,7 @@ export function ReportsPage() {
     };
   }, [breakdown.state, teamFilter, from, to, today]);
 
-  // Twelve months ending with the period shown, for the "12 mois" view.
+  // Twelve months ending with the period shown, for the "Par mois" view.
   const historyEnd = new Date(`${to}T00:00:00`);
   const historyFrom = toDateKey(
     new Date(historyEnd.getFullYear(), historyEnd.getMonth() - 11, 1),

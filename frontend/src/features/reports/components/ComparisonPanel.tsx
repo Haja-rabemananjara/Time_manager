@@ -265,13 +265,40 @@ const SHORT_MONTH = (iso: string) =>
     year: "2-digit",
   });
 
-/** One KPI at a time over the last twelve months. */
+const LONG_MONTH = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", {
+    month: "long",
+    year: "numeric",
+  });
+
+/** The months that have clocks: an empty month would only flatten the line. */
+const monthsWithData = (history: KpiHistory) =>
+  history.months.filter((month) => month.has_data);
+
+/** The subtitle of the monthly view, from the first month with data. */
+function monthsDescription(history: Loadable<{ history: KpiHistory }>) {
+  if (history.status !== "ready") return "Évolution mois par mois";
+  const first = monthsWithData(history.history)[0];
+  return first
+    ? `Évolution mois par mois depuis ${LONG_MONTH(first.month)}`
+    : "Évolution mois par mois";
+}
+
+/** One KPI at a time, over the months of the last year that have data. */
 function MonthsChart({ history }: { history: KpiHistory }) {
+  const months = monthsWithData(history);
   const keys = history.months[0]?.kpis ?? [];
   const [key, setKey] = useState(keys[0]?.key ?? "");
   const point = (kpis: KpiValue[]) => kpis.find((kpi) => kpi.key === key);
   const chosen = keys.find((kpi) => kpi.key === key);
-  const data = history.months.map((month) => ({
+  if (months.length === 0) {
+    return (
+      <p className="py-10 text-center text-sm text-muted-foreground">
+        Pas encore de pointages sur cette période.
+      </p>
+    );
+  }
+  const data = months.map((month) => ({
     label: SHORT_MONTH(month.month),
     value: point(month.kpis)?.value ?? null,
   }));
@@ -350,14 +377,14 @@ export function ComparisonPanel({
   const views: { value: ViewKey; label: string }[] = [
     { value: "kpis", label: "Indicateurs" },
     ...(weeks ? [{ value: "weeks" as const, label: "Semaines" }] : []),
-    { value: "months", label: "12 mois" },
+    { value: "months", label: "Par mois" },
   ];
   return (
     <ReportPanel
       title="Comparaison"
       description={
         view === "months"
-          ? "Évolution sur les douze derniers mois"
+          ? monthsDescription(history)
           : `${currentLabel} comparé à ${comparedPhrase}`
       }
       aside={
