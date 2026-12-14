@@ -1,3 +1,4 @@
+import { PresenceDot } from "@/components/shared/PresenceDot";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -103,9 +104,10 @@ export function PendingRequests({ requests }: { requests: Schedule[] }) {
             <div className="flex items-start gap-3">
               <span
                 aria-hidden
-                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
+                className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
               >
                 {initials(user)}
+                <PresenceDot userId={user.id} />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
