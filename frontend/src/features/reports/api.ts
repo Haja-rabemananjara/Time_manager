@@ -116,6 +116,8 @@ export type KpiHistory = {
     month: string;
     date_from: string;
     date_to: string;
+    /** At least one clock in the month: months without any are not drawn. */
+    has_data: boolean;
     kpis: KpiValue[];
   }[];
 };

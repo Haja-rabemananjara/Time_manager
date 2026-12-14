@@ -213,6 +213,7 @@ class MonthKpisSerializer(serializers.Serializer):
     month = serializers.DateField(help_text="Premier jour du mois.")
     date_from = serializers.DateField()
     date_to = serializers.DateField()
+    has_data = serializers.BooleanField(help_text="Au moins un pointage dans le mois.")
     kpis = KpiValueSerializer(many=True)
 
 

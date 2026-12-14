@@ -44,6 +44,7 @@ const HISTORY: KpiHistory = {
       month: "2026-01-01",
       date_from: "2026-01-01",
       date_to: "2026-01-31",
+      has_data: false,
       kpis: [
         {
           key: "punctuality",
@@ -57,6 +58,7 @@ const HISTORY: KpiHistory = {
       month: "2026-02-01",
       date_from: "2026-02-01",
       date_to: "2026-02-28",
+      has_data: true,
       kpis: [
         {
           key: "punctuality",
@@ -108,7 +110,7 @@ describe("ComparisonPanel", () => {
 
   it("asks for another view", () => {
     const onViewChange = renderPanel("kpis");
-    fireEvent.click(screen.getByRole("button", { name: "12 mois" }));
+    fireEvent.click(screen.getByRole("button", { name: "Par mois" }));
     expect(onViewChange).toHaveBeenCalledWith("months");
   });
 
@@ -128,11 +130,36 @@ describe("ComparisonPanel", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("draws one KPI month by month", () => {
+  it("draws one KPI month by month, from the first month with clocks", () => {
     renderPanel("months");
+    const chart = screen.getByRole("img", {
+      name: /Taux de ponctualité mois par mois/,
+    });
+    // January has no clock: it is left out instead of drawn as a gap.
+    expect(chart.getAttribute("aria-label")).not.toMatch(/janv/);
+    expect(chart.getAttribute("aria-label")).toMatch(/févr\. 26 : 85/);
     expect(
-      screen.getByRole("img", { name: /Taux de ponctualité mois par mois/ }),
+      screen.getByText("Évolution mois par mois depuis février 2026"),
     ).toBeInTheDocument();
+  });
+
+  it("says when no month has clocks yet", () => {
+    renderPanel("months", {
+      history: {
+        status: "ready",
+        history: {
+          ...HISTORY,
+          months: HISTORY.months.map((month) => ({
+            ...month,
+            has_data: false,
+          })),
+        },
+      },
+    });
+    expect(
+      screen.getByText("Pas encore de pointages sur cette période."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Évolution mois par mois")).toBeInTheDocument();
   });
 
   it("says when the data cannot be loaded", () => {
