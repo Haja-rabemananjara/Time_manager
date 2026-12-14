@@ -5,53 +5,24 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Role } from "@/features/auth/jwt";
-import { apiFetch } from "@/lib/api-client";
 import { checkA11y } from "@/test/axe";
-import { fakeToken } from "@/test/fake-token";
+import {
+  absence,
+  ana,
+  body,
+  leo,
+  mockedFetch,
+  page,
+  signIn,
+  slot,
+} from "@/test/fixtures/planning";
 
 import { PlanningPage } from "./PlanningPage";
-import type { Absence, Schedule } from "./types";
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
-const mockedFetch = vi.mocked(apiFetch);
-
-const ana = {
-  id: "u2",
-  email: "ana@primebank.fr",
-  first_name: "Ana",
-  last_name: "Bello",
-};
-const leo = {
-  id: "u3",
-  email: "leo@primebank.fr",
-  first_name: "Léo",
-  last_name: "Diallo",
-};
 
 const anaMember = { ...ana, role: "employee", is_active: true };
 const leoMember = { ...leo, role: "employee", is_active: true };
-
-const slot: Schedule = {
-  id: "s1",
-  user: ana,
-  date: "2026-10-19",
-  planned_start: "09:00:00",
-  planned_end: "17:00:00",
-  type: "work",
-  work_mode: "office",
-  remote_status: "",
-  created_by: "u1",
-  created_at: "",
-  updated_at: "",
-};
-
-const absence: Absence = {
-  id: "a1",
-  user: ana,
-  type: "paid_leave",
-  start_date: "2026-10-21",
-  end_date: "2026-10-21",
-};
 
 const team = {
   id: "t1",
@@ -68,10 +39,6 @@ const team = {
   member_count: 2,
   created_at: "",
 };
-
-const page = (results: unknown[]) =>
-  new Response(JSON.stringify({ count: results.length, next: null, results }));
-const body = (value: unknown) => new Response(JSON.stringify(value));
 
 function backend(people: unknown[] = []) {
   mockedFetch.mockImplementation(async (path: string) => {
@@ -94,10 +61,7 @@ function backend(people: unknown[] = []) {
 }
 
 function renderPage(role: Role, id: string, people: unknown[] = []) {
-  sessionStorage.setItem(
-    "tm.access",
-    fakeToken(role, "lauren@primebank.fr", { user_id: id }),
-  );
+  signIn(role, id);
   backend(people);
   return renderDom(
     <MemoryRouter>
