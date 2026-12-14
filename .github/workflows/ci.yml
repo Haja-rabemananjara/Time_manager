@@ -95,7 +95,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DJANGO_SETTINGS_MODULE: config.settings.dev
-      DJANGO_SECRET_KEY: ci-only-not-a-secret
+      DEMO_PASSWORD: ci-only-password
       POSTGRES_DB: primebank
       POSTGRES_USER: primebank
       POSTGRES_PASSWORD: ci-only-password
