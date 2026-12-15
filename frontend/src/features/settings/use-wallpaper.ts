@@ -3,9 +3,7 @@ import type { CSSProperties } from "react";
 
 import { getWallpaperImage } from "./api";
 import { readStoredAppearance } from "./appearance";
-import { useAppearance } from "./hooks";
-
-export const wallpaperImageKey = ["settings", "wallpaper-image"] as const;
+import { useAppearance, wallpaperImageKey } from "./hooks";
 
 /** The image as a data: URL, usable in CSS with nothing to free afterwards. */
 async function loadImage(): Promise<string> {
@@ -18,6 +16,15 @@ async function loadImage(): Promise<string> {
   });
 }
 
+/** The imported image, fetched only when it is needed. */
+export const useWallpaperImage = (enabled: boolean) =>
+  useQuery({
+    queryKey: wallpaperImageKey,
+    queryFn: loadImage,
+    enabled,
+    staleTime: Infinity,
+  });
+
 /**
  * Background of the signed-in pages: a catalogue design, or the imported
  * image under a veil of the page colour so titles stay readable on any photo.
@@ -27,12 +34,7 @@ export function useWallpaper(): { className: string; style?: CSSProperties } {
   const wallpaper = (data ?? readStoredAppearance()).wallpaper;
   const custom = wallpaper === "custom";
 
-  const image = useQuery({
-    queryKey: wallpaperImageKey,
-    queryFn: loadImage,
-    enabled: custom,
-    staleTime: Infinity,
-  });
+  const image = useWallpaperImage(custom);
 
   const url = image.data;
   if (!custom) return { className: `wallpaper-${wallpaper}` };

@@ -10,6 +10,8 @@ export type Appearance = {
   font_scale: FontScale;
   reduce_motion: boolean;
   wallpaper: Wallpaper;
+  /** Read-only: an imported image exists on the server. */
+  has_wallpaper_image: boolean;
 };
 
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -17,6 +19,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   font_scale: 100,
   reduce_motion: false,
   wallpaper: "none",
+  has_wallpaper_image: false,
 };
 
 export const THEME_OPTIONS: { value: Theme; label: string }[] = [

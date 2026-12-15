@@ -28,6 +28,7 @@ const saved: Appearance = {
   font_scale: 100,
   reduce_motion: false,
   wallpaper: "none",
+  has_wallpaper_image: false,
 };
 
 /** Serves the preferences; PATCH merges the body unless `failPatch`. */

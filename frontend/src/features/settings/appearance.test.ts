@@ -59,6 +59,7 @@ describe("appearance", () => {
       font_scale: 115,
       reduce_motion: true,
       wallpaper: "none",
+      has_wallpaper_image: false,
     });
     const root = document.documentElement;
     expect(root.dataset.theme).toBe("dark");
