@@ -43,6 +43,17 @@ def create_user(*, actor, password=None, **fields):
 
 
 @transaction.atomic
+def _erase_wallpaper_image(user):
+    """A deactivated or anonymized account keeps no imported picture."""
+    preferences = UserPreferences.objects.filter(user=user).first()
+    if preferences is None or not preferences.wallpaper_image:
+        return
+    preferences.wallpaper_image.delete(save=False)
+    if preferences.wallpaper == UserPreferences.Wallpaper.CUSTOM:
+        preferences.wallpaper = UserPreferences.Wallpaper.NONE
+    preferences.save(update_fields=["wallpaper_image", "wallpaper", "updated_at"])
+
+
 def set_user_active(*, user, actor, is_active, deleted=False):
     """Activates or deactivates an account.
 
@@ -59,6 +70,7 @@ def set_user_active(*, user, actor, is_active, deleted=False):
         user.phone = ""
         if user.avatar:
             user.avatar.delete(save=False)
+        _erase_wallpaper_image(user)
     user.save(update_fields=["is_active", "deactivated_at", "phone", "avatar"])
     record(
         actor=actor,
@@ -114,6 +126,7 @@ def anonymize_user(*, user, actor=None):
         return user
     if user.avatar:
         user.avatar.delete(save=False)
+    _erase_wallpaper_image(user)
     user.email = f"anonymized-{user.id}@deleted.local"
     user.first_name = ""
     user.last_name = ""

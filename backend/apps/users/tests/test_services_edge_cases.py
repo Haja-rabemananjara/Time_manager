@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.notifications.models import Notification, PushSubscription
-from apps.users.models import User
+from apps.users.models import User, UserPreferences
 from apps.users.services import anonymize_user, create_user, set_user_active, update_user
 from apps.users.tests.factories import AdminFactory, UserFactory
 
@@ -24,8 +24,47 @@ def _with_avatar(user):
     return user
 
 
+def _with_wallpaper(user, chosen="custom"):
+    """Attach an imported wallpaper to a user (storage content is irrelevant)."""
+    preferences = UserPreferences.objects.create(user=user, wallpaper=chosen)
+    preferences.wallpaper_image = SimpleUploadedFile("fond.webp", b"x")
+    preferences.save()
+    return preferences
+
+
 @override_settings(PASSWORD_HASHERS=FAST_HASHER, MEDIA_ROOT=tempfile.mkdtemp())
 class UserServicesEdgeCaseTests(TestCase):
+    def test_deactivating_removes_the_imported_wallpaper(self):
+        user = UserFactory()
+        preferences = _with_wallpaper(user)
+        storage, name = preferences.wallpaper_image.storage, preferences.wallpaper_image.name
+
+        set_user_active(user=user, actor=None, is_active=False)
+
+        preferences.refresh_from_db()
+        self.assertFalse(preferences.wallpaper_image)
+        self.assertEqual(preferences.wallpaper, "none")
+        self.assertFalse(storage.exists(name))
+
+    def test_anonymizing_removes_the_wallpaper_and_keeps_a_catalogue_choice(self):
+        user = UserFactory()
+        preferences = _with_wallpaper(user, chosen="forest")
+
+        anonymize_user(user=user)
+
+        preferences.refresh_from_db()
+        self.assertFalse(preferences.wallpaper_image)
+        self.assertEqual(preferences.wallpaper, "forest")
+
+    def test_deactivating_without_preferences_or_image_is_harmless(self):
+        lonely, plain = UserFactory(), UserFactory()
+        UserPreferences.objects.create(user=plain)
+
+        set_user_active(user=lonely, actor=None, is_active=False)
+        set_user_active(user=plain, actor=None, is_active=False)
+
+        self.assertFalse(UserPreferences.objects.filter(user=lonely).exists())
+
     def test_deactivating_user_with_avatar_removes_it(self):
         user = _with_avatar(UserFactory())
         self.assertTrue(user.avatar)
