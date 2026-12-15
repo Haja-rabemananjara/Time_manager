@@ -1,6 +1,8 @@
 import { ChevronRightIcon } from "lucide-react";
 import { Fragment, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+
 import {
   Table,
   TableBody,
@@ -12,10 +14,17 @@ import {
 import { cn } from "@/lib/utils";
 
 import { describeDetails, targetName } from "../describe";
+import { AuditDetailsDialog } from "./AuditDetailsDialog";
 import { formatParis, shortId } from "../format";
 import { actionLabel, entityLabel, type AuditEntry } from "../types";
 
-function AuditRow({ entry }: { entry: AuditEntry }) {
+function AuditRow({
+  entry,
+  onDetails,
+}: {
+  entry: AuditEntry;
+  onDetails: (entry: AuditEntry) => void;
+}) {
   const [open, setOpen] = useState(false);
   const panelId = `audit-details-${entry.id}`;
   const date = formatParis(entry.occurred_at);
@@ -61,9 +70,19 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
             )
           )}
         </TableCell>
+        <TableCell className="pr-4 text-right">
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`Détails de l'action du ${date}`}
+            onClick={() => onDetails(entry)}
+          >
+            Détails
+          </Button>
+        </TableCell>
       </TableRow>
       <TableRow id={panelId} hidden={!open} className="bg-surface-alt">
-        <TableCell colSpan={4} className="px-4 py-3">
+        <TableCell colSpan={5} className="px-4 py-3">
           {lines.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               Aucun détail pour cette action.
@@ -84,23 +103,33 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
   );
 }
 
-/** Audit lines, newest first; click a line to read what changed. */
+/**
+ * Audit lines, newest first. The arrow shows what changed under the line;
+ * "Détails" explains the whole action in a window.
+ */
 export function AuditTable({ entries }: { entries: AuditEntry[] }) {
+  const [selected, setSelected] = useState<AuditEntry | null>(null);
   return (
-    <Table aria-label="Journal d'audit">
-      <TableHeader>
-        <TableRow>
-          <TableHead className="pl-4">Date et heure (Paris)</TableHead>
-          <TableHead>Acteur</TableHead>
-          <TableHead>Action</TableHead>
-          <TableHead>Cible</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {entries.map((entry) => (
-          <AuditRow key={entry.id} entry={entry} />
-        ))}
-      </TableBody>
-    </Table>
+    <>
+      <Table aria-label="Journal d'audit">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="pl-4">Date et heure (Paris)</TableHead>
+            <TableHead>Acteur</TableHead>
+            <TableHead>Action</TableHead>
+            <TableHead>Cible</TableHead>
+            <TableHead className="pr-4 text-right">
+              <span className="sr-only">Détails</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {entries.map((entry) => (
+            <AuditRow key={entry.id} entry={entry} onDetails={setSelected} />
+          ))}
+        </TableBody>
+      </Table>
+      <AuditDetailsDialog entry={selected} onClose={() => setSelected(null)} />
+    </>
   );
 }
