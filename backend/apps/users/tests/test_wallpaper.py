@@ -117,3 +117,43 @@ class WallpaperUploadTests(APITestCase):
         response = self.client.patch(PREFS, {"wallpaper": "custom"})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["wallpaper"], "custom")
+
+    def test_gives_the_image_back_to_its_owner(self):
+        self.send(picture())
+        response = self.client.get(UPLOAD, HTTP_ACCEPT="image/webp")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response["Content-Type"], "image/webp")
+        self.assertEqual(response["Cache-Control"], "private, no-cache")
+        with Image.open(io.BytesIO(b"".join(response.streaming_content))) as image:
+            self.assertEqual(image.size, (1600, 900))
+
+    def test_nobody_else_gets_my_image(self):
+        self.send(picture())
+        other = User.objects.create_user("autre@primebank.test", "Un-mot-de-passe-42")
+        self.client.force_authenticate(other)
+        self.assertEqual(self.client.get(UPLOAD).status_code, status.HTTP_404_NOT_FOUND)
+        UserPreferences.objects.create(user=other)
+        self.assertEqual(self.client.get(UPLOAD).status_code, status.HTTP_404_NOT_FOUND)
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(UPLOAD).status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_deleting_the_chosen_image_goes_back_to_none(self):
+        self.send(picture())
+        storage, name = self.saved().storage, self.saved().name
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.delete(UPLOAD)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["wallpaper"], "none")
+        self.assertFalse(self.saved())
+        self.assertFalse(storage.exists(name))
+
+    def test_deleting_keeps_a_catalogue_choice(self):
+        self.send(picture())
+        self.client.patch(PREFS, {"wallpaper": "dune"})
+        response = self.client.delete(UPLOAD)
+        self.assertEqual(response.data["wallpaper"], "dune")
+
+    def test_deleting_without_an_image_is_harmless(self):
+        response = self.client.delete(UPLOAD)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["wallpaper"], "none")

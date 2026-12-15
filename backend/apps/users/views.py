@@ -1,4 +1,6 @@
 from django.db.models import Count, Q
+from django.http import FileResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiExample,
     OpenApiParameter,
@@ -7,8 +9,9 @@ from drf_spectacular.utils import (
 )
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -25,6 +28,14 @@ from apps.users.serializers import (
 )
 from core.pagination import StandardPagination
 from core.permissions import IsAdmin, IsManager
+
+
+class AnyAccept(DefaultContentNegotiation):
+    """Never refuses a request for its Accept header: an <img> or a fetch for
+    the wallpaper asks for image/*, and errors are still answered in JSON."""
+
+    def select_renderer(self, request, renderers, format_suffix=None):
+        return renderers[0], renderers[0].media_type
 
 
 @extend_schema_view(
@@ -267,6 +278,25 @@ class UserViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(preferences).data)
 
     @extend_schema(
+        methods=["GET"],
+        tags=["Users"],
+        summary="Mon fond d'écran importé",
+        description="Renvoyé seulement à son propriétaire connecté.",
+        responses={
+            (200, "image/webp"): OpenApiTypes.BINARY,
+            401: None,
+            404: None,
+        },
+    )
+    @extend_schema(
+        methods=["DELETE"],
+        tags=["Users"],
+        summary="Supprimer mon fond d'écran importé",
+        description="Efface l'image ; si elle était choisie, le fond revient à Aucun.",
+        responses={200: PreferencesSerializer, 401: None},
+    )
+    @extend_schema(
+        methods=["POST"],
         tags=["Users"],
         summary="Importer mon fond d'écran",
         description=(
@@ -279,11 +309,24 @@ class UserViewSet(viewsets.ModelViewSet):
     )
     @action(
         detail=False,
-        methods=["post"],
+        methods=["get", "post", "delete"],
         url_path="me/wallpaper",
         parser_classes=[MultiPartParser],
+        content_negotiation_class=AnyAccept,
     )
     def wallpaper(self, request):
+        if request.method == "GET":
+            preferences = UserPreferences.objects.filter(user=request.user).first()
+            if preferences is None or not preferences.wallpaper_image:
+                raise NotFound("Aucune image importée.")
+            response = FileResponse(
+                preferences.wallpaper_image.open("rb"), content_type="image/webp"
+            )
+            response["Cache-Control"] = "private, no-cache"
+            return response
+        if request.method == "DELETE":
+            preferences = services.remove_custom_wallpaper(user=request.user)
+            return Response(PreferencesSerializer(preferences).data)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         preferences = services.set_custom_wallpaper(

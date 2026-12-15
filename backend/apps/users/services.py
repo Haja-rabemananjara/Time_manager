@@ -164,3 +164,17 @@ def set_custom_wallpaper(*, user, upload):
         storage = preferences.wallpaper_image.storage
         transaction.on_commit(lambda: storage.delete(old))
     return preferences
+
+
+@transaction.atomic
+def remove_custom_wallpaper(*, user):
+    """Deletes the imported image; a wallpaper that showed it goes back to none."""
+    preferences, _ = UserPreferences.objects.select_for_update().get_or_create(user=user)
+    if preferences.wallpaper_image:
+        storage, name = preferences.wallpaper_image.storage, preferences.wallpaper_image.name
+        transaction.on_commit(lambda: storage.delete(name))
+        preferences.wallpaper_image = None
+    if preferences.wallpaper == UserPreferences.Wallpaper.CUSTOM:
+        preferences.wallpaper = UserPreferences.Wallpaper.NONE
+    preferences.save(update_fields=["wallpaper_image", "wallpaper", "updated_at"])
+    return preferences
