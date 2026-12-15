@@ -15,7 +15,7 @@ import { apiFetch } from "@/lib/api-client";
 import { STORAGE_KEY } from "./appearance";
 import { useAppearanceSync } from "./hooks";
 import { SettingsPage } from "./SettingsPage";
-import type { Appearance } from "./types";
+import type { Preferences } from "./types";
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
 const mockedFetch = vi.mocked(apiFetch);
@@ -23,12 +23,18 @@ const mockedFetch = vi.mocked(apiFetch);
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
-const saved: Appearance = {
+const saved: Preferences = {
   theme: "light",
   font_scale: 100,
   reduce_motion: false,
   wallpaper: "none",
   has_wallpaper_image: false,
+  reminders_enabled: true,
+  first_clock_in_reminder_min: null,
+  second_clock_in_reminder_min: null,
+  clock_out_reminder_min: null,
+  reminder_defaults: { first: 30, second: 15, clock_out: 15 },
+  channel_email: true,
 };
 
 /** Serves the preferences; PATCH merges the body unless `failPatch`. */

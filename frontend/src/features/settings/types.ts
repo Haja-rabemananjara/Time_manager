@@ -14,6 +14,23 @@ export type Appearance = {
   has_wallpaper_image: boolean;
 };
 
+/** Clock reminders and e-mails. A null delay means the company's one. */
+export type Reminders = {
+  reminders_enabled: boolean;
+  first_clock_in_reminder_min: number | null;
+  second_clock_in_reminder_min: number | null;
+  clock_out_reminder_min: number | null;
+  /** Read-only: the company delays, used when a personal one is null. */
+  reminder_defaults: { first: number; second: number; clock_out: number };
+  channel_email: boolean;
+};
+
+/** Everything GET /v1/users/me/preferences/ returns. */
+export type Preferences = Appearance & Reminders;
+
+/** Delays offered, in minutes before the start or the end of the day. */
+export const DELAY_CHOICES = [5, 10, 15, 20, 30, 45, 60, 90, 120];
+
 export const DEFAULT_APPEARANCE: Appearance = {
   theme: "system",
   font_scale: 100,

@@ -8,7 +8,7 @@ import {
   readStoredAppearance,
   storeAppearance,
 } from "./appearance";
-import type { Appearance } from "./types";
+import type { Appearance, Preferences } from "./types";
 
 export const appearanceKey = ["settings", "appearance"] as const;
 export const wallpaperImageKey = ["settings", "wallpaper-image"] as const;
@@ -52,7 +52,7 @@ export function useUpdateAppearance() {
   return useMutation({
     mutationFn: api.updateAppearance,
     onMutate: (changes) => {
-      const before = client.getQueryData<Appearance>(appearanceKey);
+      const before = client.getQueryData<Preferences>(appearanceKey);
       const next = { ...(before ?? readStoredAppearance()), ...changes };
       client.setQueryData(appearanceKey, next);
       show(next);
@@ -68,7 +68,7 @@ export function useUpdateAppearance() {
 }
 
 /** Imports or deletes the person's own image; the next look comes from the server. */
-function useWallpaperChange<T>(request: (input: T) => Promise<Appearance>) {
+function useWallpaperChange<T>(request: (input: T) => Promise<Preferences>) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: request,
