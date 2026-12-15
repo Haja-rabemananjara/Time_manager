@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { AppearanceSection } from "./components/AppearanceSection";
+import { LocationSection } from "./components/LocationSection";
 import { WallpaperSection } from "./components/WallpaperSection";
 import { useAppearance } from "./hooks";
 
@@ -42,6 +43,7 @@ export function SettingsPage() {
         <div className="space-y-6">
           <AppearanceSection appearance={appearance.data} />
           <WallpaperSection appearance={appearance.data} />
+          <LocationSection />
         </div>
       )}
     </div>
