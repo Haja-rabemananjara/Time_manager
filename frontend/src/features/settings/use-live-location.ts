@@ -81,3 +81,10 @@ export function useLiveLocation() {
 
   return { state, start, stop };
 }
+
+/** OpenStreetMap centred on the position, with a marker on it. */
+export function mapLink({ latitude, longitude }: Position): string {
+  const lat = latitude.toFixed(6);
+  const lon = longitude.toFixed(6);
+  return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
+}

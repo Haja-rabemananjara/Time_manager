@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { checkA11y } from "@/test/axe";
 
+import { mapLink } from "../use-live-location";
 import { LocationSection } from "./LocationSection";
 
 type Success = (position: GeolocationPosition) => void;
@@ -64,6 +65,12 @@ describe("LocationSection", () => {
     expect(screen.getByText("2,35222")).toBeInTheDocument();
     expect(screen.getByText("± 15 m")).toBeInTheDocument();
     expect(screen.getByText("14:32:05")).toBeInTheDocument();
+    const link = screen.getByRole("link", {
+      name: "Ouvrir dans une carte (nouvel onglet)",
+    });
+    expect(link).toHaveAttribute("href", mapLink(PARIS.coords as never));
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getByRole("status")).toHaveTextContent(
       "Position suivie en direct.",
     );
@@ -106,5 +113,20 @@ describe("LocationSection", () => {
     );
     act(() => onPosition(PARIS));
     expect(await checkA11y(container)).toHaveNoViolations();
+  });
+});
+
+describe("mapLink", () => {
+  it("centres OpenStreetMap on the position with a marker", () => {
+    expect(
+      mapLink({
+        latitude: 48.856614,
+        longitude: -2.3522219,
+        accuracy: 5,
+        at: 0,
+      }),
+    ).toBe(
+      "https://www.openstreetmap.org/?mlat=48.856614&mlon=-2.352222#map=17/48.856614/-2.352222",
+    );
   });
 });

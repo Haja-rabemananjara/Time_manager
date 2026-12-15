@@ -1,8 +1,14 @@
-import { LocateFixedIcon, LocateIcon, MapPinIcon } from "lucide-react";
+import {
+  ExternalLinkIcon,
+  LocateFixedIcon,
+  LocateIcon,
+  MapPinIcon,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
 import {
+  mapLink,
   useLiveLocation,
   type LiveLocation,
   type Position,
@@ -27,28 +33,45 @@ const time = new Intl.DateTimeFormat("fr-FR", { timeStyle: "medium" });
 
 function Details({ position }: { position: Position }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg bg-muted/60 p-4 text-sm sm:grid-cols-4">
-      <div>
-        <dt className="text-muted-foreground">Latitude</dt>
-        <dd className="font-mono font-medium">
-          {coordinate.format(position.latitude)}
-        </dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">Longitude</dt>
-        <dd className="font-mono font-medium">
-          {coordinate.format(position.longitude)}
-        </dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">Précision</dt>
-        <dd className="font-medium">± {metres.format(position.accuracy)} m</dd>
-      </div>
-      <div>
-        <dt className="text-muted-foreground">Mesurée à</dt>
-        <dd className="font-medium">{time.format(position.at)}</dd>
-      </div>
-    </dl>
+    <>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg bg-muted/60 p-4 text-sm sm:grid-cols-4">
+        <div>
+          <dt className="text-muted-foreground">Latitude</dt>
+          <dd className="font-mono font-medium">
+            {coordinate.format(position.latitude)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Longitude</dt>
+          <dd className="font-mono font-medium">
+            {coordinate.format(position.longitude)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Précision</dt>
+          <dd className="font-medium">
+            ± {metres.format(position.accuracy)} m
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Mesurée à</dt>
+          <dd className="font-medium">{time.format(position.at)}</dd>
+        </div>
+      </dl>
+      <p className="text-xs text-muted-foreground">
+        <a
+          href={mapLink(position)}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Ouvrir dans une carte (nouvel onglet)"
+          className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Ouvrir dans une carte
+          <ExternalLinkIcon aria-hidden className="size-3.5" />
+        </a>{" "}
+        · OpenStreetMap recevra alors votre position, seulement si vous cliquez.
+      </p>
+    </>
   );
 }
 
