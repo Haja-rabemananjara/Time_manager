@@ -223,6 +223,28 @@ lives in Compose and nginx serves plain HTTP on port 80.
 
 To put it online on a single Azure machine, with HTTPS: [docs/AZURE.md](docs/AZURE.md).
 
+### Scheduled jobs
+
+The `scheduler` service (in both `docker-compose.yml` and
+`docker-compose.prod.yml`) runs two loops:
+
+| When | Command | What it does |
+| --- | --- | --- |
+| Every 5 minutes | `send_reminders` | Clock-in and clock-out reminders, in the app and by push |
+| Every night at 1:00 (Paris) | `check_compliance`, `anonymize_expired_users` | Working-time alerts, account anonymization |
+
+A person gets a clock-in reminder before their first planned slot of the day
+if they have not clocked in, and a clock-out reminder before their last slot
+ends while their clock is open. The delays are theirs (Paramètres >
+Notifications) or the company's. A reminder is never sent twice, so the
+command can run again at any time. To try it at another moment:
+
+```bash
+docker compose exec scheduler python manage.py send_reminders --at 2026-12-16T08:45:00+01:00
+```
+
+After changing the scheduler, recreate it on the server: `up -d` does it.
+
 ### Emails
 
 Development emails are captured by MailHog — nothing leaves the machine.
