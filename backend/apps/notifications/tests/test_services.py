@@ -12,6 +12,8 @@ from apps.users.tests.factories import UserFactory
 
 PAYLOADS = {
     "account_created": {},
+    "clock_in_reminder": {"start": "09:00"},
+    "clock_out_reminder": {"end": "18:00"},
     "correction_submitted": {"employee_name": "Jean Dupont"},
     "correction_decided": {"date": "2026-10-22", "decision": "approuvée"},
     "compliance_alert": {"detail": "11h travaillées"},

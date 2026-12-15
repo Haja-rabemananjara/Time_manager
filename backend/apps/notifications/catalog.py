@@ -14,6 +14,14 @@ MESSAGES = {
         "title": "Bienvenue sur PrimeBank",
         "body": "Votre compte a été créé. Connectez-vous pour définir votre mot de passe.",
     },
+    Type.CLOCK_IN_REMINDER: {
+        "title": "Pensez à pointer votre arrivée",
+        "body": "Votre journée commence à {start}.",
+    },
+    Type.CLOCK_OUT_REMINDER: {
+        "title": "Pensez à pointer votre départ",
+        "body": "Votre journée se termine à {end}.",
+    },
     Type.CORRECTION_SUBMITTED: {
         "title": "Nouvelle demande de correction",
         "body": "{employee_name} a soumis une demande de correction de pointage.",
