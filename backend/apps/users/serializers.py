@@ -94,4 +94,4 @@ class PreferencesSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = UserPreferences
-        fields = ["theme", "font_scale", "reduce_motion"]
+        fields = ["theme", "font_scale", "reduce_motion", "wallpaper"]

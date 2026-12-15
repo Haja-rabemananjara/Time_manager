@@ -313,7 +313,8 @@ class PreferencesTests(UserApiTestCase):
         response = self.client.get(PREFS)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            response.data, {"theme": "system", "font_scale": 100, "reduce_motion": False}
+            response.data,
+            {"theme": "system", "font_scale": 100, "reduce_motion": False, "wallpaper": "none"},
         )
         self.assertTrue(UserPreferences.objects.filter(user=self.member).exists())
 
@@ -335,3 +336,14 @@ class PreferencesTests(UserApiTestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(response.data["error"]["code"], "invalid")
         self.assertEqual(self.member.preferences.theme, "system")
+
+    def test_picks_a_wallpaper_from_the_catalogue(self):
+        self.client.force_authenticate(self.member)
+        response = self.client.patch(PREFS, {"wallpaper": "forest"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["wallpaper"], "forest")
+
+    def test_rejects_a_wallpaper_outside_the_catalogue(self):
+        self.client.force_authenticate(self.member)
+        response = self.client.patch(PREFS, {"wallpaper": "../secret.png"})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

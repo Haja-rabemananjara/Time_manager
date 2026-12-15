@@ -89,6 +89,14 @@ class UserPreferences(models.Model):
         H24 = "h24", "24 h"
         H12 = "h12", "12 h"
 
+    class Wallpaper(models.TextChoices):
+        NONE = "none", "Aucun"
+        AURORA = "aurora", "Aurore"
+        FOREST = "forest", "Forêt"
+        LAGOON = "lagoon", "Lagon"
+        DUNE = "dune", "Dune"
+        NIGHT = "night", "Nuit"
+
     user = models.OneToOneField(
         User,
         on_delete=models.CASCADE,
@@ -98,6 +106,12 @@ class UserPreferences(models.Model):
     theme = models.CharField(max_length=10, choices=Theme.choices, default=Theme.SYSTEM)
     font_scale = models.PositiveSmallIntegerField(default=100)
     reduce_motion = models.BooleanField(default=False)
+    wallpaper = models.CharField(
+        max_length=20,
+        choices=Wallpaper.choices,
+        default=Wallpaper.NONE,
+        help_text="Fond d'écran choisi dans le catalogue.",
+    )
     high_contrast = models.BooleanField(default=False)
     density = models.CharField(
         max_length=15,
