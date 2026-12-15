@@ -321,6 +321,8 @@ contract, how punctuality evolves, what to look at first.
   `ASSISTANT_MODEL` point to another OpenAI-compatible API (Mistral, Groq, or
   Ollama), without a change in the code. One call has 40 s to answer: too short
   for Ollama on a laptop without a graphics card.
+- **Online, Groq.** The Azure server uses Groq's free tier, which may be opened
+  to other users: see [docs/AZURE.md](docs/AZURE.md#5-ai-assistant).
 - **Read only, same rights as the reports.** The team is checked by the API and
   is not something the model can choose. Figures come from the services behind
   the reports page; the list under each answer shows what was read.
