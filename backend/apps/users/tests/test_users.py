@@ -10,6 +10,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.audit.models import AuditLog
 from apps.clocks.models import Clock
 from apps.notifications.models import Notification
+from apps.system.models import SystemSettings
 from apps.teams.models import Team, TeamMembership
 from apps.users.models import User, UserPreferences
 
@@ -320,6 +321,12 @@ class PreferencesTests(UserApiTestCase):
                 "reduce_motion": False,
                 "wallpaper": "none",
                 "has_wallpaper_image": False,
+                "reminders_enabled": True,
+                "first_clock_in_reminder_min": None,
+                "second_clock_in_reminder_min": None,
+                "clock_out_reminder_min": None,
+                "reminder_defaults": {"first": 30, "second": 15, "clock_out": 15},
+                "channel_email": True,
             },
         )
         self.assertTrue(UserPreferences.objects.filter(user=self.member).exists())
@@ -353,3 +360,58 @@ class PreferencesTests(UserApiTestCase):
         self.client.force_authenticate(self.member)
         response = self.client.patch(PREFS, {"wallpaper": "../secret.png"})
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class ReminderPreferencesTests(UserApiTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_authenticate(self.member)
+
+    def patch(self, **changes):
+        return self.client.patch(PREFS, changes, format="json")
+
+    def test_sets_my_own_delays_and_turns_e_mails_off(self):
+        response = self.patch(
+            first_clock_in_reminder_min=45,
+            second_clock_in_reminder_min=10,
+            clock_out_reminder_min=20,
+            channel_email=False,
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["first_clock_in_reminder_min"], 45)
+        self.assertFalse(UserPreferences.objects.get(user=self.member).channel_email)
+
+    def test_back_to_the_company_delay_with_null(self):
+        self.patch(first_clock_in_reminder_min=45)
+        response = self.patch(first_clock_in_reminder_min=None)
+        self.assertIsNone(response.data["first_clock_in_reminder_min"])
+
+    def test_turns_reminders_off(self):
+        response = self.patch(reminders_enabled=False)
+        self.assertFalse(response.data["reminders_enabled"])
+
+    def test_the_second_reminder_must_come_after_the_first(self):
+        response = self.patch(first_clock_in_reminder_min=20, second_clock_in_reminder_min=20)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.data["error"]["message"],
+            "Le second rappel doit arriver plus près du début que le premier.",
+        )
+
+    def test_the_rule_also_holds_against_the_company_delays(self):
+        # Company: 30 then 15. A first reminder 10 min before would come after the second.
+        response = self.patch(first_clock_in_reminder_min=10)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.patch(second_clock_in_reminder_min=5)
+        self.assertEqual(self.patch(first_clock_in_reminder_min=10).status_code, 200)
+
+    def test_delays_stay_between_1_minute_and_4_hours(self):
+        for value in (0, 241):
+            response = self.patch(clock_out_reminder_min=value)
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_shows_the_company_delays_in_use(self):
+        settings = SystemSettings.load()
+        settings.default_first_reminder_min = 40
+        settings.save()
+        self.assertEqual(self.client.get(PREFS).data["reminder_defaults"]["first"], 40)

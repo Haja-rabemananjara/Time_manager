@@ -1,6 +1,8 @@
 from django.contrib.auth.password_validation import validate_password
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.system.models import SystemSettings
 from apps.users.models import User, UserPreferences
 
 
@@ -84,8 +86,20 @@ class MeUpdateSerializer(serializers.ModelSerializer):
         fields = ["first_name", "last_name", "phone"]
 
 
+class ReminderDefaultsSerializer(serializers.Serializer):
+    first = serializers.IntegerField()
+    second = serializers.IntegerField()
+    clock_out = serializers.IntegerField()
+
+
+def _delay(help_text):
+    return serializers.IntegerField(
+        min_value=1, max_value=240, allow_null=True, required=False, help_text=help_text
+    )
+
+
 class PreferencesSerializer(serializers.ModelSerializer):
-    """How the app looks for the signed-in person."""
+    """How the app looks and what the signed-in person is reminded of."""
 
     font_scale = serializers.ChoiceField(
         choices=[90, 100, 115, 130],
@@ -94,13 +108,69 @@ class PreferencesSerializer(serializers.ModelSerializer):
     has_wallpaper_image = serializers.SerializerMethodField(
         help_text="Vrai si une image a été importée (GET /users/me/wallpaper/)."
     )
+    first_clock_in_reminder_min = _delay(
+        "Premier rappel d'arrivée, en minutes avant le début. Vide = valeur de l'entreprise."
+    )
+    second_clock_in_reminder_min = _delay(
+        "Second rappel d'arrivée, plus proche du début. Vide = valeur de l'entreprise."
+    )
+    clock_out_reminder_min = _delay(
+        "Rappel de départ, en minutes avant la fin. Vide = valeur de l'entreprise."
+    )
+    reminder_defaults = serializers.SerializerMethodField(
+        help_text="Délais de l'entreprise, utilisés quand un délai personnel est vide."
+    )
 
     class Meta:
         model = UserPreferences
-        fields = ["theme", "font_scale", "reduce_motion", "wallpaper", "has_wallpaper_image"]
+        fields = [
+            "theme",
+            "font_scale",
+            "reduce_motion",
+            "wallpaper",
+            "has_wallpaper_image",
+            "reminders_enabled",
+            "first_clock_in_reminder_min",
+            "second_clock_in_reminder_min",
+            "clock_out_reminder_min",
+            "reminder_defaults",
+            "channel_email",
+        ]
 
     def get_has_wallpaper_image(self, preferences) -> bool:
         return bool(preferences.wallpaper_image)
+
+    @extend_schema_field(ReminderDefaultsSerializer)
+    def get_reminder_defaults(self, preferences):
+        company = SystemSettings.load()
+        return {
+            "first": company.default_first_reminder_min,
+            "second": company.default_second_reminder_min,
+            "clock_out": company.default_clock_out_reminder_min,
+        }
+
+    def validate(self, attrs):
+        """The second clock-in reminder must come after the first one."""
+        company = self.get_reminder_defaults(self.instance)
+
+        def chosen(field, fallback):
+            if field in attrs:
+                value = attrs[field]
+            else:
+                value = getattr(self.instance, field, None)
+            return fallback if value is None else value
+
+        first = chosen("first_clock_in_reminder_min", company["first"])
+        second = chosen("second_clock_in_reminder_min", company["second"])
+        if second >= first:
+            raise serializers.ValidationError(
+                {
+                    "second_clock_in_reminder_min": (
+                        "Le second rappel doit arriver plus près du début que le premier."
+                    )
+                }
+            )
+        return attrs
 
     def validate_wallpaper(self, value):
         has_image = self.instance is not None and bool(self.instance.wallpaper_image)
