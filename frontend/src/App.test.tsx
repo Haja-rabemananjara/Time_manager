@@ -82,7 +82,31 @@ function openAt(path: string) {
   );
 }
 
+/**
+ * Pages are loaded on demand. Compiling one for the first time can take
+ * seconds on a busy machine, which made these routing tests fail at random:
+ * load them once here, so each test only measures the routing.
+ */
+const PAGES = [
+  () => import("@/features/home/HomePage"),
+  () => import("@/features/clocks/MyClocksPage"),
+  () => import("@/features/planning/PlanningPage"),
+  () => import("@/features/manager/ManagerPage"),
+  () => import("@/features/reports/ReportsPage"),
+  () => import("@/features/users/UsersPage"),
+  () => import("@/features/audit/AuditPage"),
+  () => import("@/features/account/AccountPage"),
+  () => import("@/features/assistant/AssistantPage"),
+  () => import("@/features/settings/SettingsPage"),
+  () => import("@/features/teams/pages/TeamsListPage"),
+  () => import("@/features/teams/pages/TeamFormPage"),
+];
+
 describe("App routes", () => {
+  beforeAll(async () => {
+    await Promise.all(PAGES.map((load) => load()));
+  }, 120_000);
+
   beforeAll(() => {
     vi.stubGlobal(
       "matchMedia",
