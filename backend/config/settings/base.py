@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "apps.system",
     "apps.absences",
     "apps.assistant",
+    "apps.feedback",
 ]
 
 MIDDLEWARE = [
