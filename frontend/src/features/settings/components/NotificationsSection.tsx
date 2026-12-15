@@ -56,8 +56,12 @@ function DelaySelect({
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
+      <p id={`${id}-when`} className="text-xs text-muted-foreground">
+        En minutes {when}
+      </p>
       <select
         id={id}
+        aria-describedby={`${id}-when`}
         value={value === null ? "" : String(value)}
         onChange={(event) =>
           onChange(event.target.value ? Number(event.target.value) : null)
@@ -65,12 +69,10 @@ function DelaySelect({
         disabled={!preferences.reminders_enabled}
         className="h-9 w-full rounded-md border border-input bg-card px-3 text-sm shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
       >
-        <option value="">
-          Entreprise : {fallback} min {when}
-        </option>
+        <option value="">Entreprise ({fallback} min)</option>
         {DELAY_CHOICES.map((minutes) => (
           <option key={minutes} value={minutes}>
-            {minutes} min {when}
+            {minutes} min
           </option>
         ))}
       </select>

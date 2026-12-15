@@ -81,9 +81,9 @@ describe("NotificationsSection", () => {
   it("shows the company delays when no personal one is set", async () => {
     renderSection();
     const first = await screen.findByLabelText("Premier rappel d'arrivée");
-    expect(first).toHaveDisplayValue("Entreprise : 30 min avant le début");
+    expect(first).toHaveDisplayValue("Entreprise (30 min)");
     expect(screen.getByLabelText("Rappel de départ")).toHaveDisplayValue(
-      "20 min avant la fin",
+      "20 min",
     );
     expect(
       screen.getByRole("switch", { name: "Rappels de pointage" }),
@@ -94,9 +94,7 @@ describe("NotificationsSection", () => {
     renderSection();
     const first = await screen.findByLabelText("Premier rappel d'arrivée");
     await userEvent.selectOptions(first, "45");
-    await waitFor(() =>
-      expect(first).toHaveDisplayValue("45 min avant le début"),
-    );
+    await waitFor(() => expect(first).toHaveDisplayValue("45 min"));
     await userEvent.selectOptions(first, "");
 
     await waitFor(() =>
@@ -113,7 +111,7 @@ describe("NotificationsSection", () => {
     await userEvent.selectOptions(second, "60");
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(REFUSAL));
-    expect(second).toHaveDisplayValue("Entreprise : 15 min avant le début");
+    expect(second).toHaveDisplayValue("Entreprise (15 min)");
   });
 
   it("turning reminders off greys the delays out", async () => {
