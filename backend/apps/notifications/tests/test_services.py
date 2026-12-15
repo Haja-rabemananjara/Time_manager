@@ -7,6 +7,7 @@ from django.test import TestCase
 from apps.notifications.catalog import MESSAGES, render_message
 from apps.notifications.models import Notification
 from apps.notifications.services import mark_all_as_read, mark_as_read, notify
+from apps.users.models import UserPreferences
 from apps.users.tests.factories import UserFactory
 
 PAYLOADS = {
@@ -55,6 +56,21 @@ class NotifyTests(TestCase):
             self.user, "compliance_alert", {"detail": "11h"}, channels=["push"]
         )
         self.assertEqual(notification.channels, ["push"])
+
+    def test_no_email_when_the_person_turned_it_off(self):
+        UserPreferences.objects.create(user=self.user, channel_email=False)
+        notification, _ = notify(self.user, "role_changed", {"role": "manager"})
+        self.assertEqual(notification.channels, ["in_app"])
+
+    def test_account_creation_is_always_emailed(self):
+        UserPreferences.objects.create(user=self.user, channel_email=False)
+        notification, _ = notify(self.user, "account_created", {})
+        self.assertEqual(notification.channels, ["in_app", "email"])
+
+    def test_email_is_kept_when_the_person_wants_it(self):
+        UserPreferences.objects.create(user=self.user, channel_email=True)
+        notification, _ = notify(self.user, "role_changed", {"role": "manager"})
+        self.assertEqual(notification.channels, ["in_app", "email"])
 
     def test_dedup_key_makes_notify_idempotent(self):
         """Second call with the same key: no new line."""
