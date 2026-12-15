@@ -20,3 +20,10 @@ export async function updateAppearance(
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return (await response.json()) as Appearance;
 }
+
+/** The imported wallpaper; the server gives it to its owner only. */
+export async function getWallpaperImage(): Promise<Blob> {
+  const response = await apiFetch("/v1/users/me/wallpaper/");
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.blob();
+}
