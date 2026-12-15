@@ -314,7 +314,13 @@ class PreferencesTests(UserApiTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             response.data,
-            {"theme": "system", "font_scale": 100, "reduce_motion": False, "wallpaper": "none"},
+            {
+                "theme": "system",
+                "font_scale": 100,
+                "reduce_motion": False,
+                "wallpaper": "none",
+                "has_wallpaper_image": False,
+            },
         )
         self.assertTrue(UserPreferences.objects.filter(user=self.member).exists())
 

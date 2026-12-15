@@ -52,6 +52,7 @@ class WallpaperUploadTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["wallpaper"], "custom")
+        self.assertTrue(response.data["has_wallpaper_image"])
         with Image.open(self.saved()) as stored:
             self.assertEqual(stored.format, "WEBP")
             self.assertEqual(stored.size, (1600, 900))
@@ -117,6 +118,7 @@ class WallpaperUploadTests(APITestCase):
         response = self.client.patch(PREFS, {"wallpaper": "custom"})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["wallpaper"], "custom")
+        self.assertTrue(self.client.get(PREFS).data["has_wallpaper_image"])
 
     def test_gives_the_image_back_to_its_owner(self):
         self.send(picture())
@@ -144,6 +146,7 @@ class WallpaperUploadTests(APITestCase):
             response = self.client.delete(UPLOAD)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["wallpaper"], "none")
+        self.assertFalse(response.data["has_wallpaper_image"])
         self.assertFalse(self.saved())
         self.assertFalse(storage.exists(name))
 

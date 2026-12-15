@@ -91,10 +91,16 @@ class PreferencesSerializer(serializers.ModelSerializer):
         choices=[90, 100, 115, 130],
         help_text="Taille du texte, en pourcentage de la taille normale.",
     )
+    has_wallpaper_image = serializers.SerializerMethodField(
+        help_text="Vrai si une image a été importée (GET /users/me/wallpaper/)."
+    )
 
     class Meta:
         model = UserPreferences
-        fields = ["theme", "font_scale", "reduce_motion", "wallpaper"]
+        fields = ["theme", "font_scale", "reduce_motion", "wallpaper", "has_wallpaper_image"]
+
+    def get_has_wallpaper_image(self, preferences) -> bool:
+        return bool(preferences.wallpaper_image)
 
     def validate_wallpaper(self, value):
         has_image = self.instance is not None and bool(self.instance.wallpaper_image)
