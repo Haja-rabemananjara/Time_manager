@@ -81,7 +81,41 @@ ssh -t azureuser@$HOST "cd app && read -rsp 'Demo password: ' DEMO_PASSWORD && e
   -e DJANGO_SETTINGS_MODULE=config.settings.dev backend python manage.py seed_demo"
 ```
 
-## 5. Save the credit
+## 5. AI assistant
+
+The assistant stays off online until `.env.prod` has a key. Gemini, the default,
+cannot be used here for free: Google's terms ask for billing as soon as the
+application is open to users in Europe. Online, it runs on Groq's free tier:
+
+1. Create an account on <https://console.groq.com>, then a key in *API Keys*
+   (it starts with `gsk_`).
+2. In `.env.prod`:
+
+   ```
+   ASSISTANT_API_KEY=gsk_...
+   ASSISTANT_API_URL=https://api.groq.com/openai/v1
+   ASSISTANT_MODEL=openai/gpt-oss-120b
+   ```
+
+3. Send the file again (step 3) and run `up -d --no-build`: the backend restarts
+   with the key.
+
+What Groq's [terms](https://console.groq.com/docs/legal/services-agreement) and
+[data page](https://console.groq.com/docs/your-data) say, read in December 2026:
+
+- The service may be built into an application used by others. Its users must
+  be 18 or older, and the terms describe it as "not for consumer use".
+- Questions and answers are not used for training, and not kept, except logs
+  of up to 30 days to investigate a problem. Servers are in the United States.
+- About 100 calls a day on the free tier, for the whole site. One question
+  takes 2 to 5 calls, so about twenty questions a day. Beyond that, the
+  assistant says the quota is reached until the next day.
+
+`openai/gpt-oss-120b` is the only model that can call tools for which Groq
+lists free limits. The limits of your account are on
+<https://console.groq.com/settings/limits>.
+
+## 6. Save the credit
 
 ```bash
 az vm deallocate --resource-group timemanager --name timemanager  # stop paying for the machine
