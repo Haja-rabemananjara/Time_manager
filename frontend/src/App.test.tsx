@@ -51,7 +51,12 @@ function fakeBackend(url: string) {
   }
   if (url.includes("/users/me/preferences/")) {
     return new Response(
-      JSON.stringify({ theme: "light", font_scale: 100, reduce_motion: false }),
+      JSON.stringify({
+        theme: "light",
+        font_scale: 100,
+        reduce_motion: false,
+        wallpaper: "none",
+      }),
     );
   }
   if (url.includes("/users/me/")) return new Response(JSON.stringify(me));

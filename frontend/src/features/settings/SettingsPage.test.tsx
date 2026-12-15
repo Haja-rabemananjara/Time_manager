@@ -21,6 +21,7 @@ const saved: Appearance = {
   theme: "light",
   font_scale: 100,
   reduce_motion: false,
+  wallpaper: "none",
 };
 
 /** Serves the preferences; PATCH merges the body unless `failPatch`. */
