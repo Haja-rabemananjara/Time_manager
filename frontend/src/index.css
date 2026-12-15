@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 
+/* "dark:" classes follow the theme chosen in Paramètres, not the device. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
   --primary: 147 61% 30%;
   --primary-foreground: 0 0% 100%;
@@ -277,4 +280,14 @@
     @apply bg-background text-foreground font-sans antialiased;
     margin: 0;
   }
+}
+
+/* Paramètres > Réduire les animations. */
+[data-reduce-motion="true"] *,
+[data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
