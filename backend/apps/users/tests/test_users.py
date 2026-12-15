@@ -11,7 +11,7 @@ from apps.audit.models import AuditLog
 from apps.clocks.models import Clock
 from apps.notifications.models import Notification
 from apps.teams.models import Team, TeamMembership
-from apps.users.models import User
+from apps.users.models import User, UserPreferences
 
 URL = "/api/v1/users/"
 ME = "/api/v1/users/me/"
@@ -299,3 +299,39 @@ class MeTests(UserApiTestCase):
         self.member.refresh_from_db()
         self.assertFalse(self.member.is_active)
         self.assertEqual(self.member.clocks.count(), 1)
+
+
+PREFS = "/api/v1/users/me/preferences/"
+
+
+class PreferencesTests(UserApiTestCase):
+    def test_anonymous_gets_401(self):
+        self.assertEqual(self.client.get(PREFS).status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_defaults_are_created_on_first_read(self):
+        self.client.force_authenticate(self.member)
+        response = self.client.get(PREFS)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data, {"theme": "system", "font_scale": 100, "reduce_motion": False}
+        )
+        self.assertTrue(UserPreferences.objects.filter(user=self.member).exists())
+
+    def test_patch_changes_only_my_preferences(self):
+        UserPreferences.objects.create(user=self.manager)
+        self.client.force_authenticate(self.member)
+        response = self.client.patch(PREFS, {"theme": "dark", "font_scale": 115})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["theme"], "dark")
+        self.assertEqual(response.data["font_scale"], 115)
+        self.member.preferences.refresh_from_db()
+        self.assertEqual(self.member.preferences.theme, "dark")
+        self.assertEqual(UserPreferences.objects.get(user=self.manager).theme, "system")
+
+    def test_rejects_unknown_values(self):
+        UserPreferences.objects.create(user=self.member)
+        self.client.force_authenticate(self.member)
+        response = self.client.patch(PREFS, {"theme": "pink", "font_scale": 300})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data["error"]["code"], "invalid")
+        self.assertEqual(self.member.preferences.theme, "system")

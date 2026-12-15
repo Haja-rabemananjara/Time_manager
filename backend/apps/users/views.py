@@ -13,9 +13,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.users import services
-from apps.users.models import User
+from apps.users.models import User, UserPreferences
 from apps.users.serializers import (
     MeUpdateSerializer,
+    PreferencesSerializer,
     UserCreateSerializer,
     UserSerializer,
     UserUpdateSerializer,
@@ -166,6 +167,8 @@ class UserViewSet(viewsets.ModelViewSet):
             return UserUpdateSerializer
         if self.action == "me" and self.request.method == "PATCH":
             return MeUpdateSerializer
+        if self.action == "preferences":
+            return PreferencesSerializer
         return UserSerializer
 
     def _render(self, user, status_code=status.HTTP_200_OK):
@@ -228,3 +231,33 @@ class UserViewSet(viewsets.ModelViewSet):
             serializer.is_valid(raise_exception=True)
             user = services.update_user(user=user, actor=user, **serializer.validated_data)
         return self._render(user)
+
+    @extend_schema(
+        methods=["GET"],
+        tags=["Users"],
+        summary="Mes préférences d'affichage",
+        responses={200: PreferencesSerializer, 401: None},
+    )
+    @extend_schema(
+        methods=["PATCH"],
+        tags=["Users"],
+        summary="Modifier mes préférences d'affichage",
+        request=PreferencesSerializer,
+        responses={200: PreferencesSerializer, 400: None, 401: None},
+        examples=[
+            OpenApiExample(
+                "Passer en mode sombre",
+                value={"theme": "dark"},
+                request_only=True,
+            )
+        ],
+    )
+    @action(detail=False, methods=["get", "patch"], url_path="me/preferences")
+    def preferences(self, request):
+        preferences, _ = UserPreferences.objects.get_or_create(user=request.user)
+        if request.method == "PATCH":
+            serializer = self.get_serializer(preferences, data=request.data, partial=True)
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+            return Response(serializer.data)
+        return Response(self.get_serializer(preferences).data)
