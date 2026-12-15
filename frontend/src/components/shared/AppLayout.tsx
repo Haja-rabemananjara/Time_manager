@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getCurrentUser } from "@/features/auth/token-storage";
+import { NativeNotifications } from "@/features/push/NativeNotifications";
 import { useAppearanceSync } from "@/features/settings/hooks";
 import { useWallpaper } from "@/features/settings/use-wallpaper";
 import { cn } from "@/lib/utils";
@@ -68,6 +69,7 @@ export function AppLayout() {
 
   return (
     <TooltipProvider>
+      <NativeNotifications />
       <div
         className={cn("min-h-svh bg-fixed", wallpaper.className)}
         style={wallpaper.style}

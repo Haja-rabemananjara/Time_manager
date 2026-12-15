@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { PushToggle } from "@/features/push/PushToggle";
 
 import { useUpdateAppearance } from "../hooks";
 import { DELAY_CHOICES, type Preferences, type Reminders } from "../types";
@@ -164,7 +165,8 @@ export function NotificationsSection({
           push sur les appareils où vous l'avez activée. Jamais par e-mail.
         </p>
 
-        <div className="border-t border-border pt-5">
+        <div className="space-y-5 border-t border-border pt-5">
+          <PushToggle />
           <Toggle
             title="Recevoir aussi par e-mail"
             hint="Décisions de télétravail, alertes de conformité, changements de rôle ou d'équipe. Elles restent toujours visibles dans l'application."
