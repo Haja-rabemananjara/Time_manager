@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getCurrentUser } from "@/features/auth/token-storage";
+import { useAppearanceSync } from "@/features/settings/hooks";
 
 import { AppSidebar } from "./AppSidebar";
 import { AppTopbar } from "./AppTopbar";
@@ -58,6 +59,7 @@ export function AppLayout() {
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const user = getCurrentUser();
+  useAppearanceSync();
 
   if (!user) return <Navigate to="/connexion" replace />;
 

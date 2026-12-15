@@ -42,11 +42,16 @@ const me = {
   date_joined: "2026-10-01T08:00:00Z",
 };
 
-/** Fake backend: login, current user and weather. */
+/** Fake backend: login, current user, preferences and weather. */
 function fakeBackend(url: string) {
   if (url.includes("/auth/login")) {
     return new Response(
       JSON.stringify({ access: fakeToken("manager"), refresh: "refresh" }),
+    );
+  }
+  if (url.includes("/users/me/preferences/")) {
+    return new Response(
+      JSON.stringify({ theme: "light", font_scale: 100, reduce_motion: false }),
     );
   }
   if (url.includes("/users/me/")) return new Response(JSON.stringify(me));
