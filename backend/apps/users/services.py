@@ -11,6 +11,7 @@ from apps.notifications.models import Channel, Notification
 from apps.notifications.services import notify
 from apps.system.models import SystemSettings
 from apps.users.models import User, UserPreferences
+from apps.users.wallpaper import clean_wallpaper
 
 
 @transaction.atomic
@@ -148,3 +149,18 @@ def anonymize_expired_users(*, now=None):
         anonymize_user(user=user)
         count += 1
     return count
+
+
+@transaction.atomic
+def set_custom_wallpaper(*, user, upload):
+    """Saves an imported wallpaper, replaces the previous one and selects it."""
+    image = clean_wallpaper(upload)
+    preferences, _ = UserPreferences.objects.select_for_update().get_or_create(user=user)
+    old = preferences.wallpaper_image.name if preferences.wallpaper_image else None
+    preferences.wallpaper_image.save(image.name, image, save=False)
+    preferences.wallpaper = UserPreferences.Wallpaper.CUSTOM
+    preferences.save(update_fields=["wallpaper_image", "wallpaper", "updated_at"])
+    if old:
+        storage = preferences.wallpaper_image.storage
+        transaction.on_commit(lambda: storage.delete(old))
+    return preferences

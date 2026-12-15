@@ -9,6 +9,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -20,6 +21,7 @@ from apps.users.serializers import (
     UserCreateSerializer,
     UserSerializer,
     UserUpdateSerializer,
+    WallpaperUploadSerializer,
 )
 from core.pagination import StandardPagination
 from core.permissions import IsAdmin, IsManager
@@ -169,6 +171,8 @@ class UserViewSet(viewsets.ModelViewSet):
             return MeUpdateSerializer
         if self.action == "preferences":
             return PreferencesSerializer
+        if self.action == "wallpaper":
+            return WallpaperUploadSerializer
         return UserSerializer
 
     def _render(self, user, status_code=status.HTTP_200_OK):
@@ -261,3 +265,28 @@ class UserViewSet(viewsets.ModelViewSet):
             serializer.save()
             return Response(serializer.data)
         return Response(self.get_serializer(preferences).data)
+
+    @extend_schema(
+        tags=["Users"],
+        summary="Importer mon fond d'écran",
+        description=(
+            "JPG, PNG ou WebP, 5 Mo max, 1280 x 720 px min. L'image est "
+            "réenregistrée en WebP sans ses métadonnées (position GPS comprise), "
+            "remplace l'image précédente et devient le fond d'écran choisi."
+        ),
+        request={"multipart/form-data": WallpaperUploadSerializer},
+        responses={200: PreferencesSerializer, 400: None, 401: None},
+    )
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="me/wallpaper",
+        parser_classes=[MultiPartParser],
+    )
+    def wallpaper(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        preferences = services.set_custom_wallpaper(
+            user=request.user, upload=serializer.validated_data["image"]
+        )
+        return Response(PreferencesSerializer(preferences).data)

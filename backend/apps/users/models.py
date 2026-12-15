@@ -96,6 +96,7 @@ class UserPreferences(models.Model):
         LAGOON = "lagoon", "Lagon"
         DUNE = "dune", "Dune"
         NIGHT = "night", "Nuit"
+        CUSTOM = "custom", "Mon image"
 
     user = models.OneToOneField(
         User,
@@ -110,7 +111,13 @@ class UserPreferences(models.Model):
         max_length=20,
         choices=Wallpaper.choices,
         default=Wallpaper.NONE,
-        help_text="Fond d'écran choisi dans le catalogue.",
+        help_text="Fond d'écran choisi dans le catalogue, ou custom pour l'image importée.",
+    )
+    wallpaper_image = models.ImageField(
+        upload_to="wallpapers/",
+        null=True,
+        blank=True,
+        help_text="Image importée : relue et réenregistrée en WebP, 2560 px de large max.",
     )
     high_contrast = models.BooleanField(default=False)
     density = models.CharField(

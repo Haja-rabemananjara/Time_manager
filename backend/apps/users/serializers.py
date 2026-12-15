@@ -95,3 +95,13 @@ class PreferencesSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserPreferences
         fields = ["theme", "font_scale", "reduce_motion", "wallpaper"]
+
+    def validate_wallpaper(self, value):
+        has_image = self.instance is not None and bool(self.instance.wallpaper_image)
+        if value == UserPreferences.Wallpaper.CUSTOM and not has_image:
+            raise serializers.ValidationError("Importez d'abord une image.")
+        return value
+
+
+class WallpaperUploadSerializer(serializers.Serializer):
+    image = serializers.FileField(help_text="JPG, PNG ou WebP, 5 Mo max, 1280 x 720 px min.")
