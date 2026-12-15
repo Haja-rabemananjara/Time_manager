@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, renderHook, screen, waitFor } from "@testing-library/react";
+import {
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -106,6 +112,37 @@ describe("SettingsPage", () => {
     );
     expect(root.style.fontSize).toBe("115%");
     expect(root.dataset.reduceMotion).toBe("true");
+  });
+
+  it("shows the catalogue with the saved wallpaper checked", async () => {
+    serve();
+    renderPage();
+    const group = await screen.findByRole("group", { name: "Fond d'écran" });
+    const choices = within(group).getAllByRole("radio");
+    expect(choices).toHaveLength(6);
+    expect(within(group).getByRole("radio", { name: "Aucun" })).toBeChecked();
+  });
+
+  it("picks a wallpaper and saves it", async () => {
+    serve();
+    renderPage();
+    await userEvent.click(await screen.findByRole("radio", { name: "Forêt" }));
+
+    await waitFor(() => expect(patches()).toEqual([{ wallpaper: "forest" }]));
+    expect(screen.getByRole("radio", { name: "Forêt" })).toBeChecked();
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).wallpaper).toBe(
+      "forest",
+    );
+  });
+
+  it("goes back to the previous wallpaper when saving fails", async () => {
+    serve({ failPatch: true });
+    renderPage();
+    await userEvent.click(await screen.findByRole("radio", { name: "Dune" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "Aucun" })).toBeChecked(),
+    );
   });
 
   it("puts the old look back when saving fails", async () => {
