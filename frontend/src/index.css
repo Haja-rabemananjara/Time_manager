@@ -87,6 +87,12 @@
 
 [data-theme="dark"] {
   --background: 161 46% 6%;
+
+  --sidebar: 215 25% 9%;
+  --sidebar-foreground: 215 12% 70%;
+  --sidebar-foreground-strong: 210 15% 95%;
+  --sidebar-hover: 215 22% 14%;
+  --sidebar-border: 215 20% 17%;
   --foreground: 90 13% 95%;
 
   --card: 215 25% 12%;

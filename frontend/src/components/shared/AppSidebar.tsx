@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 
 import primebankLogo from "@/assets/primebank-logo-black.png";
+import primebankLogoWhite from "@/assets/primebank-logo-white.png";
 import {
   Tooltip,
   TooltipContent,
@@ -71,7 +72,16 @@ export function AppSidebar({ user, onNavigate }: AppSidebarProps) {
   return (
     <div className="flex h-full flex-col border-r border-sidebar-border bg-sidebar">
       <div className="relative border-b border-sidebar-border px-5 py-5">
-        <img src={primebankLogo} alt="PrimeBank" className="h-7 w-auto" />
+        <img
+          src={primebankLogo}
+          alt="PrimeBank"
+          className="h-7 w-auto dark:hidden"
+        />
+        <img
+          src={primebankLogoWhite}
+          alt="PrimeBank"
+          className="hidden h-7 w-auto dark:block"
+        />
         <p className="mt-1.5 pl-px text-xs text-sidebar-foreground">
           Time Manager
         </p>
