@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -6,6 +7,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
+from apps.teams.models import Team
 from apps.users.tests.factories import AdminFactory, ManagerFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
@@ -122,3 +124,68 @@ class TestFilters:
     def test_unknown_action_gets_400(self):
         response = client_for(AdminFactory()).get(AUDIT_URL, {"action": "hacked"})
         assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+
+class TestNames:
+    """Lines carry the names of the people and teams they mention, not bare UUIDs."""
+
+    def test_target_and_people_in_details_are_named(self):
+        admin = AdminFactory()
+        manager = ManagerFactory(first_name="Grace", last_name="Hopper")
+        member = UserFactory(first_name="Alan", last_name="Turing")
+        team = Team.objects.create(name="Support", manager=manager)
+        AuditLog.objects.create(
+            actor=admin,
+            action=AuditLog.Action.TEAM_MEMBERSHIP_CHANGED,
+            entity_type="Team",
+            entity_id=team.id,
+            details={"user": str(member.id), "change": "added"},
+        )
+        names = client_for(admin).get(AUDIT_URL).data["results"][0]["names"]
+        assert names == {str(team.id): "Support", str(member.id): "Alan Turing"}
+
+    def test_values_that_are_not_people_or_teams_are_left_out(self):
+        admin = AdminFactory()
+        AuditLog.objects.create(
+            actor=admin,
+            action=AuditLog.Action.ROLE_CHANGED,
+            entity_type="User",
+            entity_id=uuid.uuid4(),
+            details={"from": "employee", "to": "manager", "is_active": True},
+        )
+        line = client_for(admin).get(AUDIT_URL).data["results"][0]
+        assert line["names"] == {}
+
+    def test_a_line_without_target_or_details_has_no_names(self):
+        make_log(actor=None, action=AuditLog.Action.LOGIN_FAILED)
+        line = client_for(AdminFactory()).get(AUDIT_URL).data["results"][0]
+        assert line["names"] == {}
+
+    def test_an_anonymized_person_is_named_by_email(self):
+        admin = AdminFactory()
+        ghost = UserFactory(first_name="", last_name="", email="anonymized-2@deleted.local")
+        AuditLog.objects.create(
+            actor=admin,
+            action=AuditLog.Action.USER_ANONYMIZED,
+            entity_type="User",
+            entity_id=ghost.id,
+        )
+        names = client_for(admin).get(AUDIT_URL).data["results"][0]["names"]
+        assert names == {str(ghost.id): "anonymized-2@deleted.local"}
+
+    def test_names_cost_the_same_queries_for_one_line_or_many(self, django_assert_max_num_queries):
+        admin = AdminFactory()
+        for _ in range(20):
+            person = UserFactory()
+            AuditLog.objects.create(
+                actor=admin,
+                action=AuditLog.Action.USER_CREATED,
+                entity_type="User",
+                entity_id=person.id,
+                details={"role": "employee"},
+            )
+        client = client_for(admin)
+        # count, page, teams, users (the authenticated user is forced, no query)
+        with django_assert_max_num_queries(4):
+            response = client.get(AUDIT_URL)
+        assert len(response.data["results"][0]["names"]) == 1

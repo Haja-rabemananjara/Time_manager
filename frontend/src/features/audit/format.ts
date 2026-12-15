@@ -15,11 +15,6 @@ export function formatParis(iso: string): string {
   return dateTime.format(new Date(iso)).replace(",", "");
 }
 
-/** Payload as indented JSON; empty payloads read as "{}". */
-export function formatDetails(details: Record<string, unknown>): string {
-  return JSON.stringify(details ?? {}, null, 2);
-}
-
 /** First block of a UUID, enough to tell two targets apart in a table. */
 export function shortId(id: string | null): string {
   return id ? id.slice(0, 8) : "";

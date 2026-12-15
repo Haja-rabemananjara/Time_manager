@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDetails, formatParis, shortId } from "./format";
+import { formatParis, shortId } from "./format";
 import { actionLabel, entityLabel } from "./types";
 
 describe("formatParis", () => {
@@ -10,18 +10,6 @@ describe("formatParis", () => {
 
   it("uses winter time (UTC+1)", () => {
     expect(formatParis("2026-12-15T22:30:00Z")).toBe("15/12/2026 23:30:00");
-  });
-});
-
-describe("formatDetails", () => {
-  it("indents the payload", () => {
-    expect(formatDetails({ from: "employee" })).toBe(
-      '{\n  "from": "employee"\n}',
-    );
-  });
-
-  it("prints an empty payload as {}", () => {
-    expect(formatDetails({})).toBe("{}");
   });
 });
 

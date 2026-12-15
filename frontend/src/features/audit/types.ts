@@ -8,6 +8,8 @@ export type AuditEntry = {
   entity_type: string;
   entity_id: string | null;
   details: Record<string, unknown>;
+  /** Names of the people and teams the line mentions, by UUID. */
+  names: Record<string, string>;
 };
 
 export type AuditPage = {
