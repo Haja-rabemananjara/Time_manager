@@ -62,6 +62,12 @@ services:
       - sh
       - -c
       - |
+        # Clock reminders, every 5 minutes (a reminder is never sent twice).
+        while true; do
+          python manage.py send_reminders || true
+          sleep 300
+        done &
+        # Nightly jobs, at 1:00 Paris time.
         while true; do
           python -c "import datetime as d, time, zoneinfo; z = zoneinfo.ZoneInfo('Europe/Paris'); now = d.datetime.now(z); run = now.replace(hour=1, minute=0, second=0, microsecond=0); run += d.timedelta(days=1) if run <= now else d.timedelta(0); time.sleep(run.timestamp() - now.timestamp())"
           python manage.py check_compliance
