@@ -5,6 +5,7 @@ import {
   ClockIcon,
   LayoutGridIcon,
   ScrollTextIcon,
+  SettingsIcon,
   SparklesIcon,
   UserIcon,
   UsersIcon,
@@ -83,7 +84,10 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     label: "Compte",
-    items: [{ label: "Mon profil", icon: UserIcon, to: "/profil" }],
+    items: [
+      { label: "Mon profil", icon: UserIcon, to: "/profil" },
+      { label: "Paramètres", icon: SettingsIcon, to: "/parametres" },
+    ],
   },
 ];
 
