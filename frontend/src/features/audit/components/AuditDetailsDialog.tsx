@@ -1,0 +1,101 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+import { describeDetails, targetName } from "../describe";
+import { formatParisLong } from "../format";
+import { summarize } from "../summary";
+import { actionLabel, entityLabel, type AuditEntry } from "../types";
+
+type Props = {
+  entry: AuditEntry | null;
+  onClose: () => void;
+};
+
+function Row({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-medium">{children}</dd>
+    </>
+  );
+}
+
+/** Everything one audit line says, explained in plain words. */
+export function AuditDetailsDialog({ entry, onClose }: Props) {
+  return (
+    <Dialog open={entry !== null} onOpenChange={(open) => !open && onClose()}>
+      {entry && (
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{actionLabel(entry.action)}</DialogTitle>
+            <DialogDescription className="text-base text-foreground">
+              {summarize(entry)}
+            </DialogDescription>
+          </DialogHeader>
+
+          <section aria-labelledby="audit-when" className="space-y-2">
+            <h3 id="audit-when" className="text-sm font-semibold">
+              Quand et par qui
+            </h3>
+            <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-sm">
+              <Row label="Date">{formatParisLong(entry.occurred_at)}</Row>
+              <Row label="Auteur">
+                {entry.actor_name ?? "Système (action automatique)"}
+              </Row>
+              <Row label="Concerne">
+                {entityLabel(entry.entity_type)}
+                {targetName(entry) ? ` · ${targetName(entry)}` : ""}
+              </Row>
+            </dl>
+          </section>
+
+          <section aria-labelledby="audit-what" className="space-y-2">
+            <h3 id="audit-what" className="text-sm font-semibold">
+              Ce qui a été enregistré
+            </h3>
+            {describeDetails(entry).length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Aucun détail supplémentaire pour cette action.
+              </p>
+            ) : (
+              <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-sm">
+                {describeDetails(entry).map((line) => (
+                  <Row key={line.label} label={line.label}>
+                    {line.value}
+                  </Row>
+                ))}
+              </dl>
+            )}
+          </section>
+
+          <section aria-labelledby="audit-refs" className="space-y-2">
+            <h3 id="audit-refs" className="text-sm font-semibold">
+              Références
+            </h3>
+            <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 font-mono text-xs">
+              <Row label="Ligne">{entry.id}</Row>
+              {entry.entity_id && <Row label="Cible">{entry.entity_id}</Row>}
+            </dl>
+          </section>
+
+          <p className="text-xs text-muted-foreground">
+            Cette ligne est conservée telle quelle : elle ne peut être ni
+            modifiée ni supprimée. Les valeurs personnelles (e-mail, téléphone,
+            motif d'absence) ne sont jamais enregistrées dans le journal.
+          </p>
+        </DialogContent>
+      )}
+    </Dialog>
+  );
+}

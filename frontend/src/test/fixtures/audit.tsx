@@ -25,6 +25,7 @@ export const entry = (over: Partial<AuditEntry> = {}): AuditEntry => ({
   entity_type: "User",
   entity_id: "22222222-aaaa-bbbb-cccc-000000000002",
   details: { from: "employee", to: "manager" },
+  names: { "22222222-aaaa-bbbb-cccc-000000000002": "Alan Turing" },
   ...over,
 });
 

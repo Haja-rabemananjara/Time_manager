@@ -37,7 +37,7 @@ describe("AuditPage", () => {
     expect(within(table).getByText("Lauren Ambassa")).toBeInTheDocument();
     expect(within(table).getByText("Rôle modifié")).toBeInTheDocument();
     expect(within(table).getByText("Utilisateur")).toBeInTheDocument();
-    expect(within(table).getByText("22222222")).toBeInTheDocument();
+    expect(within(table).getByText("Alan Turing")).toBeInTheDocument();
     expect(auditCalls()).toEqual(["/v1/audit?page=1&page_size=25"]);
   });
 
@@ -62,7 +62,94 @@ describe("AuditPage", () => {
     expect(screen.getByText("Gizmo")).toBeInTheDocument();
   });
 
-  it("expands a row to show the JSON payload, wired with aria", async () => {
+  it("names the target instead of showing its identifier", async () => {
+    serve(() => json(page([entry()])));
+    renderPage();
+    expect(await screen.findByText("Alan Turing")).toBeInTheDocument();
+    expect(screen.queryByText("22222222")).not.toBeInTheDocument();
+  });
+
+  it("keeps the short identifier of a target that has no name", async () => {
+    serve(() => json(page([entry({ names: {} })])));
+    renderPage();
+    expect(await screen.findByText("22222222")).toBeInTheDocument();
+  });
+
+  it("explains an action in a window from the Détails button", async () => {
+    serve(() => json(page([entry()])));
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Détails de l'action du 16/10/2026 00:30:00",
+      }),
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "Rôle modifié" });
+    expect(
+      within(dialog).getByText(
+        "Lauren Ambassa a changé le rôle de Alan Turing : collaborateur → manager.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        "vendredi 16 octobre 2026 à 00:30:00 (heure de Paris)",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("Utilisateur · Alan Turing"),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText("Collaborateur")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("22222222-aaaa-bbbb-cccc-000000000002"),
+    ).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("explains a system line without details or target", async () => {
+    serve(() =>
+      json(
+        page([
+          entry({
+            actor: null,
+            actor_name: null,
+            action: "login_failed",
+            entity_id: null,
+            details: {},
+            names: {},
+          }),
+        ]),
+      ),
+    );
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Détails de l'action/ }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByText("Système (action automatique)"),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        "Aucun détail supplémentaire pour cette action.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText("Utilisateur")).toBeInTheDocument();
+  });
+
+  it("says so when an action has no details", async () => {
+    serve(() => json(page([entry({ details: {} })])));
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Détails du/ }),
+    );
+    expect(
+      screen.getByText("Aucun détail pour cette action."),
+    ).toBeInTheDocument();
+  });
+
+  it("expands a row to show readable details, wired with aria", async () => {
     serve(() => json(page([entry()])));
     renderPage();
 
@@ -79,7 +166,7 @@ describe("AuditPage", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(panel).not.toHaveAttribute("hidden");
     expect(panel.textContent).toBe(
-      JSON.stringify({ from: "employee", to: "manager" }, null, 2),
+      "Ancien rôleCollaborateurNouveau rôleManager",
     );
 
     await userEvent.click(toggle);

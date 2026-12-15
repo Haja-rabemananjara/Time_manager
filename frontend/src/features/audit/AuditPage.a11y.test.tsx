@@ -32,6 +32,17 @@ describe("AuditPage accessibility", () => {
     expect(await checkA11y(container)).toHaveNoViolations();
   });
 
+  it("has no axe violations (details window open)", async () => {
+    serve(() => json(page([entry()])));
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Détails de l'action/ }),
+    );
+    await screen.findByRole("dialog");
+
+    expect(await checkA11y(document.body)).toHaveNoViolations();
+  });
+
   it("has no axe violations (actor picker open)", async () => {
     serve(() => json(page([entry()])));
     renderPage();
