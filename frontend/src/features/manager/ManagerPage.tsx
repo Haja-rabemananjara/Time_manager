@@ -16,6 +16,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/features/auth/hooks/use-now";
 import { getCurrentUser } from "@/features/auth/token-storage";
+import { PendingCorrections } from "@/features/corrections/PendingCorrections";
 import { formatMinutes } from "@/features/dashboard/format";
 import TeamsListPage from "@/features/teams/pages/TeamsListPage";
 import {
@@ -402,6 +403,13 @@ function TeamDashboard() {
           </Loaded>
         </Panel>
       </div>
+
+      <Panel
+        title="Pointages à corriger"
+        description="Départs oubliés que la personne a déclarés après coup."
+      >
+        <PendingCorrections />
+      </Panel>
 
       <section aria-labelledby="period-title" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
