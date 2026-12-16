@@ -11,6 +11,7 @@ from apps.feedback.serializers import (
     FeedbackQuerySerializer,
     FeedbackSerializer,
 )
+from apps.feedback.services import tell_admins
 from core.pagination import StandardPagination
 from core.permissions import IsAdmin
 
@@ -72,7 +73,7 @@ class FeedbackListCreateView(ListCreateAPIView):
         return Feedback.objects.select_related("author").filter(**filters)
 
     def perform_create(self, serializer):
-        serializer.save(author=self.request.user)
+        tell_admins(serializer.save(author=self.request.user))
 
 
 class FeedbackStatusView(UpdateAPIView):

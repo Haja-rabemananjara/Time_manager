@@ -8,7 +8,8 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.feedback.models import Feedback
-from apps.users.tests.factories import UserFactory
+from apps.notifications.models import Notification
+from apps.users.tests.factories import AdminFactory, UserFactory
 
 
 class SendFeedbackTests(APITestCase):
@@ -79,3 +80,8 @@ class SendFeedbackTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
         self.assertGreater(int(response["Retry-After"]), 0)
         self.assertEqual(Feedback.objects.count(), 1)
+
+    def test_the_admins_are_told(self):
+        admin = AdminFactory()
+        self.client.post(self.url, {"category": "bug", "message": "Oups"}, format="json")
+        self.assertTrue(Notification.objects.filter(user=admin, type="feedback_received").exists())
