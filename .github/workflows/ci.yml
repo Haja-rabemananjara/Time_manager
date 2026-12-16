@@ -145,6 +145,9 @@ jobs:
           tags: primebank-backend:ci
           load: true
           pull: true
+          # Security fixes come with the system upgrade of the last stage:
+          # never take it from the cache.
+          no-cache-filters: runner
           cache-from: type=gha,scope=backend-v2
           cache-to: type=gha,scope=backend-v2,mode=max
       - name: Trivy image scan
@@ -217,6 +220,9 @@ jobs:
           tags: primebank-frontend:ci
           load: true
           pull: true
+          # Security fixes come with the system upgrade of the last stage:
+          # never take it from the cache.
+          no-cache-filters: runner
           cache-from: type=gha,scope=frontend-v2
           cache-to: type=gha,scope=frontend-v2,mode=max
       - name: Trivy image scan
