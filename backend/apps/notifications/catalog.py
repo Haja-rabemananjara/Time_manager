@@ -33,7 +33,7 @@ MESSAGES = {
         "title": "Départ non pointé",
         "body": (
             "Votre pointage du {date}, commencé à {start}, est resté ouvert. "
-            "Prévenez votre manager pour faire corriger votre heure de départ."
+            "Déclarez votre heure de départ dans « Mes pointages »."
         ),
     },
     Type.CLOCK_NEEDS_REVIEW: {

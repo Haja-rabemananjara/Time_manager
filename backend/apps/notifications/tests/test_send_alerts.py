@@ -61,5 +61,5 @@ class SendAlertsCommandTests(TestCase):
         self.assertEqual(
             notification.body,
             "Votre pointage du 16/12/2026, commencé à 08:02, est resté ouvert. "
-            "Prévenez votre manager pour faire corriger votre heure de départ.",
+            "Déclarez votre heure de départ dans « Mes pointages ».",
         )
