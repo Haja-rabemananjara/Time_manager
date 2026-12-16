@@ -15,7 +15,8 @@ import { useNow } from "@/features/auth/hooks/use-now";
 import { ClockCard } from "@/features/dashboard/components/ClockCard";
 import { StatTile } from "@/features/dashboard/components/StatTile";
 import { formatMinutes } from "@/features/dashboard/format";
-import { useClock } from "@/features/dashboard/hooks/use-clock";
+import { useClock, type OpenClock } from "@/features/dashboard/hooks/use-clock";
+import { punchMessage } from "@/features/dashboard/punch";
 import { DateRangeFilter } from "@/features/manager/components/DateRangeFilter";
 import { monthRange, type Range } from "@/features/manager/insights";
 import { ArrivalsChart } from "@/features/reports/components/ArrivalsChart";
@@ -49,9 +50,10 @@ export function MyClocksPage() {
   const history = useMyClocks(range);
   const summary = useMySummary(range);
 
-  function punch(action: Promise<void>) {
+  function punch(action: Promise<OpenClock>) {
     action
-      .then(() => {
+      .then((clock) => {
+        toast.success(punchMessage(clock));
         reload();
         return queryClient.invalidateQueries({ queryKey: clockKeys.all });
       })

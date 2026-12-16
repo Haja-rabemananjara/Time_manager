@@ -29,7 +29,14 @@ function serve(fail?: RegExp) {
   mockedFetch.mockImplementation(async (path, init) => {
     const url = String(path);
     if (fail?.test(url)) return new Response(null, { status: 500 });
-    if (init?.method === "POST") return json({});
+    if (init?.method === "POST")
+      return json({
+        id: "c1",
+        clock_in: "2026-11-02T08:02:00Z",
+        clock_out: null,
+        work_mode: "office",
+        status: "open",
+      });
     if (url.includes("/clocks/me/current")) return json(null);
     if (url.includes("/clocks/me/summary")) {
       return json({
@@ -107,6 +114,7 @@ describe("MyClocksPage", () => {
       expect(calls("/clocks/me/summary").length).toBeGreaterThan(before),
     );
     expect(calls("/clocks/in")).toHaveLength(1);
+    expect(toast.success).toHaveBeenCalledWith("Arrivée enregistrée à 09:02.");
   });
 
   it("tells when clocking in fails", async () => {

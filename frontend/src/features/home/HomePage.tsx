@@ -17,7 +17,8 @@ import { StatTile } from "@/features/dashboard/components/StatTile";
 import { WeekHoursChart } from "@/features/dashboard/components/WeekHoursChart";
 import { formatMinutes } from "@/features/dashboard/format";
 import { formatDay, isoWeek, minutesOfDay, today as dayOf } from "@/lib/day";
-import { useClock } from "../dashboard/hooks/use-clock";
+import { useClock, type OpenClock } from "../dashboard/hooks/use-clock";
+import { punchMessage } from "../dashboard/punch";
 import { useDashboard } from "../dashboard/hooks/use-dashboard";
 
 const NO_VALUE = "--";
@@ -90,9 +91,12 @@ export function HomePage() {
   const { state: clockState, pending, clockIn, clockOut } = useClock();
   const openClock = clockState.status === "ready" ? clockState.openClock : null;
 
-  function punch(action: Promise<void>) {
+  function punch(action: Promise<OpenClock>) {
     action
-      .then(data.reload)
+      .then((clock) => {
+        toast.success(punchMessage(clock));
+        data.reload();
+      })
       .catch(() =>
         toast.error("Le pointage n'a pas pu être enregistré. Réessayez."),
       );
