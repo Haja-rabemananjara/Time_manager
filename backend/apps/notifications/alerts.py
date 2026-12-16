@@ -20,26 +20,13 @@ from apps.clocks.selectors import FORGOTTEN_LOOKBACK_DAYS, left_open
 from apps.notifications.models import Notification
 from apps.notifications.reminders import BUSINESS_TZ, Reminder
 from apps.system.models import SystemSettings
-from apps.users.models import User
+from apps.teams.services import managers_of
 
 
 def _duration(delta: datetime.timedelta) -> str:
     """9 h 30, the way the app writes a length of time."""
     minutes = int(delta.total_seconds() // 60)
     return f"{minutes // 60} h {minutes % 60:02d}"
-
-
-def _managers_of(user_id):
-    """Active managers of the person's current teams, never the person."""
-    return (
-        User.objects.filter(
-            is_active=True,
-            managed_teams__memberships__user_id=user_id,
-            managed_teams__memberships__left_at__isnull=True,
-        )
-        .exclude(pk=user_id)
-        .distinct()
-    )
 
 
 def due_alerts(now) -> list[Reminder]:
@@ -83,7 +70,7 @@ def due_alerts(now) -> list[Reminder]:
                 )
             )
             name = f"{clock.user.first_name} {clock.user.last_name}".strip()
-            for manager in _managers_of(clock.user_id):
+            for manager in managers_of(clock.user_id):
                 alerts.append(
                     Reminder(
                         user_id=manager.id,

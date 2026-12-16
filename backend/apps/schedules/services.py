@@ -10,6 +10,7 @@ from apps.notifications.models import Notification
 from apps.notifications.services import notify
 from apps.schedules.models import Schedule, ScheduleTemplate, WorkMode
 from apps.system.selectors import remote_max_days_per_week
+from apps.teams.services import managers_of
 from apps.users.models import User
 
 
@@ -66,18 +67,6 @@ def _check_template_overlap(template):
         raise ScheduleOverlapError
 
 
-def _managers_of(user):
-    """Managers of the user's active teams, who decide on their requests."""
-    return list(
-        User.objects.filter(
-            managed_teams__memberships__user=user,
-            managed_teams__memberships__left_at__isnull=True,
-        )
-        .exclude(pk=user.pk)
-        .distinct()
-    )
-
-
 def _check_remote_quota(schedule):
     """Without anyone to decide, the rule decides: the on-site days come first.
 
@@ -112,7 +101,7 @@ def _settle_remote_request(schedule):
     one above them, so their remote day is approved at once, as long as the
     on-site days of the week are kept.
     """
-    managers = _managers_of(schedule.user)
+    managers = list(managers_of(schedule.user_id))
     if not managers:
         _check_remote_quota(schedule)
         schedule.remote_status = Schedule.RemoteStatus.APPROVED
