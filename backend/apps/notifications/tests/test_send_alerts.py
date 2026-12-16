@@ -53,3 +53,13 @@ class SendAlertsCommandTests(TestCase):
         output = StringIO()
         call_command("send_alerts", stdout=output)
         self.assertIn("alerte(s) due(s)", output.getvalue())
+
+    def test_a_forgotten_clock_out_points_to_the_manager(self):
+        self.run_command("2026-12-17T09:00:00+01:00")
+        notification = Notification.objects.get(user=self.user)
+        self.assertEqual(notification.type, "incomplete_clock")
+        self.assertEqual(
+            notification.body,
+            "Votre pointage du 16/12/2026, commencé à 08:02, est resté ouvert. "
+            "Prévenez votre manager pour faire corriger votre heure de départ.",
+        )
