@@ -1,5 +1,6 @@
 from typing import cast
 
+from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django_ratelimit.decorators import ratelimit
 from drf_spectacular.utils import OpenApiExample, extend_schema
@@ -15,13 +16,15 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from . import microsoft
 from .serializers import (
     ChangePasswordSerializer,
+    ClosedCountSerializer,
     LoginSerializer,
     LogoutSerializer,
     MicrosoftLoginSerializer,
     RefreshSerializer,
+    SessionSerializer,
 )
 from .services import change_password
-from .sessions import close, open_session
+from .sessions import close, close_others, open_session, open_sessions
 
 
 def login_ratelimit_key(group, request):
@@ -184,3 +187,51 @@ class ChangePasswordView(APIView):
             new_password=data["new_password"],
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def _sid(request) -> str | None:
+    """The session of the device making the request."""
+    return request.auth.get("sid") if request.auth else None
+
+
+@extend_schema(tags=["Auth"])
+class SessionListView(APIView):
+    serializer_class = SessionSerializer
+
+    @extend_schema(
+        summary="Mes appareils connectés",
+        description="Les sessions ouvertes du compte ; `current` marque cet appareil.",
+        responses=SessionSerializer(many=True),
+    )
+    def get(self, request):
+        sessions = open_sessions(request.user)
+        data = SessionSerializer(sessions, many=True, context={"sid": _sid(request)}).data
+        return Response(data)
+
+
+@extend_schema(tags=["Auth"])
+class SessionDetailView(APIView):
+    serializer_class = None
+
+    @extend_schema(
+        summary="Déconnecter un appareil",
+        description="Ferme une de mes sessions : cet appareil devra se reconnecter.",
+        responses={204: None, 404: None},
+    )
+    def delete(self, request, pk):
+        session = get_object_or_404(open_sessions(request.user), pk=pk)
+        close(str(session.id))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@extend_schema(tags=["Auth"])
+class OtherSessionsView(APIView):
+    serializer_class = ClosedCountSerializer
+
+    @extend_schema(
+        summary="Déconnecter les autres appareils",
+        description="Ferme toutes mes sessions sauf celle de cet appareil.",
+        responses=ClosedCountSerializer,
+    )
+    def delete(self, request):
+        return Response({"closed": close_others(request.user, keep=_sid(request))})

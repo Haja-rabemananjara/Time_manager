@@ -7,6 +7,7 @@ from rest_framework_simplejwt.serializers import (
 )
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from .models import Session
 from .sessions import SessionClosed, open_session, touch
 
 
@@ -51,3 +52,18 @@ class LogoutSerializer(serializers.Serializer):
 class ChangePasswordSerializer(serializers.Serializer):
     old_password = serializers.CharField(write_only=True)
     new_password = serializers.CharField(write_only=True, validators=[validate_password])
+
+
+class SessionSerializer(serializers.ModelSerializer):
+    current = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Session
+        fields = ("id", "device", "created_at", "last_seen_at", "current")
+
+    def get_current(self, session) -> bool:
+        return str(session.id) == self.context.get("sid")
+
+
+class ClosedCountSerializer(serializers.Serializer):
+    closed = serializers.IntegerField()

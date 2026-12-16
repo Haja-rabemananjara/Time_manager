@@ -54,3 +54,18 @@ def close(sid: str | None) -> None:
     """Ends the session: its tokens are refused from now on."""
     if sid is not None:
         Session.objects.filter(id=sid, revoked_at__isnull=True).update(revoked_at=timezone.now())
+
+
+def open_sessions(user):
+    """The devices still signed in, the most recently used first."""
+    limit = timezone.now() - settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"]
+    return Session.objects.filter(user=user, revoked_at__isnull=True, last_seen_at__gte=limit)
+
+
+def close_others(user, keep: str | None) -> int:
+    """Signs out every other device; returns how many were closed."""
+    return (
+        open_sessions(user).exclude(id=keep).update(revoked_at=timezone.now())
+        if keep
+        else open_sessions(user).update(revoked_at=timezone.now())
+    )
