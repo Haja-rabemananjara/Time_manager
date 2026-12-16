@@ -35,6 +35,8 @@ describe("routeFor", () => {
     expect(routeFor("long_shift_warning")).toBe("/pointages");
     expect(routeFor("incomplete_clock")).toBe("/pointages");
     expect(routeFor("clock_needs_review")).toBe("/manager");
+    expect(routeFor("correction_submitted")).toBe("/manager");
+    expect(routeFor("correction_decided")).toBe("/pointages");
   });
 
   it("has no page for a type it does not know", () => {

@@ -27,6 +27,8 @@ const ROUTES: Record<string, string> = {
   long_shift_warning: "/pointages",
   incomplete_clock: "/pointages",
   clock_needs_review: "/manager",
+  correction_submitted: "/manager",
+  correction_decided: "/pointages",
 };
 
 export function routeFor(type: string): string | null {
