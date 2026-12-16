@@ -62,9 +62,10 @@ services:
       - sh
       - -c
       - |
-        # Clock reminders and open-clock alerts, every 5 minutes (never sent twice).
+        # Clock reminders, forgotten clocks and open-clock alerts, every 5 minutes.
         while true; do
           python manage.py send_reminders || true
+          python manage.py mark_forgotten_clocks || true
           python manage.py send_alerts || true
           sleep 300
         done &
