@@ -22,6 +22,20 @@ MESSAGES = {
         "title": "Pensez à pointer votre départ",
         "body": "Votre journée se termine à {end}.",
     },
+    Type.LONG_SHIFT_WARNING: {
+        "title": "Votre journée est déjà longue",
+        "body": (
+            "Vous êtes pointé(e) depuis {start}, soit {duration}. "
+            "Pensez à faire une pause ou à pointer votre départ."
+        ),
+    },
+    Type.INCOMPLETE_CLOCK: {
+        "title": "Départ non pointé",
+        "body": (
+            "Votre pointage du {date}, commencé à {start}, est resté ouvert. "
+            "Demandez une correction pour indiquer votre heure de départ."
+        ),
+    },
     Type.CORRECTION_SUBMITTED: {
         "title": "Nouvelle demande de correction",
         "body": "{employee_name} a soumis une demande de correction de pointage.",

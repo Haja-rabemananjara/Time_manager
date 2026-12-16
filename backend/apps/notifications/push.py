@@ -17,6 +17,8 @@ PUSH_TYPES = {
     Notification.Type.COMPLIANCE_ALERT,
     Notification.Type.CLOCK_IN_REMINDER,
     Notification.Type.CLOCK_OUT_REMINDER,
+    Notification.Type.LONG_SHIFT_WARNING,
+    Notification.Type.INCOMPLETE_CLOCK,
 }
 
 
