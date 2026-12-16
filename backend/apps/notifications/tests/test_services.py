@@ -105,6 +105,16 @@ class NotifyTests(TestCase):
         _, body = render_message("remote_decided", {"date": "2026-01-05", "decision": "approved"})
         self.assertIn("approuvée", body)
 
+    def test_a_comment_is_quoted_after_the_message(self):
+        payload = {"date": "05/01/2026", "decision": "rejected", "comment": " Trop tard "}
+        _, body = render_message("correction_decided", payload)
+        self.assertEqual(body, "Votre demande du 05/01/2026 a été refusée. Motif : « Trop tard »")
+
+    def test_an_empty_comment_adds_nothing(self):
+        payload = {"date": "05/01/2026", "decision": "approved", "comment": ""}
+        _, body = render_message("correction_decided", payload)
+        self.assertEqual(body, "Votre demande du 05/01/2026 a été approuvée.")
+
 
 class MarkAsReadTests(TestCase):
     def setUp(self):
