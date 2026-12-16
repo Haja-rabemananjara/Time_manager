@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 
-/* "dark:" classes follow the theme chosen in Paramètres, not the device. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
@@ -48,10 +47,7 @@
   --border-strong: 129 8% 82%;
   --text-subtle: 148 5% 52%;
 
-  /* Couleurs de marque (panneaux sombres, dégradé, éclats dorés). */
   --brand-deep: 153 40% 21%;
-  /* Panel green by weather: the sky darkens, the panel follows. */
-  /* App sidebar: light and quiet, green only for the active page */
   --sidebar: 0 0% 100%;
   --sidebar-foreground: 150 6% 36%;
   --sidebar-foreground-strong: 152 25% 10%;
@@ -75,9 +71,7 @@
   --danger-soft: 0 75% 96%;
   --info: 200 90% 50%;
   --info-soft: 200 90% 95%;
-  /* Near-black green from the logo: primary actions and selected states. */
   --ink: 153 35% 11%;
-  /* Planning: one colour per kind of slot (used as a bar, a tint and an icon). */
   --slot-office: 147 61% 30%;
   --slot-remote: 259 49% 52%;
   --slot-training: 36 71% 42%;
@@ -288,7 +282,6 @@
   }
 }
 
-/* Paramètres > Réduire les animations. */
 [data-reduce-motion="true"] *,
 [data-reduce-motion="true"] *::before,
 [data-reduce-motion="true"] *::after {
