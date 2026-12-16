@@ -7,7 +7,8 @@ Two cases, each sent once per clock (its dedup key is the clock id):
 - a forgotten clock-out: a clock started on a previous day is still open
   after `incomplete_after_hours` (14 h by default). Only the last
   FORGOTTEN_LOOKBACK_DAYS are looked at, so a first run does not dig up
-  months of history.
+  months of history. The managers of the person's teams are told too, so
+  the day gets fixed even if the person does nothing.
 
 Alerts are not reminders: turning reminders off does not stop them.
 """
@@ -19,12 +20,26 @@ from apps.clocks.selectors import FORGOTTEN_LOOKBACK_DAYS
 from apps.notifications.models import Notification
 from apps.notifications.reminders import BUSINESS_TZ, Reminder
 from apps.system.models import SystemSettings
+from apps.users.models import User
 
 
 def _duration(delta: datetime.timedelta) -> str:
     """9 h 30, the way the app writes a length of time."""
     minutes = int(delta.total_seconds() // 60)
     return f"{minutes // 60} h {minutes % 60:02d}"
+
+
+def _managers_of(user_id):
+    """Active managers of the person's current teams, never the person."""
+    return (
+        User.objects.filter(
+            is_active=True,
+            managed_teams__memberships__user_id=user_id,
+            managed_teams__memberships__left_at__isnull=True,
+        )
+        .exclude(pk=user_id)
+        .distinct()
+    )
 
 
 def due_alerts(now) -> list[Reminder]:
@@ -39,13 +54,17 @@ def due_alerts(now) -> list[Reminder]:
     )
 
     alerts = []
-    open_clocks = Clock.objects.filter(
-        status=Clock.Status.ACTIVE,
-        clock_out__isnull=True,
-        user__is_active=True,
-        clock_in__gte=oldest,
-        clock_in__lte=now,
-    ).order_by("clock_in")
+    open_clocks = (
+        Clock.objects.filter(
+            status=Clock.Status.ACTIVE,
+            clock_out__isnull=True,
+            user__is_active=True,
+            clock_in__gte=oldest,
+            clock_in__lte=now,
+        )
+        .select_related("user")
+        .order_by("clock_in")
+    )
     for clock in open_clocks:
         started = clock.clock_in.astimezone(BUSINESS_TZ)
         open_for = now - clock.clock_in
@@ -61,6 +80,20 @@ def due_alerts(now) -> list[Reminder]:
                     dedup_key=f"incomplete_clock:{clock.id}",
                 )
             )
+            name = f"{clock.user.first_name} {clock.user.last_name}".strip()
+            for manager in _managers_of(clock.user_id):
+                alerts.append(
+                    Reminder(
+                        user_id=manager.id,
+                        type=Notification.Type.CLOCK_NEEDS_REVIEW,
+                        payload={
+                            "employee_name": name,
+                            "date": started.strftime("%d/%m/%Y"),
+                            "start": started.strftime("%H:%M"),
+                        },
+                        dedup_key=f"clock_needs_review:{clock.id}:{manager.id}",
+                    )
+                )
         elif open_for >= long_day:
             alerts.append(
                 Reminder(
