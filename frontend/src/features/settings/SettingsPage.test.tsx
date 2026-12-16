@@ -40,7 +40,8 @@ const saved: Preferences = {
 /** Serves the preferences; PATCH merges the body unless `failPatch`. */
 function serve({ failGet = false, failPatch = false } = {}) {
   let current = { ...saved };
-  mockedFetch.mockImplementation(async (_path, init) => {
+  mockedFetch.mockImplementation(async (path, init) => {
+    if (String(path).startsWith("/v1/auth/sessions")) return json([]);
     if (init?.method === "PATCH") {
       if (failPatch) return json({}, 500);
       current = { ...current, ...JSON.parse(String(init.body)) };
