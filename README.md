@@ -231,6 +231,7 @@ The `scheduler` service (in both `docker-compose.yml` and
 | When | Command | What it does |
 | --- | --- | --- |
 | Every 5 minutes | `send_reminders` | Clock-in and clock-out reminders, in the app and by push |
+| Every 5 minutes | `send_alerts` | Long day and forgotten clock-out alerts, in the app and by push |
 | Every night at 1:00 (Paris) | `check_compliance`, `anonymize_expired_users` | Working-time alerts, account anonymization |
 
 A person gets a clock-in reminder before their first planned slot of the day
@@ -241,6 +242,17 @@ command can run again at any time. To try it at another moment:
 
 ```bash
 docker compose exec scheduler python manage.py send_reminders --at 2026-12-16T08:45:00+01:00
+```
+
+Alerts are about a clock still open. A person whose clock has been open for
+9 h 30 gets a "long day" alert; a clock from a previous day still open after
+14 hours sends a "forgotten clock-out" alert. Both limits come from the
+company settings (`long_shift_warning_min`, `incomplete_after_hours`). Each
+clock gets each alert once, only clocks from the last 7 days are checked, and
+turning reminders off does not stop alerts. Try it the same way:
+
+```bash
+docker compose exec scheduler python manage.py send_alerts --at 2026-12-16T18:00:00+01:00
 ```
 
 After changing the scheduler, recreate it on the server: `up -d` does it.
