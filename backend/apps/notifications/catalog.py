@@ -45,7 +45,7 @@ MESSAGES = {
     },
     Type.CORRECTION_SUBMITTED: {
         "title": "Nouvelle demande de correction",
-        "body": "{employee_name} a soumis une demande de correction de pointage.",
+        "body": "{employee_name} demande à corriger son pointage du {date}.",
     },
     Type.CORRECTION_DECIDED: {
         "title": "Votre demande de correction a été traitée",

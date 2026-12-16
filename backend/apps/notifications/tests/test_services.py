@@ -17,7 +17,7 @@ PAYLOADS = {
     "long_shift_warning": {"start": "08:00", "duration": "9 h 30"},
     "incomplete_clock": {"date": "15/12/2026", "start": "08:02"},
     "clock_needs_review": {"employee_name": "Ana L", "date": "15/12/2026", "start": "08:02"},
-    "correction_submitted": {"employee_name": "Jean Dupont"},
+    "correction_submitted": {"employee_name": "Jean Dupont", "date": "15/12/2026"},
     "correction_decided": {"date": "2026-10-22", "decision": "approuvée"},
     "compliance_alert": {"detail": "11h travaillées"},
     "role_changed": {"role": "manager"},

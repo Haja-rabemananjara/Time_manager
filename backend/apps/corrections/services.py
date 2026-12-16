@@ -1,4 +1,5 @@
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -14,10 +15,13 @@ from apps.audit.models import AuditLog
 from apps.audit.services import record
 from apps.clocks import services as clock_services
 from apps.corrections.models import CorrectionRequest
+from apps.notifications.models import Notification
+from apps.notifications.services import notify
 from apps.teams import services as team_services
 from apps.users.models import User
 
 MAX_BACKDATE_DAYS = 30
+BUSINESS_TZ = ZoneInfo("Europe/Paris")
 
 
 class CorrectionConflict(APIException):
@@ -56,6 +60,39 @@ def _assert_can_review(reviewer, req: CorrectionRequest) -> None:
     raise PermissionDenied("Vous ne gérez pas cette personne.")
 
 
+def _day(req: CorrectionRequest) -> str:
+    return req.proposed_clock_in.astimezone(BUSINESS_TZ).strftime("%d/%m/%Y")
+
+
+def _tell_deciders(req: CorrectionRequest) -> None:
+    """The person's managers, or the admins when nobody manages them."""
+    deciders = list(team_services.managers_of(req.requester_id))
+    if not deciders:
+        deciders = User.objects.filter(role=User.Role.ADMIN, is_active=True).exclude(
+            pk=req.requester_id
+        )
+    requester = req.requester
+    for decider in deciders:
+        notify(
+            decider,
+            Notification.Type.CORRECTION_SUBMITTED,
+            {
+                "employee_name": f"{requester.first_name} {requester.last_name}".strip(),
+                "date": _day(req),
+            },
+            dedup_key=f"correction_submitted:{req.id}:{decider.id}",
+        )
+
+
+def _tell_requester(req: CorrectionRequest) -> None:
+    notify(
+        req.requester,
+        Notification.Type.CORRECTION_DECIDED,
+        {"date": _day(req), "decision": req.status},
+        dedup_key=f"correction_decided:{req.id}",
+    )
+
+
 def _assert_pending(req: CorrectionRequest) -> None:
     if req.status != CorrectionRequest.Status.PENDING:
         raise CorrectionConflict("Cette demande a déjà été traitée.")
@@ -70,7 +107,7 @@ def create_correction(*, requester, clock_in, clock_out, reason, original_clock_
         clock_services.assert_correctable(clock_id=original_clock_id, user_id=requester.id)
     try:
         with transaction.atomic():
-            return CorrectionRequest.objects.create(
+            req = CorrectionRequest.objects.create(
                 requester=requester,
                 original_clock_id=original_clock_id,
                 proposed_clock_in=clock_in,
@@ -80,6 +117,8 @@ def create_correction(*, requester, clock_in, clock_out, reason, original_clock_
     except IntegrityError as exc:
         # The partial unique index allows a single pending request per clock.
         raise CorrectionConflict("Une demande est déjà en attente pour ce pointage.") from exc
+    _tell_deciders(req)
+    return req
 
 
 @transaction.atomic
@@ -113,6 +152,7 @@ def approve(*, correction_id, reviewer, comment="", work_mode=None):
             "resulting_clock": str(new_clock.id),
         },
     )
+    _tell_requester(req)
     return req
 
 
@@ -136,6 +176,7 @@ def reject(*, correction_id, reviewer, comment):
         entity_id=req.id,
         details={"decision": "rejected"},
     )
+    _tell_requester(req)
     return req
 
 
