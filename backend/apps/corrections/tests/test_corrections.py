@@ -534,6 +534,6 @@ class TestNotifications:
 
     def test_the_requester_is_told_of_a_refusal(self, data):
         req = self.submit(data)
-        services.reject(correction_id=req.id, reviewer=data["manager"], comment="Non")
+        services.reject(correction_id=req.id, reviewer=data["manager"], comment="Parti à 16 h")
         note = Notification.objects.get(user=data["employee"], type="correction_decided")
-        assert note.body.endswith("a été refusée.")
+        assert note.body.endswith("a été refusée. Motif : « Parti à 16 h »")
