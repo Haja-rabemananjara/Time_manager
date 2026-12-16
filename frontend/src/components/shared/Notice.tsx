@@ -8,12 +8,10 @@ const TONES = {
   warning: {
     icon: TriangleAlertIcon,
     box: "border-warning/50 bg-warning-soft",
-    mark: "text-warning",
   },
   danger: {
     icon: OctagonAlertIcon,
     box: "border-danger/40 bg-danger-soft",
-    mark: "text-danger",
   },
 };
 
@@ -30,10 +28,11 @@ type NoticeProps = {
  * screen readers read it in place instead of interrupting the person.
  */
 export function Notice({ tone, title, children, className }: NoticeProps) {
-  const { icon: Icon, box, mark } = TONES[tone];
+  const { icon: Icon, box } = TONES[tone];
   return (
     <Alert role="note" className={cn(box, className)}>
-      <Icon aria-hidden className={mark} />
+      {/* Alert draws icons in the text colour: dark on the soft tone, easy to read. */}
+      <Icon aria-hidden />
       <AlertTitle className="text-foreground">{title}</AlertTitle>
       <AlertDescription className="text-foreground/80">
         {children}
