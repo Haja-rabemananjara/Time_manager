@@ -367,6 +367,7 @@ class PreferencesTests(UserApiTestCase):
                 "theme": "system",
                 "font_scale": 100,
                 "reduce_motion": False,
+                "language": "fr",
                 "wallpaper": "none",
                 "has_wallpaper_image": False,
                 "reminders_enabled": True,
@@ -398,6 +399,19 @@ class PreferencesTests(UserApiTestCase):
                 self.assertEqual(response.status_code, status.HTTP_200_OK)
                 self.member.preferences.refresh_from_db()
                 self.assertEqual(self.member.preferences.font_scale, scale)
+
+    def test_saves_the_language(self):
+        self.client.force_authenticate(self.member)
+        response = self.client.patch(PREFS, {"language": "en"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["language"], "en")
+        self.member.preferences.refresh_from_db()
+        self.assertEqual(self.member.preferences.language, "en")
+
+    def test_rejects_an_unknown_language(self):
+        self.client.force_authenticate(self.member)
+        response = self.client.patch(PREFS, {"language": "de"})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_rejects_unknown_values(self):
         UserPreferences.objects.create(user=self.member)
