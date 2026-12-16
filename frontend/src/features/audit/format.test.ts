@@ -39,6 +39,7 @@ describe("labels", () => {
   it("translates known actions and entities", () => {
     expect(actionLabel("role_changed")).toBe("Rôle modifié");
     expect(entityLabel("Team")).toBe("Équipe");
+    expect(entityLabel("Clock")).toBe("Pointage");
   });
 
   it("falls back to the raw value", () => {
