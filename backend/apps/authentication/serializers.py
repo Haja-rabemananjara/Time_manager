@@ -1,6 +1,11 @@
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.serializers import (
+    TokenObtainPairSerializer,
+    TokenObtainSerializer,
+)
+
+from .sessions import open_session
 
 
 class LoginSerializer(TokenObtainPairSerializer):
@@ -12,6 +17,12 @@ class LoginSerializer(TokenObtainPairSerializer):
         token["email"] = user.email
         token["role"] = user.role
         return token
+
+    def validate(self, attrs):
+        # Checks the password and sets self.user, then opens this device's session.
+        TokenObtainSerializer.validate(self, attrs)
+        refresh = open_session(self.user, self.context["request"])
+        return {"refresh": str(refresh), "access": str(refresh.access_token)}
 
 
 class MicrosoftLoginSerializer(serializers.Serializer):

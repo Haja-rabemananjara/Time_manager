@@ -20,6 +20,7 @@ from .serializers import (
     MicrosoftLoginSerializer,
 )
 from .services import change_password
+from .sessions import open_session
 
 
 def login_ratelimit_key(group, request):
@@ -99,7 +100,7 @@ class MicrosoftLoginView(APIView):
         serializer.is_valid(raise_exception=True)
         data = cast("dict[str, str]", serializer.validated_data)
         user = microsoft.user_for(microsoft.verify_id_token(data["id_token"]))
-        refresh = LoginSerializer.get_token(user)
+        refresh = open_session(user, request)
         return Response({"access": str(refresh.access_token), "refresh": str(refresh)})
 
 
