@@ -43,6 +43,10 @@ type UserFormDialogProps = {
 
 /** What the new role changes, said once the admin picks it. */
 function roleChange(user: User, next: Role): string {
+  return `${roleEffect(user, next)} ${user.first_name} en sera prévenu(e).`;
+}
+
+function roleEffect(user: User, next: Role): string {
   const move = `${user.first_name} passera de ${ROLE_LABELS[user.role]} à ${ROLE_LABELS[next]}.`;
   if (next === "admin") {
     return `${move} Un administrateur gère tous les comptes et les équipes, et lit le journal d'audit.`;

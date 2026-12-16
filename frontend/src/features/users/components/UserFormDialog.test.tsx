@@ -133,6 +133,7 @@ describe("UserFormDialog", () => {
       expect(note).toHaveTextContent(`Marie passera de`);
       expect(note).toHaveTextContent(`à ${to}.`);
       expect(note).toHaveTextContent(effect);
+      expect(note).toHaveTextContent("Marie en sera prévenu(e).");
     });
 
     it("hides the warning when the old role is picked again", async () => {
