@@ -24,6 +24,8 @@ const ROUTES: Record<string, string> = {
   remote_requested: "/manager",
   compliance_alert: "/manager",
   feedback_received: "/feedback",
+  long_shift_warning: "/pointages",
+  incomplete_clock: "/pointages",
 };
 
 export function routeFor(type: string): string | null {
