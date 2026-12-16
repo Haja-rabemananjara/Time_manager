@@ -1,11 +1,14 @@
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import (
     TokenObtainPairSerializer,
     TokenObtainSerializer,
+    TokenRefreshSerializer,
 )
+from rest_framework_simplejwt.tokens import RefreshToken
 
-from .sessions import open_session
+from .sessions import open_session, touch
 
 
 class LoginSerializer(TokenObtainPairSerializer):
@@ -23,6 +26,20 @@ class LoginSerializer(TokenObtainPairSerializer):
         TokenObtainSerializer.validate(self, attrs)
         refresh = open_session(self.user, self.context["request"])
         return {"refresh": str(refresh), "access": str(refresh.access_token)}
+
+
+class SessionClosed(AuthenticationFailed):
+    default_detail = "Cette session a été fermée."
+    default_code = "session_closed"
+
+
+class RefreshSerializer(TokenRefreshSerializer):
+    """The usual rotation, refused once the session was closed elsewhere."""
+
+    def validate(self, attrs):
+        if not touch(RefreshToken(attrs["refresh"]).get("sid")):
+            raise SessionClosed
+        return super().validate(attrs)
 
 
 class MicrosoftLoginSerializer(serializers.Serializer):

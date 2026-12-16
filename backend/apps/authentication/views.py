@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework_simplejwt.views import TokenObtainPairView
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from . import microsoft
 from .serializers import (
@@ -18,9 +18,10 @@ from .serializers import (
     LoginSerializer,
     LogoutSerializer,
     MicrosoftLoginSerializer,
+    RefreshSerializer,
 )
 from .services import change_password
-from .sessions import open_session
+from .sessions import close, open_session
 
 
 def login_ratelimit_key(group, request):
@@ -104,6 +105,12 @@ class MicrosoftLoginView(APIView):
         return Response({"access": str(refresh.access_token), "refresh": str(refresh)})
 
 
+class RefreshView(TokenRefreshView):
+    """POST refresh -> a new pair, unless this device's session was closed."""
+
+    serializer_class = RefreshSerializer
+
+
 class LogoutView(APIView):
     """
     POST refresh -> blacklist this refresh.
@@ -138,6 +145,7 @@ class LogoutView(APIView):
             token.blacklist()
         except TokenError:
             raise ValidationError("Invalid or expired token.")
+        close(token.get("sid"))
 
         return Response(status=status.HTTP_205_RESET_CONTENT)
 

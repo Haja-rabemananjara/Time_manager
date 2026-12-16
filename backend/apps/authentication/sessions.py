@@ -25,3 +25,21 @@ def _forget_old(user) -> None:
     """A session unused for longer than a refresh token lives can never return."""
     limit = timezone.now() - settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"]
     Session.objects.filter(user=user, last_seen_at__lt=limit).delete()
+
+
+def touch(sid: str | None) -> bool:
+    """Notes that the session is in use; False once it has been closed.
+
+    Tokens issued before sessions existed carry no sid: they stay valid.
+    """
+    if sid is None:
+        return True
+    return bool(
+        Session.objects.filter(id=sid, revoked_at__isnull=True).update(last_seen_at=timezone.now())
+    )
+
+
+def close(sid: str | None) -> None:
+    """Ends the session: its tokens are refused from now on."""
+    if sid is not None:
+        Session.objects.filter(id=sid, revoked_at__isnull=True).update(revoked_at=timezone.now())
