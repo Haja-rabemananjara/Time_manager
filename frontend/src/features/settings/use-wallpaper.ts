@@ -5,15 +5,19 @@ import { getWallpaperImage } from "./api";
 import { readStoredAppearance } from "./appearance";
 import { useAppearance, wallpaperImageKey } from "./hooks";
 
-/** The image as a data: URL, usable in CSS with nothing to free afterwards. */
+/**
+ * The image as a data: URL, usable in CSS with nothing to free afterwards.
+ * Built from the bytes rather than with FileReader, which some environments
+ * (the tests among them) refuse for a Blob coming from fetch.
+ */
 async function loadImage(): Promise<string> {
   const blob = await getWallpaperImage();
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+  }
+  return `data:${blob.type};base64,${btoa(binary)}`;
 }
 
 /** The imported image, fetched only when it is needed. */

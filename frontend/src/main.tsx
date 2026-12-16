@@ -9,7 +9,6 @@ import {
   readStoredAppearance,
 } from "./features/settings/appearance";
 
-// Draw the first frame with the last known theme, before the server answers.
 applyAppearance(readStoredAppearance());
 
 createRoot(document.getElementById("root")!).render(
