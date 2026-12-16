@@ -138,6 +138,7 @@ SPECTACULAR_SETTINGS = {
         "ScheduleTypeEnum": "apps.schedules.models.Schedule.Type",
         "AbsenceTypeEnum": "apps.absences.models.Absence.Type",
         "RemoteStatusEnum": "apps.schedules.models.Schedule.RemoteStatus",
+        "FeedbackStatusEnum": "apps.feedback.models.Feedback.Status",
     },
 }
 

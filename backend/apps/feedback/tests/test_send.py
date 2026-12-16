@@ -14,7 +14,7 @@ from apps.users.tests.factories import UserFactory
 class SendFeedbackTests(APITestCase):
     def setUp(self):
         cache.clear()
-        self.url = reverse("feedback-create")
+        self.url = reverse("feedback-list")
         self.user = UserFactory()
         self.client.force_authenticate(self.user)
 
