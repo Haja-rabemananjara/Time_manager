@@ -53,4 +53,20 @@ describe("useLogout", () => {
     expect(sessionStorage.getItem("tm.refresh")).toBeNull();
     expect(navigate).toHaveBeenCalledWith("/connexion", { replace: true });
   });
+
+  it("says why when the session expired for inactivity", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(null, { status: 205 })),
+    );
+
+    const { result } = renderHook(() => useLogout(), { wrapper });
+    await act(() => result.current.expire());
+
+    expect(sessionStorage.getItem("tm.refresh")).toBeNull();
+    expect(navigate).toHaveBeenCalledWith("/connexion", {
+      replace: true,
+      state: { reason: "idle" },
+    });
+  });
 });

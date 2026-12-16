@@ -5,16 +5,20 @@ import { clearTokens, getAccessToken, getRefreshToken } from "../token-storage";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "/api";
 
+/** Why the session ended, read by the login page. */
+export type LogoutState = { reason: "idle" };
+
 /**
  * Revokes the refresh token on the server (POST /api/v1/auth/logout),
  * then clears the local tokens and goes back to the login page.
  * The local session is cleared even if the server cannot be reached.
+ * `expire` does the same after a long inactivity, and the login page says so.
  */
 export function useLogout() {
   const navigate = useNavigate();
   const [isPending, setIsPending] = useState(false);
 
-  async function logout() {
+  async function end(state?: LogoutState) {
     setIsPending(true);
     const access = getAccessToken();
     const refresh = getRefreshToken();
@@ -34,9 +38,16 @@ export function useLogout() {
     } finally {
       clearTokens();
       setIsPending(false);
-      navigate("/connexion", { replace: true });
+      navigate(
+        "/connexion",
+        state ? { replace: true, state } : { replace: true },
+      );
     }
   }
 
-  return { logout, isPending };
+  return {
+    logout: () => end(),
+    expire: () => end({ reason: "idle" }),
+    isPending,
+  };
 }
