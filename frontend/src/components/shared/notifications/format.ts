@@ -23,6 +23,7 @@ const ROUTES: Record<string, string> = {
   remote_decided: "/planning",
   remote_requested: "/manager",
   compliance_alert: "/manager",
+  feedback_received: "/feedback",
 };
 
 export function routeFor(type: string): string | null {
