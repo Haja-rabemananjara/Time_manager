@@ -55,3 +55,17 @@ def test_logout_closes_the_session():
     client.post(reverse("auth-logout"), {"refresh": tokens["refresh"]}, format="json")
 
     assert Session.objects.get(user=user).revoked_at is not None
+
+
+def test_a_session_closed_elsewhere_stops_at_once():
+    user = UserFactory(password=PASSWORD)
+    tokens = login(user)
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+    assert client.get("/api/v1/users/me/").status_code == status.HTTP_200_OK
+
+    Session.objects.update(revoked_at="2026-12-16T10:00:00Z")
+
+    response = client.get("/api/v1/users/me/")
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert response.data["error"]["code"] == "session_closed"

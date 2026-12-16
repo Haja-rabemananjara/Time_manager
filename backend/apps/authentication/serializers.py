@@ -1,6 +1,5 @@
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
-from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import (
     TokenObtainPairSerializer,
     TokenObtainSerializer,
@@ -8,7 +7,7 @@ from rest_framework_simplejwt.serializers import (
 )
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .sessions import open_session, touch
+from .sessions import SessionClosed, open_session, touch
 
 
 class LoginSerializer(TokenObtainPairSerializer):
@@ -26,11 +25,6 @@ class LoginSerializer(TokenObtainPairSerializer):
         TokenObtainSerializer.validate(self, attrs)
         refresh = open_session(self.user, self.context["request"])
         return {"refresh": str(refresh), "access": str(refresh.access_token)}
-
-
-class SessionClosed(AuthenticationFailed):
-    default_detail = "Cette session a été fermée."
-    default_code = "session_closed"
 
 
 class RefreshSerializer(TokenRefreshSerializer):

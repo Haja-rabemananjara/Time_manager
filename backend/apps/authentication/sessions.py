@@ -2,10 +2,21 @@
 
 from django.conf import settings
 from django.utils import timezone
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .devices import device_label
 from .models import Session
+
+
+class SessionClosed(AuthenticationFailed):
+    default_detail = "Cette session a été fermée."
+    default_code = "session_closed"
+
+
+def is_open(sid: str | None) -> bool:
+    """Tokens issued before sessions existed carry no sid: they stay valid."""
+    return sid is None or Session.objects.filter(id=sid, revoked_at__isnull=True).exists()
 
 
 def open_session(user, request) -> RefreshToken:
