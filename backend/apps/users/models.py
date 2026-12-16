@@ -164,7 +164,7 @@ class UserPreferences(models.Model):
                 name="userpreferences_at_least_one_channel",
             ),
             models.CheckConstraint(
-                condition=models.Q(font_scale__in=[100, 115, 130]),
+                condition=models.Q(font_scale__in=[90, 100, 115, 130]),
                 name="userpreferences_font_scale_valid",
             ),
             models.CheckConstraint(

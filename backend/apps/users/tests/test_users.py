@@ -342,6 +342,15 @@ class PreferencesTests(UserApiTestCase):
         self.assertEqual(self.member.preferences.theme, "dark")
         self.assertEqual(UserPreferences.objects.get(user=self.manager).theme, "system")
 
+    def test_saves_every_text_size_offered(self):
+        self.client.force_authenticate(self.member)
+        for scale in (90, 100, 115, 130):
+            with self.subTest(scale=scale):
+                response = self.client.patch(PREFS, {"font_scale": scale})
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.member.preferences.refresh_from_db()
+                self.assertEqual(self.member.preferences.font_scale, scale)
+
     def test_rejects_unknown_values(self):
         UserPreferences.objects.create(user=self.member)
         self.client.force_authenticate(self.member)
