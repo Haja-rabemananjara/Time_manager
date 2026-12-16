@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/features/account/hooks/use-me";
 import { useNow } from "@/features/auth/hooks/use-now";
+import { AdminCorrections } from "@/features/corrections/AdminCorrections";
 import { ClockCard } from "@/features/dashboard/components/ClockCard";
 import { RecentHistory } from "@/features/dashboard/components/RecentHistory";
 import { StatTile } from "@/features/dashboard/components/StatTile";
@@ -144,6 +145,8 @@ export function HomePage() {
           onClockOut={() => punch(clockOut())}
         />
       )}
+
+      <AdminCorrections />
 
       {data.failed ? (
         <div
