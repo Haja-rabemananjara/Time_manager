@@ -36,6 +36,13 @@ MESSAGES = {
             "Prévenez votre manager pour faire corriger votre heure de départ."
         ),
     },
+    Type.CLOCK_NEEDS_REVIEW: {
+        "title": "Pointage à régulariser",
+        "body": (
+            "{employee_name} n'a pas pointé son départ le {date} "
+            "(arrivée à {start}). Son heure de départ est à corriger."
+        ),
+    },
     Type.CORRECTION_SUBMITTED: {
         "title": "Nouvelle demande de correction",
         "body": "{employee_name} a soumis une demande de correction de pointage.",
