@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,6 +30,9 @@ export function TeamPanel({ team, isAdmin, onDeleted }: Props) {
   const weeklyHours = useWeeklyHours();
   const remove = useRemoveMember();
   const [query, setQuery] = useState("");
+  const [leaving, setLeaving] = useState<{ id: string; name: string } | null>(
+    null,
+  );
 
   const rows = members.data ?? [];
   const hoursOf = (userId: string) => weeklyHours.data?.get(userId);
@@ -47,8 +51,10 @@ export function TeamPanel({ team, isAdmin, onDeleted }: Props) {
     remove.mutate(
       { teamId: team.id, userId },
       {
-        onSuccess: () =>
-          toast.success(`${name} ne fait plus partie de l'équipe`),
+        onSuccess: () => {
+          setLeaving(null);
+          toast.success(`${name} ne fait plus partie de l'équipe`);
+        },
         onError: (error) =>
           toast.error(
             error instanceof TeamError
@@ -186,7 +192,7 @@ export function TeamPanel({ team, isAdmin, onDeleted }: Props) {
                   size="sm"
                   className="shrink-0 text-muted-foreground"
                   disabled={remove.isPending}
-                  onClick={() => removeMember(user.id, name)}
+                  onClick={() => setLeaving({ id: user.id, name })}
                   aria-label={`Retirer ${name} de l'équipe`}
                 >
                   Retirer
@@ -196,6 +202,17 @@ export function TeamPanel({ team, isAdmin, onDeleted }: Props) {
           })}
         </ul>
       </div>
+
+      <ConfirmDialog
+        open={leaving !== null}
+        onOpenChange={(open) => !open && setLeaving(null)}
+        title={`Retirer ${leaving?.name ?? ""} de l'équipe ?`}
+        description={`${leaving?.name ?? ""} ne fera plus partie de « ${team.name} ». Vous pourrez l'ajouter à nouveau plus tard.`}
+        confirmLabel="Retirer"
+        destructive
+        isPending={remove.isPending}
+        onConfirm={() => leaving && removeMember(leaving.id, leaving.name)}
+      />
 
       {isAdmin && (
         <div className="mt-4 flex justify-end border-t border-border pt-4">
