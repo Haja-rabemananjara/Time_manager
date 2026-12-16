@@ -16,7 +16,7 @@ Alerts are not reminders: turning reminders off does not stop them.
 import datetime
 
 from apps.clocks.models import Clock
-from apps.clocks.selectors import FORGOTTEN_LOOKBACK_DAYS
+from apps.clocks.selectors import FORGOTTEN_LOOKBACK_DAYS, left_open
 from apps.notifications.models import Notification
 from apps.notifications.reminders import BUSINESS_TZ, Reminder
 from apps.system.models import SystemSettings
@@ -45,7 +45,6 @@ def _managers_of(user_id):
 def due_alerts(now) -> list[Reminder]:
     settings = SystemSettings.load()
     long_day = datetime.timedelta(minutes=settings.long_shift_warning_min)
-    forgotten = datetime.timedelta(hours=settings.incomplete_after_hours)
     today = now.astimezone(BUSINESS_TZ).date()
     oldest = datetime.datetime.combine(
         today - datetime.timedelta(days=FORGOTTEN_LOOKBACK_DAYS),
@@ -54,9 +53,10 @@ def due_alerts(now) -> list[Reminder]:
     )
 
     alerts = []
+    # INCOMPLETE ones too: the scheduler may have marked them just before.
     open_clocks = (
         Clock.objects.filter(
-            status=Clock.Status.ACTIVE,
+            status__in=[Clock.Status.ACTIVE, Clock.Status.INCOMPLETE],
             clock_out__isnull=True,
             user__is_active=True,
             clock_in__gte=oldest,
@@ -68,7 +68,9 @@ def due_alerts(now) -> list[Reminder]:
     for clock in open_clocks:
         started = clock.clock_in.astimezone(BUSINESS_TZ)
         open_for = now - clock.clock_in
-        if started.date() < today and open_for >= forgotten:
+        if clock.status == Clock.Status.INCOMPLETE or left_open(
+            clock.clock_in, now, settings.incomplete_after_hours
+        ):
             alerts.append(
                 Reminder(
                     user_id=clock.user_id,

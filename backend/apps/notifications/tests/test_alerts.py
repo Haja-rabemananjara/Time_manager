@@ -116,3 +116,8 @@ class DueAlertsTests(TestCase):
         self.join(ManagerFactory(is_active=False))
         self.clock(at(8, 2, DAY - datetime.timedelta(days=1)))
         self.assertEqual([a.type for a in due_alerts(at(9))], ["incomplete_clock"])
+
+    def test_a_clock_already_marked_incomplete_still_raises_the_alert(self):
+        clock = self.clock(at(8, 2, DAY - datetime.timedelta(days=1)), status="incomplete")
+        [alert] = due_alerts(at(9))
+        self.assertEqual(alert.dedup_key, f"incomplete_clock:{clock.id}")
