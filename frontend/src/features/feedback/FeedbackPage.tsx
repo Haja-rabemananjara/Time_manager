@@ -47,6 +47,12 @@ function authorName(feedback: Feedback) {
   return `${author.first_name} ${author.last_name} · ${author.email}`;
 }
 
+const DONE_MESSAGES: Record<FeedbackStatus, string> = {
+  new: "L'avis est de nouveau à traiter.",
+  read: "L'avis est marqué comme lu.",
+  done: "L'avis est marqué comme traité.",
+};
+
 /** The next steps an admin can take on a remark. */
 const ACTIONS: Record<
   FeedbackStatus,
@@ -99,7 +105,10 @@ function FeedbackCard({ feedback }: { feedback: Feedback }) {
             onClick={() =>
               setStatus.mutate(
                 { id: feedback.id, status: to },
-                { onError: (error) => toast.error(error.message) },
+                {
+                  onSuccess: () => toast.success(DONE_MESSAGES[to]),
+                  onError: (error) => toast.error(error.message),
+                },
               )
             }
           >

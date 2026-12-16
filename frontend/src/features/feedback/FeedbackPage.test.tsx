@@ -132,6 +132,11 @@ describe("FeedbackPage", () => {
       await within(await screen.findByRole("article")).findByText("Nouveau"),
     ).toBeInTheDocument();
     expect(items.get("f1")!.status).toBe("new");
+    expect(vi.mocked(toast.success).mock.calls.map(([text]) => text)).toEqual([
+      "L'avis est marqué comme lu.",
+      "L'avis est marqué comme traité.",
+      "L'avis est de nouveau à traiter.",
+    ]);
   });
 
   it("shows why a status change failed", async () => {
