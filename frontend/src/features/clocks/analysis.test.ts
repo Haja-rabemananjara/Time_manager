@@ -95,6 +95,8 @@ describe("clockRows", () => {
       status: "En cours",
     });
     expect(rows[1].status).toBe("À régulariser");
+    expect(rows.map((row) => row.fixable)).toEqual([false, true]);
+    expect(rows[1].clockIn).toBe("2026-11-02T09:00:00+01:00");
   });
 
   it("hides a replaced clock", () => {

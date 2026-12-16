@@ -67,6 +67,10 @@ export type ClockRow = {
   minutes: number | null;
   mode: string;
   status: string;
+  /** The arrival, as the API gives it. */
+  clockIn: string;
+  /** Left without a departure: the person can declare one. */
+  fixable: boolean;
 };
 
 function statusLabel(clock: OpenClock) {
@@ -96,5 +100,7 @@ export function clockRows(clocks: OpenClock[]): ClockRow[] {
         : null,
       mode: clock.work_mode === "remote" ? "Télétravail" : "Bureau",
       status: statusLabel(clock),
+      clockIn: clock.clock_in,
+      fixable: clock.status === "incomplete",
     }));
 }

@@ -12,6 +12,11 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/features/auth/hooks/use-now";
+import {
+  DeclareDepartureDialog,
+  type ForgottenClock,
+} from "@/features/corrections/DeclareDepartureDialog";
+import { usePendingCorrections } from "@/features/corrections/hooks";
 import { ClockCard } from "@/features/dashboard/components/ClockCard";
 import { StatTile } from "@/features/dashboard/components/StatTile";
 import { formatMinutes } from "@/features/dashboard/format";
@@ -49,6 +54,13 @@ export function MyClocksPage() {
   const arrivals = useArrivals(range.from, range.to, undefined, true);
   const history = useMyClocks(range);
   const summary = useMySummary(range);
+  const corrections = usePendingCorrections("mine");
+  const [declaring, setDeclaring] = useState<ForgottenClock | null>(null);
+  const waiting = new Set(
+    (corrections.data ?? []).flatMap((c) =>
+      c.original_clock ? [c.original_clock] : [],
+    ),
+  );
 
   function punch(action: Promise<OpenClock>) {
     action
@@ -175,11 +187,22 @@ export function MyClocksPage() {
 
       <ReportPanel title="Détail des pointages">
         {history.data ? (
-          <ClockHistoryTable rows={clockRows(history.data)} />
+          <ClockHistoryTable
+            rows={clockRows(history.data)}
+            pending={waiting}
+            onDeclare={(row) =>
+              setDeclaring({ id: row.id, clock_in: row.clockIn })
+            }
+          />
         ) : (
           <Skeleton aria-busy="true" className="h-40 w-full rounded-lg" />
         )}
       </ReportPanel>
+
+      <DeclareDepartureDialog
+        clock={declaring}
+        onOpenChange={() => setDeclaring(null)}
+      />
     </div>
   );
 }
