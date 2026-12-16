@@ -1,7 +1,7 @@
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from apps.users.models import User
+from apps.users.models import User, UserPreferences
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -82,3 +82,16 @@ class MeUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["first_name", "last_name", "phone"]
+
+
+class PreferencesSerializer(serializers.ModelSerializer):
+    """How the app looks for the signed-in person."""
+
+    font_scale = serializers.ChoiceField(
+        choices=[90, 100, 115, 130],
+        help_text="Taille du texte, en pourcentage de la taille normale.",
+    )
+
+    class Meta:
+        model = UserPreferences
+        fields = ["theme", "font_scale", "reduce_motion"]

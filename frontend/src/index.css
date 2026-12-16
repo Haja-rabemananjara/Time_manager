@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
   --primary: 147 61% 30%;
   --primary-foreground: 0 0% 100%;
@@ -45,10 +47,7 @@
   --border-strong: 129 8% 82%;
   --text-subtle: 148 5% 52%;
 
-  /* Couleurs de marque (panneaux sombres, dégradé, éclats dorés). */
   --brand-deep: 153 40% 21%;
-  /* Panel green by weather: the sky darkens, the panel follows. */
-  /* App sidebar: light and quiet, green only for the active page */
   --sidebar: 0 0% 100%;
   --sidebar-foreground: 150 6% 36%;
   --sidebar-foreground-strong: 152 25% 10%;
@@ -72,9 +71,7 @@
   --danger-soft: 0 75% 96%;
   --info: 200 90% 50%;
   --info-soft: 200 90% 95%;
-  /* Near-black green from the logo: primary actions and selected states. */
   --ink: 153 35% 11%;
-  /* Planning: one colour per kind of slot (used as a bar, a tint and an icon). */
   --slot-office: 147 61% 30%;
   --slot-remote: 259 49% 52%;
   --slot-training: 36 71% 42%;
@@ -84,6 +81,12 @@
 
 [data-theme="dark"] {
   --background: 161 46% 6%;
+
+  --sidebar: 215 25% 9%;
+  --sidebar-foreground: 215 12% 70%;
+  --sidebar-foreground-strong: 210 15% 95%;
+  --sidebar-hover: 215 22% 14%;
+  --sidebar-border: 215 20% 17%;
   --foreground: 90 13% 95%;
 
   --card: 215 25% 12%;
@@ -277,4 +280,13 @@
     @apply bg-background text-foreground font-sans antialiased;
     margin: 0;
   }
+}
+
+[data-reduce-motion="true"] *,
+[data-reduce-motion="true"] *::before,
+[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }

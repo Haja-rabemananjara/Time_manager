@@ -51,6 +51,11 @@ const AccountPage = lazy(() =>
     default: m.AccountPage,
   })),
 );
+const SettingsPage = lazy(() =>
+  import("@/features/settings/SettingsPage").then((m) => ({
+    default: m.SettingsPage,
+  })),
+);
 const TeamsListPage = lazy(
   () => import("@/features/teams/pages/TeamsListPage"),
 );
@@ -149,6 +154,7 @@ function App() {
             }
           />
           <Route path="/profil" element={<AccountPage />} />
+          <Route path="/parametres" element={<SettingsPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/accueil" replace />} />
       </Routes>
