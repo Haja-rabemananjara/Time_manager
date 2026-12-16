@@ -231,6 +231,7 @@ The `scheduler` service (in both `docker-compose.yml` and
 | When | Command | What it does |
 | --- | --- | --- |
 | Every 5 minutes | `send_reminders` | Clock-in and clock-out reminders, in the app and by push |
+| Every 5 minutes | `mark_forgotten_clocks` | Marks clocks left open since a previous day as incomplete |
 | Every 5 minutes | `send_alerts` | Long day and forgotten clock-out alerts, in the app and by push |
 | Every night at 1:00 (Paris) | `check_compliance`, `anonymize_expired_users` | Working-time alerts, account anonymization |
 
@@ -249,7 +250,13 @@ Alerts are about a clock still open. A person whose clock has been open for
 14 hours sends a "forgotten clock-out" alert. Both limits come from the
 company settings (`long_shift_warning_min`, `incomplete_after_hours`). Each
 clock gets each alert once, only clocks from the last 7 days are checked, and
-turning reminders off does not stop alerts. Try it the same way:
+turning reminders off does not stop alerts. The managers of the person's
+teams get a "clock to fix" notification for a forgotten clock-out.
+
+Just before the alerts, a forgotten clock is marked incomplete. No departure
+time is invented: it counts zero hours until a correction is approved, the
+person can clock in again, and nobody can close yesterday's clock today. The
+system signs an audit line for each one. Try it the same way:
 
 ```bash
 docker compose exec scheduler python manage.py send_alerts --at 2026-12-16T18:00:00+01:00
