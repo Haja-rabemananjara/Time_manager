@@ -9,6 +9,7 @@ import {
 } from "react-router-dom";
 
 import { AppLayout } from "@/components/shared/AppLayout";
+import { IdleLogout } from "@/features/auth/components/IdleLogout";
 import type { LogoutState } from "@/features/auth/hooks/use-logout";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireAuth } from "@/features/auth/RequireAuth";
@@ -91,6 +92,7 @@ function App() {
         <Route
           element={
             <RequireAuth>
+              <IdleLogout />
               <AppLayout />
             </RequireAuth>
           }
