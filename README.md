@@ -346,6 +346,20 @@ request can be pending per clock. For a forgotten arrival, the approver gives
 the work mode. The API is `/api/v1/corrections/` (`scope=mine|team`, `approve`,
 `reject`), documented in Swagger. Every decision is recorded in the audit log.
 
+In the web app, a clock marked incomplete shows "Déclarer mon départ" in
+« Mes pointages ». The person gives the time they left and a reason; the
+request goes to their managers (or the admins when they have none), who see
+it on the manager page under « Pointages à corriger ». A refusal always
+carries a comment, sent back to the person. Both sides are notified.
+
+## Idle logout
+
+A session with no click, key or scroll for 30 minutes shows a warning with a
+60 second countdown. Without "Rester connecté", the app revokes the refresh
+token and goes back to the login page, which says why. Activity in another tab
+of the same browser counts. This is a security measure only: an open clock is
+never closed by it. The delays are in `frontend/src/features/auth/idle.ts`.
+
 ## AI assistant
 
 Managers and admins can question the hours of a team in plain French, from
