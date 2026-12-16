@@ -19,3 +19,35 @@ export type SentFeedback = FeedbackDraft & {
   status: FeedbackStatus;
   created_at: string;
 };
+
+export const STATUS_LABELS: Record<FeedbackStatus, string> = {
+  new: "Nouveau",
+  read: "Lu",
+  done: "Traité",
+};
+
+/** One remark as the admins read it (see backend FeedbackSerializer). */
+export type Feedback = SentFeedback & {
+  page: string;
+  author: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+  } | null;
+};
+
+export type FeedbackPage = {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: Feedback[];
+};
+
+/** Server-side filters; an empty string means "all". */
+export type FeedbackFilters = {
+  status: FeedbackStatus | "";
+  category: FeedbackCategory | "";
+};
+
+export const PAGE_SIZE = 20;
