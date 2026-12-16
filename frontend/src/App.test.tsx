@@ -95,6 +95,7 @@ const PAGES = [
   () => import("@/features/reports/ReportsPage"),
   () => import("@/features/users/UsersPage"),
   () => import("@/features/audit/AuditPage"),
+  () => import("@/features/feedback/FeedbackPage"),
   () => import("@/features/account/AccountPage"),
   () => import("@/features/assistant/AssistantPage"),
   () => import("@/features/settings/SettingsPage"),
@@ -187,6 +188,16 @@ describe("App routes", () => {
     },
   );
 
+  it.each<Role>(["employee", "manager"])(
+    "keeps a %s out of the feedback page",
+    async (role) => {
+      sessionStorage.setItem("tm.access", fakeToken(role));
+      openAt("/feedback");
+      expect(await screen.findByText(/^(Bonjour|Bonsoir)/)).toBeInTheDocument();
+      expect(window.location.pathname).toBe("/accueil");
+    },
+  );
+
   it("keeps an admin out of the team page", async () => {
     sessionStorage.setItem("tm.access", fakeToken("admin"));
     openAt("/manager");
@@ -204,6 +215,7 @@ describe("App routes", () => {
     ["/equipes/t1/modifier", "admin"],
     ["/utilisateurs", "admin"],
     ["/audit", "admin"],
+    ["/feedback", "admin"],
   ])("loads %s for a %s and stays there", async (path, role) => {
     sessionStorage.setItem("tm.access", fakeToken(role));
     openAt(path);
