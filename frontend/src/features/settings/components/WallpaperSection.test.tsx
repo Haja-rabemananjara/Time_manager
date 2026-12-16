@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -175,10 +175,38 @@ describe("WallpaperSection, own image", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Supprimer mon image" }),
     );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Supprimer votre image ?",
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Supprimer" }),
+    );
     await waitFor(() =>
       expect(screen.queryByRole("radio", { name: "Mon image" })).toBeNull(),
     );
     expect(screen.getByRole("radio", { name: "Aucun" })).toBeChecked();
     expect(toast.success).toHaveBeenCalledWith("Votre image a été supprimée.");
+  });
+
+  it("keeps the image when the deletion is cancelled", async () => {
+    serve({ wallpaper: "custom", has_wallpaper_image: true });
+    renderSection();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Supprimer mon image" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Annuler" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(mockedFetch).not.toHaveBeenCalledWith(
+      "/v1/users/me/wallpaper/",
+      expect.objectContaining({ method: "DELETE" }),
+    );
+    expect(
+      screen.getByRole("radio", { name: "Mon image" }),
+    ).toBeInTheDocument();
   });
 });

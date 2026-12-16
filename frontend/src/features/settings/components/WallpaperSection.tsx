@@ -1,7 +1,8 @@
 import { CheckIcon, ImageIcon, Trash2Icon, UploadIcon } from "lucide-react";
-import { useRef, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -73,6 +74,7 @@ export function WallpaperSection({ appearance }: { appearance: Appearance }) {
   const upload = useUploadWallpaper();
   const remove = useDeleteWallpaper();
   const input = useRef<HTMLInputElement>(null);
+  const [confirming, setConfirming] = useState(false);
   const image = useWallpaperImage(appearance.has_wallpaper_image);
   const busy = upload.isPending || remove.isPending;
 
@@ -101,7 +103,10 @@ export function WallpaperSection({ appearance }: { appearance: Appearance }) {
 
   const erase = () =>
     remove.mutate(undefined, {
-      onSuccess: () => toast.success("Votre image a été supprimée."),
+      onSuccess: () => {
+        setConfirming(false);
+        toast.success("Votre image a été supprimée.");
+      },
       onError: () =>
         toast.error("L'image n'a pas pu être supprimée. Réessayez."),
     });
@@ -181,13 +186,29 @@ export function WallpaperSection({ appearance }: { appearance: Appearance }) {
             {upload.isPending ? "Envoi…" : "Importer une image"}
           </Button>
           {appearance.has_wallpaper_image && (
-            <Button variant="ghost" size="sm" disabled={busy} onClick={erase}>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={() => setConfirming(true)}
+            >
               <Trash2Icon aria-hidden />
               Supprimer mon image
             </Button>
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="Supprimer votre image ?"
+        description="Elle sera effacée du serveur et votre fond redeviendra uni. Pour la retrouver, il faudra l'importer à nouveau."
+        confirmLabel="Supprimer"
+        destructive
+        isPending={remove.isPending}
+        onConfirm={erase}
+      />
     </section>
   );
 }
