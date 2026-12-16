@@ -86,6 +86,13 @@ def set_user_active(*, user, actor, is_active, deleted=False):
 # Email and phone are deliberately absent: they never reach the journal.
 AUDITED_USER_FIELDS = ("first_name", "last_name", "pole")
 
+# As the web app names them.
+ROLE_LABELS = {
+    User.Role.EMPLOYEE: "Collaborateur",
+    User.Role.MANAGER: "Manager",
+    User.Role.ADMIN: "Administrateur",
+}
+
 
 @transaction.atomic
 def update_user(*, user, actor, **changes):
@@ -107,6 +114,8 @@ def update_user(*, user, actor, **changes):
             entity_id=user.id,
             details={"from": old_role, "to": user.role},
         )
+        # The person learns it at once: their menu and pages change.
+        notify(user, Notification.Type.ROLE_CHANGED, {"role": ROLE_LABELS[user.role]})
     if changed_fields:
         record(
             actor=actor,
