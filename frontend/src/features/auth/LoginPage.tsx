@@ -1,14 +1,22 @@
+import { Notice } from "@/components/shared/Notice";
+
 import { LoginBrandPanel } from "./components/LoginBrandPanel";
 import { LoginForm } from "./components/LoginForm";
 import { LoginMobileHeader } from "./components/LoginMobileHeader";
 import type { LoginTokens } from "./hooks/use-login";
 import { useMediaQuery } from "./hooks/use-media-query";
+import { IDLE_MINUTES } from "./idle";
 
 type LoginPageProps = {
   onLoggedIn?: (tokens: LoginTokens, remember: boolean) => void;
+  /** The last session ended for inactivity. */
+  expired?: boolean;
 };
 
-export function LoginPage({ onLoggedIn = () => {} }: LoginPageProps) {
+export function LoginPage({
+  onLoggedIn = () => {},
+  expired = false,
+}: LoginPageProps) {
   // Only one of the two brand areas is mounted: no hidden clock or weather request.
   const isDesktop = useMediaQuery("(min-width: 1024px)");
 
@@ -26,6 +34,13 @@ export function LoginPage({ onLoggedIn = () => {} }: LoginPageProps) {
           <p className="mt-1.5 mb-6 text-sm text-muted-foreground lg:mb-8">
             Accédez à votre espace avec vos identifiants PrimeBank.
           </p>
+
+          {expired && (
+            <Notice tone="warning" title="Session terminée" className="mb-6">
+              Vous avez été déconnecté(e) après {IDLE_MINUTES} minutes sans
+              activité. Reconnectez-vous pour continuer.
+            </Notice>
+          )}
 
           <LoginForm onSuccess={onLoggedIn} />
 

@@ -4,10 +4,12 @@ import {
   Navigate,
   Route,
   Routes,
+  useLocation,
   useNavigate,
 } from "react-router-dom";
 
 import { AppLayout } from "@/components/shared/AppLayout";
+import type { LogoutState } from "@/features/auth/hooks/use-logout";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { getCurrentUser, saveTokens } from "@/features/auth/token-storage";
@@ -68,9 +70,11 @@ const TeamFormPage = lazy(() => import("@/features/teams/pages/TeamFormPage"));
 
 function LoginRoute() {
   const navigate = useNavigate();
+  const state = useLocation().state as LogoutState | null;
   if (getCurrentUser()) return <Navigate to="/accueil" replace />;
   return (
     <LoginPage
+      expired={state?.reason === "idle"}
       onLoggedIn={(tokens, remember) => {
         saveTokens(tokens, remember);
         navigate("/accueil", { replace: true });

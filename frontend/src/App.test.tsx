@@ -155,6 +155,19 @@ describe("App routes", () => {
     ).toBeInTheDocument();
   });
 
+  it("says on the login page that the session expired", async () => {
+    // React Router keeps the navigation state under "usr".
+    window.history.pushState({ usr: { reason: "idle" } }, "", "/connexion");
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <App />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("note")).toHaveTextContent(
+      "Session terminée",
+    );
+  });
+
   it("skips the login page when already signed in", async () => {
     sessionStorage.setItem("tm.access", fakeToken("manager"));
     openAt("/connexion");
