@@ -22,50 +22,50 @@ MAX_BACKDATE_DAYS = 30
 
 class CorrectionConflict(APIException):
     status_code = 409
-    default_detail = "Conflict with the current state of this correction."
+    default_detail = "Cette demande a changé entre-temps."
     default_code = "correction_conflict"
 
 
 def _validate_proposal(clock_in, clock_out) -> None:
     now = timezone.now()
     if clock_out <= clock_in:
-        raise ValidationError("The departure must be after the arrival.")
+        raise ValidationError("Le départ doit être après l'arrivée.")
     if clock_out > now:
-        raise ValidationError("A clock cannot be in the future.")
+        raise ValidationError("Un pointage ne peut pas être dans le futur.")
     if clock_in < now - timedelta(days=MAX_BACKDATE_DAYS):
-        raise ValidationError(f"Corrections are limited to {MAX_BACKDATE_DAYS} days back.")
+        raise ValidationError(f"Une correction remonte au plus à {MAX_BACKDATE_DAYS} jours.")
 
 
 def _lock(correction_id) -> CorrectionRequest:
     req = CorrectionRequest.objects.select_for_update().filter(pk=correction_id).first()
     if req is None:
-        raise NotFound("Correction request not found.")
+        raise NotFound("Demande de correction introuvable.")
     return req
 
 
 def _assert_can_review(reviewer, req: CorrectionRequest) -> None:
     """Four-eyes rule: nobody decides their own request."""
     if reviewer.id == req.requester_id:
-        raise PermissionDenied("You cannot decide your own request.")
+        raise PermissionDenied("Vous ne pouvez pas décider de votre propre demande.")
     if reviewer.role == User.Role.ADMIN:
         return
     if reviewer.role == User.Role.MANAGER and team_services.manages_user(
         reviewer.id, req.requester_id
     ):
         return
-    raise PermissionDenied("You do not manage this employee.")
+    raise PermissionDenied("Vous ne gérez pas cette personne.")
 
 
 def _assert_pending(req: CorrectionRequest) -> None:
     if req.status != CorrectionRequest.Status.PENDING:
-        raise CorrectionConflict("This request has already been decided.")
+        raise CorrectionConflict("Cette demande a déjà été traitée.")
 
 
 @transaction.atomic
 def create_correction(*, requester, clock_in, clock_out, reason, original_clock_id=None):
     _validate_proposal(clock_in, clock_out)
     if not reason.strip():
-        raise ValidationError({"reason": "A reason is required."})
+        raise ValidationError({"reason": "Indiquez un motif."})
     if original_clock_id is not None:
         clock_services.assert_correctable(clock_id=original_clock_id, user_id=requester.id)
     try:
@@ -79,7 +79,7 @@ def create_correction(*, requester, clock_in, clock_out, reason, original_clock_
             )
     except IntegrityError as exc:
         # The partial unique index allows a single pending request per clock.
-        raise CorrectionConflict("A request is already pending for this clock.") from exc
+        raise CorrectionConflict("Une demande est déjà en attente pour ce pointage.") from exc
 
 
 @transaction.atomic
@@ -119,7 +119,7 @@ def approve(*, correction_id, reviewer, comment="", work_mode=None):
 @transaction.atomic
 def reject(*, correction_id, reviewer, comment):
     if not comment.strip():
-        raise ValidationError({"comment": "A comment is required to reject."})
+        raise ValidationError({"comment": "Expliquez le refus en quelques mots."})
     req = _lock(correction_id)
     _assert_can_review(reviewer, req)
     _assert_pending(req)
@@ -160,5 +160,5 @@ def visible_corrections(user, *, scope="mine", status=None):
         elif user.role != User.Role.ADMIN:
             qs = qs.filter(requester=user)
     else:
-        raise ValidationError({"scope": "Must be 'mine' or 'team'."})
+        raise ValidationError({"scope": "Valeurs possibles : mine ou team."})
     return qs.filter(status=status) if status else qs
