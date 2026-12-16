@@ -1,3 +1,4 @@
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { PresenceDot } from "@/components/shared/PresenceDot";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -18,6 +19,13 @@ const hhmm = (time: string) => time.slice(0, 5);
 
 type Decision = "approved" | "rejected";
 type DayGroup = { date: string; slots: Schedule[] };
+type Refusal = {
+  key: string;
+  slots: Schedule[];
+  name: string;
+  /** "jeudi 22 octobre" or "3 jours". */
+  what: string;
+};
 type PersonGroup = {
   user: Schedule["user"];
   days: DayGroup[];
@@ -56,6 +64,7 @@ function span(slots: Schedule[]): string {
 export function PendingRequests({ requests }: { requests: Schedule[] }) {
   const decide = useDecideRemote();
   const [busy, setBusy] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
 
   if (requests.length === 0) {
     return (
@@ -133,7 +142,12 @@ export function PendingRequests({ requests }: { requests: Schedule[] }) {
                             disabled={busy !== null}
                             aria-label={`Refuser le télétravail de ${name}, ${day(date)}`}
                             onClick={() =>
-                              answer(date, slots, "rejected", name)
+                              setRefusal({
+                                key: date,
+                                slots,
+                                name,
+                                what: `le ${day(date)}`,
+                              })
                             }
                           >
                             Refuser
@@ -166,7 +180,16 @@ export function PendingRequests({ requests }: { requests: Schedule[] }) {
                     ? `Refuser les ${days.length} jours de ${name}`
                     : `Refuser le télétravail de ${name}`
                 }
-                onClick={() => answer(user.id, all, "rejected", name)}
+                onClick={() =>
+                  setRefusal({
+                    key: user.id,
+                    slots: all,
+                    name,
+                    what: several
+                      ? `les ${days.length} jours demandés`
+                      : `le ${day(days[0].date)}`,
+                  })
+                }
               >
                 {several ? "Tout refuser" : "Refuser"}
               </Button>
@@ -186,6 +209,20 @@ export function PendingRequests({ requests }: { requests: Schedule[] }) {
           </li>
         );
       })}
+      <ConfirmDialog
+        open={refusal !== null}
+        onOpenChange={(open) => !open && setRefusal(null)}
+        title={`Refuser le télétravail de ${refusal?.name ?? ""} ?`}
+        description={`Le télétravail sera refusé pour ${refusal?.what ?? ""}. ${refusal?.name ?? ""} en sera prévenu(e), et la décision ne pourra plus être changée.`}
+        confirmLabel="Refuser"
+        destructive
+        isPending={busy !== null}
+        onConfirm={async () => {
+          if (!refusal) return;
+          await answer(refusal.key, refusal.slots, "rejected", refusal.name);
+          setRefusal(null);
+        }}
+      />
     </ul>
   );
 }
