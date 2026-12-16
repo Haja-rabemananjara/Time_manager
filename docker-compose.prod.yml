@@ -92,9 +92,10 @@ services:
       - sh
       - -c
       - |
-        # Clock reminders, every 5 minutes (a reminder is never sent twice).
+        # Clock reminders and open-clock alerts, every 5 minutes (never sent twice).
         while true; do
           python manage.py send_reminders || true
+          python manage.py send_alerts || true
           sleep 300
         done &
         # Nightly jobs, at 1:00 Paris time.
