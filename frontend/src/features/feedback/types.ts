@@ -51,3 +51,12 @@ export type FeedbackFilters = {
 };
 
 export const PAGE_SIZE = 20;
+
+/** Short names for the admins' list and filters. */
+export const CATEGORY_NAMES: Record<FeedbackCategory, string> = {
+  bug: "Problème",
+  idea: "Idée",
+  other: "Autre",
+};
+
+export const EMPTY_FILTERS: FeedbackFilters = { status: "", category: "" };
