@@ -21,6 +21,7 @@ PAYLOADS = {
     "team_changed": {"team_name": "Support"},
     "remote_requested": {"employee_name": "Alice Martin", "date": "2026-01-05"},
     "remote_decided": {"date": "2026-01-05", "decision": "approved"},
+    "feedback_received": {"category": "Idée", "author_name": "Ana L", "excerpt": "Un export"},
 }
 
 

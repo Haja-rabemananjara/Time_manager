@@ -46,6 +46,10 @@ MESSAGES = {
         "title": "Nouvelle demande de télétravail",
         "body": "{employee_name} demande à télétravailler le {date}.",
     },
+    Type.FEEDBACK_RECEIVED: {
+        "title": "Nouvel avis : {category}",
+        "body": "{author_name} a écrit : « {excerpt} »",
+    },
     Type.REMOTE_DECIDED: {
         "title": "Votre demande de télétravail a été traitée",
         "body": "Votre demande pour le {date} a été {decision}.",

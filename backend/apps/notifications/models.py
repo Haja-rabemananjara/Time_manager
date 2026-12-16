@@ -27,6 +27,7 @@ class Notification(models.Model):
         COMPLIANCE_ALERT = "compliance_alert", "Compliance alert"
         ROLE_CHANGED = "role_changed", "Role changed"
         TEAM_CHANGED = "team_changed", "Team changed"
+        FEEDBACK_RECEIVED = "feedback_received", "Feedback received"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
