@@ -348,8 +348,9 @@ the work mode. The API is `/api/v1/corrections/` (`scope=mine|team`, `approve`,
 
 In the web app, a clock marked incomplete shows "Déclarer mon départ" in
 « Mes pointages ». The person gives the time they left and a reason; the
-request goes to their managers (or the admins when they have none), who see
-it on the manager page under « Pointages à corriger ». A refusal always
+request goes to their managers, who see it on the manager page under
+« Pointages à corriger ». A person without a manager notifies the admins
+instead, who can decide through the API only for now. A refusal always
 carries a comment, sent back to the person. Both sides are notified.
 
 ## Idle logout
