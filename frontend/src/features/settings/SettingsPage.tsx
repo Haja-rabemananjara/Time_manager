@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { AppearanceSection } from "./components/AppearanceSection";
+import { FeedbackSection } from "./components/FeedbackSection";
 import { LocationSection } from "./components/LocationSection";
 import { NotificationsSection } from "./components/NotificationsSection";
 import { WallpaperSection } from "./components/WallpaperSection";
@@ -46,6 +47,7 @@ export function SettingsPage() {
           <WallpaperSection appearance={appearance.data} />
           <NotificationsSection preferences={appearance.data} />
           <LocationSection />
+          <FeedbackSection />
         </div>
       )}
     </div>

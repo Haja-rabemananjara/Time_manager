@@ -90,6 +90,15 @@ describe("SettingsPage", () => {
     ).not.toBeChecked();
   });
 
+  it("offers to send feedback", async () => {
+    serve();
+    renderPage();
+    expect(
+      await screen.findByRole("heading", { name: "Feedback" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Votre message")).toBeInTheDocument();
+  });
+
   it("switches to dark at once and saves it", async () => {
     serve();
     renderPage();
