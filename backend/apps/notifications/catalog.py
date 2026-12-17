@@ -101,4 +101,7 @@ def render_message(type, payload: dict) -> tuple[str, str]:
         body = template["body"].format(**context)
     except KeyError as exc:
         raise ValueError(f"Missing payload key {exc} for notification type '{type}'.") from exc
+    # Optional for every type: the reason a person gave, quoted as written.
+    if comment := str(payload.get("comment") or "").strip():
+        body = f"{body} Motif : « {comment} »"
     return title, body

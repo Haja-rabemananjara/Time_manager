@@ -354,6 +354,18 @@ instead, who find the same list on their home page while a request waits. A
 refusal always
 carries a comment, sent back to the person. Both sides are notified.
 
+## Signed-in devices
+
+Each login opens a session for the device, named from its browser
+("Chrome sur Windows", "Safari sur iPhone"). No IP address is kept. The
+session id travels in the tokens (claim `sid`), so it survives the rotation of
+the refresh token. In Paramètres > « Appareils connectés » a person sees their
+devices and signs one, or all the others, out. A closed session is refused on
+its next request, without waiting for the access token to expire. Logging out
+closes the session too. A session unused for 7 days is deleted at the next
+login. API: `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/<id>`,
+`DELETE /api/v1/auth/sessions/others`.
+
 ## Idle logout
 
 A session with no click, key or scroll for 30 minutes shows a warning with a

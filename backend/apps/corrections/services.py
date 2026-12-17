@@ -88,7 +88,7 @@ def _tell_requester(req: CorrectionRequest) -> None:
     notify(
         req.requester,
         Notification.Type.CORRECTION_DECIDED,
-        {"date": _day(req), "decision": req.status},
+        {"date": _day(req), "decision": req.status, "comment": req.decision_comment},
         dedup_key=f"correction_decided:{req.id}",
     )
 

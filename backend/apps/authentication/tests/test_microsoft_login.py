@@ -12,6 +12,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.authentication import microsoft
+from apps.authentication.models import Session
 from apps.users.tests.factories import ManagerFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
@@ -90,6 +91,7 @@ def test_a_known_account_gets_a_session(entra):
     claims = jwt.decode(response.data["access"], options={"verify_signature": False})
     assert claims["user_id"] == str(user.id)
     assert claims["role"] == "manager"
+    assert claims["sid"] == str(Session.objects.get(user=user).id)
     assert "refresh" in response.data
     user.refresh_from_db()
     assert user.microsoft_id == "oid-lauren"
