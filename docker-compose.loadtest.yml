@@ -1,8 +1,9 @@
-# Load test overlay for the local stack (ticket #74).
+# Load test overlay (ticket #74), used by backend/loadtests/run.sh.
 #
-#   docker compose -f docker-compose.yml -f docker-compose.loadtest.yml up -d --build
-#   docker compose -f docker-compose.yml -f docker-compose.loadtest.yml \
-#     run --rm locust AntiDoublonUser -u 100 -r 100 -t 30s
+# Always run it under its own project name (run.sh uses -p tm-loadtest): it
+# then gets its own database volume and never reseeds or rebuilds the stack
+# you browse on http://localhost. Nothing publishes a port, Locust reaches it
+# inside the compose network.
 #
 # PgBouncer sits between Django and PostgreSQL, as in docker-compose.prod.yml:
 # prod.py opens a new connection per request (CONN_MAX_AGE = 0) because the
@@ -33,6 +34,12 @@ services:
     depends_on:
       pgbouncer:
         condition: service_started
+
+  nginx:
+    ports: !reset []
+
+  mailhog:
+    ports: !reset []
 
   locust:
     image: locustio/locust:2.47.0
