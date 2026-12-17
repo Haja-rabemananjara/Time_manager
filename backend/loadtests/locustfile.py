@@ -54,9 +54,14 @@ class Accounts:
         self._next = 0
         self._lock = threading.Lock()
 
-    def take(self):
+    def take(self, limit):
+        """The next account, or StopUser once `limit` users have had one.
+
+        Locust replaces a user that stops to keep -u users running: without the
+        limit, a rush of 4000 would carry on with the accounts after the 4000th.
+        """
         with self._lock:
-            if self._next >= len(self._addresses):
+            if self._next >= min(limit, len(self._addresses)):
                 raise StopUser()
             address = self._addresses[self._next]
             self._next += 1
@@ -132,7 +137,10 @@ class _LoggedIn(HttpUser):
             self.client.headers["Host"] = host_header
         response = self.client.post(
             "/api/v1/auth/login",
-            json={"email": ACCOUNTS.take(), "password": os.environ["DEMO_PASSWORD"]},
+            json={
+                "email": ACCOUNTS.take(self.environment.runner.target_user_count),
+                "password": os.environ["DEMO_PASSWORD"],
+            },
             name="POST /auth/login",
         )
         if not response.ok:
