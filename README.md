@@ -468,3 +468,8 @@ The `release.yml` workflow publishes the images `ghcr.io/<owner>/time-manager-ba
 ## License
 
 Academic project
+
+## Notifications push
+- Renseigner `VAPID_PUBLIC_KEY` et `VAPID_PRIVATE_KEY` dans `.env` (une paire par environnement).
+- Après un changement de clés : recréer `backend` et `scheduler`, puis réactiver les notifications.
+- Seules les alertes de conformité sont envoyées en push automatiquement.
