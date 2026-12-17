@@ -119,7 +119,6 @@ export function usePush() {
       writePageMode(false);
       setMode("push");
       setStatus("subscribed");
-      // Confirmation visible ; un échec d'affichage n'annule pas l'abonnement.
       registration
         .showNotification?.("Time Manager", {
           body: "Notifications activées",
