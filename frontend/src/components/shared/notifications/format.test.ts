@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { badgeText, timeAgo } from "./format";
+import { badgeText, routeFor, timeAgo } from "./format";
 
 const NOW = new Date("2026-10-24T12:00:00Z");
 
@@ -25,5 +25,21 @@ describe("badgeText", () => {
     expect(badgeText(3)).toBe("3");
     expect(badgeText(99)).toBe("99");
     expect(badgeText(100)).toBe("99+");
+  });
+});
+
+describe("routeFor", () => {
+  it("opens the page the notification is about", () => {
+    expect(routeFor("feedback_received")).toBe("/feedback");
+    expect(routeFor("remote_requested")).toBe("/manager");
+    expect(routeFor("long_shift_warning")).toBe("/pointages");
+    expect(routeFor("incomplete_clock")).toBe("/pointages");
+    expect(routeFor("clock_needs_review")).toBe("/manager");
+    expect(routeFor("correction_submitted")).toBe("/manager");
+    expect(routeFor("correction_decided")).toBe("/pointages");
+  });
+
+  it("has no page for a type it does not know", () => {
+    expect(routeFor("brand_new")).toBeNull();
   });
 });

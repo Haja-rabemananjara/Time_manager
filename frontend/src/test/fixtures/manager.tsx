@@ -154,6 +154,7 @@ export function backend({
       );
     }
     if (url.startsWith("/v1/absences/")) return json(page([]));
+    if (url.startsWith("/v1/corrections/")) return json(page([]));
     if (url.startsWith("/v1/contracts/")) {
       return json(
         page(

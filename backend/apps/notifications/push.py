@@ -11,8 +11,15 @@ from apps.notifications.models import Notification, PushSubscription
 
 logger = logging.getLogger(__name__)
 
-# Types delivered as a browser push, on top of the in-app notification.
-PUSH_TYPES = {Notification.Type.COMPLIANCE_ALERT}
+# Types delivered as a browser push, on top of the in-app notification:
+# the ones that matter at the very moment they are sent.
+PUSH_TYPES = {
+    Notification.Type.COMPLIANCE_ALERT,
+    Notification.Type.CLOCK_IN_REMINDER,
+    Notification.Type.CLOCK_OUT_REMINDER,
+    Notification.Type.LONG_SHIFT_WARNING,
+    Notification.Type.INCOMPLETE_CLOCK,
+}
 
 
 def push_enabled() -> bool:

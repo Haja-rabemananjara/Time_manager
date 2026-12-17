@@ -4,6 +4,7 @@ from django.utils import timezone
 from apps.audit.models import AuditLog
 from apps.audit.services import record
 from apps.teams.models import Team, TeamMembership
+from apps.users.models import User
 
 
 class TeamNotEmptyError(Exception):
@@ -112,6 +113,19 @@ def manages_user(manager_id, user_id) -> bool:
         memberships__user_id=user_id,
         memberships__left_at__isnull=True,
     ).exists()
+
+
+def managers_of(user_id):
+    """Active managers of the user's CURRENT teams, never the user themself."""
+    return (
+        User.objects.filter(
+            is_active=True,
+            managed_teams__memberships__user_id=user_id,
+            managed_teams__memberships__left_at__isnull=True,
+        )
+        .exclude(pk=user_id)
+        .distinct()
+    )
 
 
 def managed_user_ids(manager_id) -> list:

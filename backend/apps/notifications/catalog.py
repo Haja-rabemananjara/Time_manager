@@ -14,9 +14,38 @@ MESSAGES = {
         "title": "Bienvenue sur PrimeBank",
         "body": "Votre compte a été créé. Connectez-vous pour définir votre mot de passe.",
     },
+    Type.CLOCK_IN_REMINDER: {
+        "title": "Pensez à pointer votre arrivée",
+        "body": "Votre journée commence à {start}.",
+    },
+    Type.CLOCK_OUT_REMINDER: {
+        "title": "Pensez à pointer votre départ",
+        "body": "Votre journée se termine à {end}.",
+    },
+    Type.LONG_SHIFT_WARNING: {
+        "title": "Votre journée est déjà longue",
+        "body": (
+            "Vous êtes pointé(e) depuis {start}, soit {duration}. "
+            "Pensez à faire une pause ou à pointer votre départ."
+        ),
+    },
+    Type.INCOMPLETE_CLOCK: {
+        "title": "Départ non pointé",
+        "body": (
+            "Votre pointage du {date}, commencé à {start}, est resté ouvert. "
+            "Déclarez votre heure de départ dans « Mes pointages »."
+        ),
+    },
+    Type.CLOCK_NEEDS_REVIEW: {
+        "title": "Pointage à régulariser",
+        "body": (
+            "{employee_name} n'a pas pointé son départ le {date} "
+            "(arrivée à {start}). Son heure de départ est à corriger."
+        ),
+    },
     Type.CORRECTION_SUBMITTED: {
         "title": "Nouvelle demande de correction",
-        "body": "{employee_name} a soumis une demande de correction de pointage.",
+        "body": "{employee_name} demande à corriger son pointage du {date}.",
     },
     Type.CORRECTION_DECIDED: {
         "title": "Votre demande de correction a été traitée",
@@ -37,6 +66,10 @@ MESSAGES = {
     Type.REMOTE_REQUESTED: {
         "title": "Nouvelle demande de télétravail",
         "body": "{employee_name} demande à télétravailler le {date}.",
+    },
+    Type.FEEDBACK_RECEIVED: {
+        "title": "Nouvel avis : {category}",
+        "body": "{author_name} a écrit : « {excerpt} »",
     },
     Type.REMOTE_DECIDED: {
         "title": "Votre demande de télétravail a été traitée",

@@ -24,7 +24,9 @@ describe("PushToggle", () => {
 
   it("enables notifications when switched on", () => {
     render(<PushToggle />);
-    const toggle = screen.getByRole("switch", { name: "Notifications push" });
+    const toggle = screen.getByRole("switch", {
+      name: "Notifications push sur cet appareil",
+    });
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(toggle);
     expect(enable).toHaveBeenCalledTimes(1);
@@ -33,7 +35,9 @@ describe("PushToggle", () => {
   it("disables notifications when switched off", () => {
     hookState.status = "subscribed";
     render(<PushToggle />);
-    const toggle = screen.getByRole("switch", { name: "Notifications push" });
+    const toggle = screen.getByRole("switch", {
+      name: "Notifications push sur cet appareil",
+    });
     expect(toggle.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(toggle);
     expect(disable).toHaveBeenCalledTimes(1);

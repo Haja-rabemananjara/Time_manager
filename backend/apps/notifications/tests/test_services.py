@@ -7,17 +7,24 @@ from django.test import TestCase
 from apps.notifications.catalog import MESSAGES, render_message
 from apps.notifications.models import Notification
 from apps.notifications.services import mark_all_as_read, mark_as_read, notify
+from apps.users.models import UserPreferences
 from apps.users.tests.factories import UserFactory
 
 PAYLOADS = {
     "account_created": {},
-    "correction_submitted": {"employee_name": "Jean Dupont"},
+    "clock_in_reminder": {"start": "09:00"},
+    "clock_out_reminder": {"end": "18:00"},
+    "long_shift_warning": {"start": "08:00", "duration": "9 h 30"},
+    "incomplete_clock": {"date": "15/12/2026", "start": "08:02"},
+    "clock_needs_review": {"employee_name": "Ana L", "date": "15/12/2026", "start": "08:02"},
+    "correction_submitted": {"employee_name": "Jean Dupont", "date": "15/12/2026"},
     "correction_decided": {"date": "2026-10-22", "decision": "approuvée"},
     "compliance_alert": {"detail": "11h travaillées"},
     "role_changed": {"role": "manager"},
     "team_changed": {"team_name": "Support"},
     "remote_requested": {"employee_name": "Alice Martin", "date": "2026-01-05"},
     "remote_decided": {"date": "2026-01-05", "decision": "approved"},
+    "feedback_received": {"category": "Idée", "author_name": "Ana L", "excerpt": "Un export"},
 }
 
 
@@ -55,6 +62,21 @@ class NotifyTests(TestCase):
             self.user, "compliance_alert", {"detail": "11h"}, channels=["push"]
         )
         self.assertEqual(notification.channels, ["push"])
+
+    def test_no_email_when_the_person_turned_it_off(self):
+        UserPreferences.objects.create(user=self.user, channel_email=False)
+        notification, _ = notify(self.user, "role_changed", {"role": "manager"})
+        self.assertEqual(notification.channels, ["in_app"])
+
+    def test_account_creation_is_always_emailed(self):
+        UserPreferences.objects.create(user=self.user, channel_email=False)
+        notification, _ = notify(self.user, "account_created", {})
+        self.assertEqual(notification.channels, ["in_app", "email"])
+
+    def test_email_is_kept_when_the_person_wants_it(self):
+        UserPreferences.objects.create(user=self.user, channel_email=True)
+        notification, _ = notify(self.user, "role_changed", {"role": "manager"})
+        self.assertEqual(notification.channels, ["in_app", "email"])
 
     def test_dedup_key_makes_notify_idempotent(self):
         """Second call with the same key: no new line."""

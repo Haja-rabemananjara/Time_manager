@@ -51,7 +51,12 @@ function fakeBackend(url: string) {
   }
   if (url.includes("/users/me/preferences/")) {
     return new Response(
-      JSON.stringify({ theme: "light", font_scale: 100, reduce_motion: false }),
+      JSON.stringify({
+        theme: "light",
+        font_scale: 100,
+        reduce_motion: false,
+        wallpaper: "none",
+      }),
     );
   }
   if (url.includes("/users/me/")) return new Response(JSON.stringify(me));
@@ -77,7 +82,32 @@ function openAt(path: string) {
   );
 }
 
+/**
+ * Pages are loaded on demand. Compiling one for the first time can take
+ * seconds on a busy machine, which made these routing tests fail at random:
+ * load them once here, so each test only measures the routing.
+ */
+const PAGES = [
+  () => import("@/features/home/HomePage"),
+  () => import("@/features/clocks/MyClocksPage"),
+  () => import("@/features/planning/PlanningPage"),
+  () => import("@/features/manager/ManagerPage"),
+  () => import("@/features/reports/ReportsPage"),
+  () => import("@/features/users/UsersPage"),
+  () => import("@/features/audit/AuditPage"),
+  () => import("@/features/feedback/FeedbackPage"),
+  () => import("@/features/account/AccountPage"),
+  () => import("@/features/assistant/AssistantPage"),
+  () => import("@/features/settings/SettingsPage"),
+  () => import("@/features/teams/pages/TeamsListPage"),
+  () => import("@/features/teams/pages/TeamFormPage"),
+];
+
 describe("App routes", () => {
+  beforeAll(async () => {
+    await Promise.all(PAGES.map((load) => load()));
+  }, 120_000);
+
   beforeAll(() => {
     vi.stubGlobal(
       "matchMedia",
@@ -125,6 +155,19 @@ describe("App routes", () => {
     ).toBeInTheDocument();
   });
 
+  it("says on the login page that the session expired", async () => {
+    // React Router keeps the navigation state under "usr".
+    window.history.pushState({ usr: { reason: "idle" } }, "", "/connexion");
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <App />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("note")).toHaveTextContent(
+      "Session terminée",
+    );
+  });
+
   it("skips the login page when already signed in", async () => {
     sessionStorage.setItem("tm.access", fakeToken("manager"));
     openAt("/connexion");
@@ -158,6 +201,16 @@ describe("App routes", () => {
     },
   );
 
+  it.each<Role>(["employee", "manager"])(
+    "keeps a %s out of the feedback page",
+    async (role) => {
+      sessionStorage.setItem("tm.access", fakeToken(role));
+      openAt("/feedback");
+      expect(await screen.findByText(/^(Bonjour|Bonsoir)/)).toBeInTheDocument();
+      expect(window.location.pathname).toBe("/accueil");
+    },
+  );
+
   it("keeps an admin out of the team page", async () => {
     sessionStorage.setItem("tm.access", fakeToken("admin"));
     openAt("/manager");
@@ -175,6 +228,7 @@ describe("App routes", () => {
     ["/equipes/t1/modifier", "admin"],
     ["/utilisateurs", "admin"],
     ["/audit", "admin"],
+    ["/feedback", "admin"],
   ])("loads %s for a %s and stays there", async (path, role) => {
     sessionStorage.setItem("tm.access", fakeToken(role));
     openAt(path);

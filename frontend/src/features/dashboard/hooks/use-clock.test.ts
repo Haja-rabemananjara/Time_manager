@@ -120,7 +120,7 @@ describe("useClock", () => {
     const { result } = renderHook(() => useClock());
     await waitFor(() => expect(result.current.state.status).toBe("ready"));
 
-    let action!: Promise<void>;
+    let action!: Promise<unknown>;
     act(() => {
       action = result.current.clockOut();
     });

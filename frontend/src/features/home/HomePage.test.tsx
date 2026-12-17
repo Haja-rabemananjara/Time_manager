@@ -11,7 +11,7 @@ import { checkA11y } from "@/test/axe";
 import { HomePage } from "./HomePage";
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const mockedFetch = vi.mocked(apiFetch);
 
 const json = (body: unknown) => new Response(JSON.stringify(body));
@@ -21,7 +21,14 @@ function serve(fail?: RegExp) {
   mockedFetch.mockImplementation(async (path, init) => {
     const url = String(path);
     if (fail?.test(url)) return new Response(null, { status: 500 });
-    if (init?.method === "POST") return json({});
+    if (init?.method === "POST")
+      return json({
+        id: "c1",
+        clock_in: "2026-11-02T08:02:00Z",
+        clock_out: null,
+        work_mode: "office",
+        status: "open",
+      });
     if (url.includes("/clocks/me/current")) return json(null);
     if (url.includes("/clocks/me/summary")) {
       return json({
@@ -134,6 +141,7 @@ describe("HomePage", () => {
     );
     await waitFor(() => expect(calls("/reports/global/")).toHaveLength(2));
     expect(calls("/clocks/me/summary")).toHaveLength(2);
+    expect(toast.success).toHaveBeenCalledWith("Arrivée enregistrée à 09:02.");
   });
 
   it("says when the clock in failed", async () => {

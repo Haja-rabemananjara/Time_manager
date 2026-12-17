@@ -221,7 +221,7 @@ describe("TeamsListPage", () => {
     );
   });
 
-  it("removes a member", async () => {
+  it("asks before removing a member, then removes them", async () => {
     renderPage("manager");
     const panel = await screen.findByRole("complementary", {
       name: "Équipe Agence Opéra",
@@ -232,11 +232,45 @@ describe("TeamsListPage", () => {
         name: "Retirer Fatou Simon de l'équipe",
       }),
     );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Retirer Fatou Simon de l'équipe ?",
+    });
+    expect(mockedFetch).not.toHaveBeenCalledWith(
+      "/v1/teams/t1/members/u2/",
+      expect.anything(),
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Retirer" }),
+    );
 
     await waitFor(() =>
       expect(mockedFetch).toHaveBeenCalledWith("/v1/teams/t1/members/u2/", {
         method: "DELETE",
       }),
+    );
+  });
+
+  it("keeps the member when the removal is cancelled", async () => {
+    renderPage("manager");
+    const panel = await screen.findByRole("complementary", {
+      name: "Équipe Agence Opéra",
+    });
+    await userEvent.click(
+      await within(panel).findByRole("button", {
+        name: "Retirer Fatou Simon de l'équipe",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Annuler" }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(mockedFetch).not.toHaveBeenCalledWith(
+      "/v1/teams/t1/members/u2/",
+      expect.anything(),
     );
   });
 

@@ -44,6 +44,13 @@ export function isPushSupported(): boolean {
   );
 }
 
+/** System notifications while the app is open were switched on, and allowed. */
+export function pageModeActive(): boolean {
+  return (
+    isPushSupported() && Notification.permission === "granted" && readPageMode()
+  );
+}
+
 function initialStatus(): PushStatus {
   if (!isPushSupported()) return "unsupported";
   if (Notification.permission === "denied") return "denied";

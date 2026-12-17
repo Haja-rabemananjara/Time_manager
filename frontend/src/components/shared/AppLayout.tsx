@@ -11,7 +11,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getCurrentUser } from "@/features/auth/token-storage";
+import { NativeNotifications } from "@/features/push/NativeNotifications";
 import { useAppearanceSync } from "@/features/settings/hooks";
+import { useWallpaper } from "@/features/settings/use-wallpaper";
+import { cn } from "@/lib/utils";
 
 import { AppSidebar } from "./AppSidebar";
 import { AppTopbar } from "./AppTopbar";
@@ -60,12 +63,17 @@ export function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const user = getCurrentUser();
   useAppearanceSync();
+  const wallpaper = useWallpaper();
 
   if (!user) return <Navigate to="/connexion" replace />;
 
   return (
     <TooltipProvider>
-      <div className="min-h-svh bg-background">
+      <NativeNotifications />
+      <div
+        className={cn("min-h-svh bg-fixed", wallpaper.className)}
+        style={wallpaper.style}
+      >
         <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 lg:block">
           <AppSidebar user={user} />
         </aside>

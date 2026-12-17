@@ -42,7 +42,8 @@ export function useClock() {
 
   const reload = useCallback(() => setVersion((value) => value + 1), []);
 
-  async function post(path: string, body?: unknown): Promise<void> {
+  /** Resolves with the saved clock, for the confirmation. */
+  async function post(path: string, body?: unknown): Promise<OpenClock> {
     setPending(true);
     try {
       const response = await apiFetch(path, {
@@ -50,7 +51,9 @@ export function useClock() {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const clock = (await response.json()) as OpenClock;
       reload();
+      return clock;
     } finally {
       setPending(false);
     }

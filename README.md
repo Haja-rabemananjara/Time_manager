@@ -223,6 +223,47 @@ lives in Compose and nginx serves plain HTTP on port 80.
 
 To put it online on a single Azure machine, with HTTPS: [docs/AZURE.md](docs/AZURE.md).
 
+### Scheduled jobs
+
+The `scheduler` service (in both `docker-compose.yml` and
+`docker-compose.prod.yml`) runs two loops:
+
+| When | Command | What it does |
+| --- | --- | --- |
+| Every 5 minutes | `send_reminders` | Clock-in and clock-out reminders, in the app and by push |
+| Every 5 minutes | `mark_forgotten_clocks` | Marks clocks left open since a previous day as incomplete |
+| Every 5 minutes | `send_alerts` | Long day and forgotten clock-out alerts, in the app and by push |
+| Every night at 1:00 (Paris) | `check_compliance`, `anonymize_expired_users` | Working-time alerts, account anonymization |
+
+A person gets a clock-in reminder before their first planned slot of the day
+if they have not clocked in, and a clock-out reminder before their last slot
+ends while their clock is open. The delays are theirs (Paramètres >
+Notifications) or the company's. A reminder is never sent twice, so the
+command can run again at any time. To try it at another moment:
+
+```bash
+docker compose exec scheduler python manage.py send_reminders --at 2026-12-16T08:45:00+01:00
+```
+
+Alerts are about a clock still open. A person whose clock has been open for
+9 h 30 gets a "long day" alert; a clock from a previous day still open after
+14 hours sends a "forgotten clock-out" alert. Both limits come from the
+company settings (`long_shift_warning_min`, `incomplete_after_hours`). Each
+clock gets each alert once, only clocks from the last 7 days are checked, and
+turning reminders off does not stop alerts. The managers of the person's
+teams get a "clock to fix" notification for a forgotten clock-out.
+
+Just before the alerts, a forgotten clock is marked incomplete. No departure
+time is invented: it counts zero hours until a correction is approved, the
+person can clock in again, and nobody can close yesterday's clock today. The
+system signs an audit line for each one. Try it the same way:
+
+```bash
+docker compose exec scheduler python manage.py send_alerts --at 2026-12-16T18:00:00+01:00
+```
+
+After changing the scheduler, recreate it on the server: `up -d` does it.
+
 ### Emails
 
 Development emails are captured by MailHog — nothing leaves the machine.
@@ -304,6 +345,22 @@ original `superseded`, in one transaction, so hours are counted once. Only one
 request can be pending per clock. For a forgotten arrival, the approver gives
 the work mode. The API is `/api/v1/corrections/` (`scope=mine|team`, `approve`,
 `reject`), documented in Swagger. Every decision is recorded in the audit log.
+
+In the web app, a clock marked incomplete shows "Déclarer mon départ" in
+« Mes pointages ». The person gives the time they left and a reason; the
+request goes to their managers, who see it on the manager page under
+« Pointages à corriger ». A person without a manager notifies the admins
+instead, who find the same list on their home page while a request waits. A
+refusal always
+carries a comment, sent back to the person. Both sides are notified.
+
+## Idle logout
+
+A session with no click, key or scroll for 30 minutes shows a warning with a
+60 second countdown. Without "Rester connecté", the app revokes the refresh
+token and goes back to the login page, which says why. Activity in another tab
+of the same browser counts. This is a security measure only: an open clock is
+never closed by it. The delays are in `frontend/src/features/auth/idle.ts`.
 
 ## AI assistant
 

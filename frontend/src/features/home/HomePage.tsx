@@ -11,13 +11,15 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/features/account/hooks/use-me";
 import { useNow } from "@/features/auth/hooks/use-now";
+import { AdminCorrections } from "@/features/corrections/AdminCorrections";
 import { ClockCard } from "@/features/dashboard/components/ClockCard";
 import { RecentHistory } from "@/features/dashboard/components/RecentHistory";
 import { StatTile } from "@/features/dashboard/components/StatTile";
 import { WeekHoursChart } from "@/features/dashboard/components/WeekHoursChart";
 import { formatMinutes } from "@/features/dashboard/format";
 import { formatDay, isoWeek, minutesOfDay, today as dayOf } from "@/lib/day";
-import { useClock } from "../dashboard/hooks/use-clock";
+import { useClock, type OpenClock } from "../dashboard/hooks/use-clock";
+import { punchMessage } from "../dashboard/punch";
 import { useDashboard } from "../dashboard/hooks/use-dashboard";
 
 const NO_VALUE = "--";
@@ -90,9 +92,12 @@ export function HomePage() {
   const { state: clockState, pending, clockIn, clockOut } = useClock();
   const openClock = clockState.status === "ready" ? clockState.openClock : null;
 
-  function punch(action: Promise<void>) {
+  function punch(action: Promise<OpenClock>) {
     action
-      .then(data.reload)
+      .then((clock) => {
+        toast.success(punchMessage(clock));
+        data.reload();
+      })
       .catch(() =>
         toast.error("Le pointage n'a pas pu être enregistré. Réessayez."),
       );
@@ -140,6 +145,8 @@ export function HomePage() {
           onClockOut={() => punch(clockOut())}
         />
       )}
+
+      <AdminCorrections />
 
       {data.failed ? (
         <div

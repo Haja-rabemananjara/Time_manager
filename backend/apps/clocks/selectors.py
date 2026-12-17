@@ -12,6 +12,17 @@ BUSINESS_TZ = ZoneInfo("Europe/Paris")
 LOCAL_TZ = BUSINESS_TZ
 
 
+def left_open(clock_in: datetime, now: datetime, after_hours: int) -> bool:
+    """A clock started on a previous day and open for `after_hours` or more.
+
+    A night shift started at 22:00 is not forgotten at midnight: it has to
+    run past the limit too.
+    """
+    started_on = clock_in.astimezone(BUSINESS_TZ).date()
+    today = now.astimezone(BUSINESS_TZ).date()
+    return started_on < today and now - clock_in >= timedelta(hours=after_hours)
+
+
 def period_bounds(date_from: date, date_to: date) -> tuple[datetime, datetime]:
     """Local bounds of a period: [date_from 00:00, date_to + 1 day 00:00[."""
     start = datetime.combine(date_from, time.min, tzinfo=LOCAL_TZ)

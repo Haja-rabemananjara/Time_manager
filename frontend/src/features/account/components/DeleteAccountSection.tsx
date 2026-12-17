@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
+import { Notice } from "@/components/shared/Notice";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -69,10 +70,13 @@ export function DeleteAccountSection({ email }: DeleteAccountSectionProps) {
           <DialogHeader>
             <DialogTitle>Supprimer votre compte ?</DialogTitle>
             <DialogDescription>
-              Cette action est définitive. Pour confirmer, saisissez votre
-              adresse e-mail.
+              Pour confirmer, saisissez votre adresse e-mail.
             </DialogDescription>
           </DialogHeader>
+          <Notice tone="danger" title="Cette action est définitive">
+            Votre accès est coupé tout de suite et vos données personnelles sont
+            anonymisées. Personne ne pourra annuler la suppression.
+          </Notice>
           <div className="space-y-2">
             <Label htmlFor="delete-confirm-email">{email}</Label>
             <Input

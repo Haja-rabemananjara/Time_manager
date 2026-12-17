@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, renderHook, screen, waitFor } from "@testing-library/react";
+import {
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +15,7 @@ import { apiFetch } from "@/lib/api-client";
 import { STORAGE_KEY } from "./appearance";
 import { useAppearanceSync } from "./hooks";
 import { SettingsPage } from "./SettingsPage";
-import type { Appearance } from "./types";
+import type { Preferences } from "./types";
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
 const mockedFetch = vi.mocked(apiFetch);
@@ -17,10 +23,18 @@ const mockedFetch = vi.mocked(apiFetch);
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 
-const saved: Appearance = {
+const saved: Preferences = {
   theme: "light",
   font_scale: 100,
   reduce_motion: false,
+  wallpaper: "none",
+  has_wallpaper_image: false,
+  reminders_enabled: true,
+  first_clock_in_reminder_min: null,
+  second_clock_in_reminder_min: null,
+  clock_out_reminder_min: null,
+  reminder_defaults: { first: 30, second: 15, clock_out: 15 },
+  channel_email: true,
 };
 
 /** Serves the preferences; PATCH merges the body unless `failPatch`. */
@@ -76,6 +90,15 @@ describe("SettingsPage", () => {
     ).not.toBeChecked();
   });
 
+  it("offers to send feedback", async () => {
+    serve();
+    renderPage();
+    expect(
+      await screen.findByRole("heading", { name: "Feedback" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Votre message")).toBeInTheDocument();
+  });
+
   it("switches to dark at once and saves it", async () => {
     serve();
     renderPage();
@@ -105,6 +128,37 @@ describe("SettingsPage", () => {
     );
     expect(root.style.fontSize).toBe("115%");
     expect(root.dataset.reduceMotion).toBe("true");
+  });
+
+  it("shows the catalogue with the saved wallpaper checked", async () => {
+    serve();
+    renderPage();
+    const group = await screen.findByRole("group", { name: "Fond d'écran" });
+    const choices = within(group).getAllByRole("radio");
+    expect(choices).toHaveLength(6);
+    expect(within(group).getByRole("radio", { name: "Aucun" })).toBeChecked();
+  });
+
+  it("picks a wallpaper and saves it", async () => {
+    serve();
+    renderPage();
+    await userEvent.click(await screen.findByRole("radio", { name: "Forêt" }));
+
+    await waitFor(() => expect(patches()).toEqual([{ wallpaper: "forest" }]));
+    expect(screen.getByRole("radio", { name: "Forêt" })).toBeChecked();
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).wallpaper).toBe(
+      "forest",
+    );
+  });
+
+  it("goes back to the previous wallpaper when saving fails", async () => {
+    serve({ failPatch: true });
+    renderPage();
+    await userEvent.click(await screen.findByRole("radio", { name: "Dune" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "Aucun" })).toBeChecked(),
+    );
   });
 
   it("puts the old look back when saving fails", async () => {

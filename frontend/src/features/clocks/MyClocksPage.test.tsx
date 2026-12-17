@@ -24,12 +24,22 @@ const finished = {
   status: "active",
 };
 
+let clocks: object[] = [finished];
+let corrections: object[] = [];
+
 /** Answers of the API by address; `fail` turns matching addresses into errors. */
 function serve(fail?: RegExp) {
   mockedFetch.mockImplementation(async (path, init) => {
     const url = String(path);
     if (fail?.test(url)) return new Response(null, { status: 500 });
-    if (init?.method === "POST") return json({});
+    if (init?.method === "POST")
+      return json({
+        id: "c1",
+        clock_in: "2026-11-02T08:02:00Z",
+        clock_out: null,
+        work_mode: "office",
+        status: "open",
+      });
     if (url.includes("/clocks/me/current")) return json(null);
     if (url.includes("/clocks/me/summary")) {
       return json({
@@ -38,7 +48,10 @@ function serve(fail?: RegExp) {
       });
     }
     if (url.includes("/clocks/me")) {
-      return json({ next: null, results: [finished] });
+      return json({ next: null, results: clocks });
+    }
+    if (url.includes("/corrections/")) {
+      return json({ next: null, results: corrections });
     }
     if (url.includes("/reports/arrivals/")) {
       return json({ tolerance: 10, total: 0, late: 0, buckets: [] });
@@ -78,7 +91,11 @@ const calls = (fragment: string) =>
 
 describe("MyClocksPage", () => {
   beforeEach(() => vi.mocked(toast.error).mockClear());
-  afterEach(() => mockedFetch.mockReset());
+  afterEach(() => {
+    mockedFetch.mockReset();
+    clocks = [finished];
+    corrections = [];
+  });
 
   it("shows the analysis of the period", async () => {
     serve();
@@ -107,6 +124,7 @@ describe("MyClocksPage", () => {
       expect(calls("/clocks/me/summary").length).toBeGreaterThan(before),
     );
     expect(calls("/clocks/in")).toHaveLength(1);
+    expect(toast.success).toHaveBeenCalledWith("Arrivée enregistrée à 09:02.");
   });
 
   it("tells when clocking in fails", async () => {
@@ -138,5 +156,41 @@ describe("MyClocksPage", () => {
     expect(
       await screen.findByText("Ces données n'ont pas pu être chargées."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("MyClocksPage, a forgotten departure", () => {
+  const forgotten = {
+    ...finished,
+    id: "c9",
+    clock_out: null,
+    status: "incomplete",
+  };
+  afterEach(() => {
+    mockedFetch.mockReset();
+    clocks = [finished];
+    corrections = [];
+  });
+
+  it("opens the form to declare the departure", async () => {
+    clocks = [forgotten];
+    serve();
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Déclarer mon départ du/ }),
+    );
+    expect(
+      await screen.findByRole("dialog", {
+        name: "Déclarer mon heure de départ",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("says when a request is already waiting", async () => {
+    clocks = [forgotten];
+    corrections = [{ id: "r1", original_clock: "c9", status: "pending" }];
+    serve();
+    renderPage();
+    expect(await screen.findByText("Demande envoyée")).toBeInTheDocument();
   });
 });

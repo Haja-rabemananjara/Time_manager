@@ -70,6 +70,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   ScheduleTemplate: "Modèle de planning",
   Report: "Rapport",
   Assistant: "Assistant IA",
+  Clock: "Pointage",
 };
 
 export const actionLabel = (action: string) => ACTION_LABELS[action] ?? action;

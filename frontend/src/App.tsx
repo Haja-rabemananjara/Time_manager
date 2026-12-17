@@ -4,10 +4,13 @@ import {
   Navigate,
   Route,
   Routes,
+  useLocation,
   useNavigate,
 } from "react-router-dom";
 
 import { AppLayout } from "@/components/shared/AppLayout";
+import { IdleLogout } from "@/features/auth/components/IdleLogout";
+import type { LogoutState } from "@/features/auth/hooks/use-logout";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { getCurrentUser, saveTokens } from "@/features/auth/token-storage";
@@ -46,6 +49,11 @@ const UsersPage = lazy(() =>
 const AuditPage = lazy(() =>
   import("@/features/audit/AuditPage").then((m) => ({ default: m.AuditPage })),
 );
+const FeedbackPage = lazy(() =>
+  import("@/features/feedback/FeedbackPage").then((m) => ({
+    default: m.FeedbackPage,
+  })),
+);
 const AccountPage = lazy(() =>
   import("@/features/account/AccountPage").then((m) => ({
     default: m.AccountPage,
@@ -63,9 +71,11 @@ const TeamFormPage = lazy(() => import("@/features/teams/pages/TeamFormPage"));
 
 function LoginRoute() {
   const navigate = useNavigate();
+  const state = useLocation().state as LogoutState | null;
   if (getCurrentUser()) return <Navigate to="/accueil" replace />;
   return (
     <LoginPage
+      expired={state?.reason === "idle"}
       onLoggedIn={(tokens, remember) => {
         saveTokens(tokens, remember);
         navigate("/accueil", { replace: true });
@@ -82,6 +92,7 @@ function App() {
         <Route
           element={
             <RequireAuth>
+              <IdleLogout />
               <AppLayout />
             </RequireAuth>
           }
@@ -134,6 +145,14 @@ function App() {
             element={
               <RequireAuth roles={["admin"]}>
                 <AuditPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/feedback"
+            element={
+              <RequireAuth roles={["admin"]}>
+                <FeedbackPage />
               </RequireAuth>
             }
           />

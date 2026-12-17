@@ -41,6 +41,12 @@ describe("DeleteTeamDialog", () => {
     await waitFor(() => expect(onDeleted).toHaveBeenCalledOnce());
     expect(mockedDelete.mock.calls[0][0]).toBe("t1");
     expect(toast.success).toHaveBeenCalledWith("Équipe supprimée");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
   });
 
   it("shows the reason given by the API", async () => {
@@ -50,6 +56,24 @@ describe("DeleteTeamDialog", () => {
       expect(toast.error).toHaveBeenCalledWith("Il reste des membres."),
     );
     expect(onDeleted).not.toHaveBeenCalled();
+    // Still open, so the admin can retry once the members are gone.
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("deletes nothing when cancelled", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <DeleteTeamDialog team={team} onDeleted={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Supprimer l'équipe" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(mockedDelete).not.toHaveBeenCalled();
   });
 
   it("falls back on a generic message", async () => {

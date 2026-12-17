@@ -54,7 +54,13 @@ describe("appearance", () => {
   });
 
   it("puts the theme, text size and motion on <html>", () => {
-    applyAppearance({ theme: "dark", font_scale: 115, reduce_motion: true });
+    applyAppearance({
+      theme: "dark",
+      font_scale: 115,
+      reduce_motion: true,
+      wallpaper: "none",
+      has_wallpaper_image: false,
+    });
     const root = document.documentElement;
     expect(root.dataset.theme).toBe("dark");
     expect(root.style.colorScheme).toBe("dark");

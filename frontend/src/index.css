@@ -290,3 +290,187 @@
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/*
+ * Paramètres > Fond d'écran: the catalogue. Light versions stay pale and dark
+ * versions stay deep, so page titles drawn on them keep their contrast.
+ */
+.wallpaper-none {
+  background-color: hsl(var(--background));
+}
+
+.wallpaper-aurora {
+  background-color: hsl(150 30% 95%);
+  background-image:
+    radial-gradient(
+      ellipse 80% 60% at 10% 0%,
+      hsl(148 70% 82% / 0.7),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 70% 60% at 90% 10%,
+      hsl(265 70% 88% / 0.7),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 90% 70% at 50% 100%,
+      hsl(190 70% 88% / 0.6),
+      transparent 70%
+    );
+}
+
+.wallpaper-forest {
+  background-color: hsl(120 18% 93%);
+  background-image:
+    radial-gradient(
+      ellipse 60% 50% at 15% 85%,
+      hsl(140 40% 78% / 0.6),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 55% 45% at 85% 15%,
+      hsl(95 45% 82% / 0.6),
+      transparent 70%
+    ),
+    linear-gradient(160deg, hsl(110 25% 95%), hsl(145 25% 88%));
+}
+
+.wallpaper-lagoon {
+  background-color: hsl(190 45% 94%);
+  background-image:
+    radial-gradient(
+      ellipse 70% 50% at 80% 90%,
+      hsl(175 65% 80% / 0.65),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 60% 50% at 10% 10%,
+      hsl(205 80% 88% / 0.7),
+      transparent 70%
+    ),
+    linear-gradient(180deg, hsl(195 60% 96%), hsl(185 50% 90%));
+}
+
+.wallpaper-dune {
+  background-color: hsl(38 45% 94%);
+  background-image:
+    radial-gradient(
+      ellipse 120% 40% at 30% 100%,
+      hsl(32 60% 82% / 0.7),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 90% 35% at 85% 75%,
+      hsl(44 70% 84% / 0.6),
+      transparent 70%
+    ),
+    linear-gradient(180deg, hsl(40 70% 96%), hsl(36 50% 91%));
+}
+
+.wallpaper-night {
+  background-color: hsl(235 30% 94%);
+  background-image:
+    radial-gradient(
+      circle at 20% 30%,
+      hsl(245 40% 70% / 0.5) 1px,
+      transparent 1.5px
+    ),
+    radial-gradient(
+      circle at 70% 60%,
+      hsl(245 40% 70% / 0.4) 1px,
+      transparent 1.5px
+    ),
+    linear-gradient(180deg, hsl(230 40% 95%), hsl(260 30% 90%));
+  background-size:
+    120px 120px,
+    90px 90px,
+    auto;
+}
+
+[data-theme="dark"] .wallpaper-aurora {
+  background-color: hsl(200 35% 7%);
+  background-image:
+    radial-gradient(
+      ellipse 80% 60% at 10% 0%,
+      hsl(148 60% 30% / 0.45),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 70% 60% at 90% 10%,
+      hsl(270 55% 35% / 0.45),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 90% 70% at 50% 100%,
+      hsl(190 60% 25% / 0.4),
+      transparent 70%
+    );
+}
+
+[data-theme="dark"] .wallpaper-forest {
+  background-color: hsl(150 35% 6%);
+  background-image:
+    radial-gradient(
+      ellipse 60% 50% at 15% 85%,
+      hsl(140 45% 18% / 0.7),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 55% 45% at 85% 15%,
+      hsl(95 35% 16% / 0.6),
+      transparent 70%
+    ),
+    linear-gradient(160deg, hsl(150 35% 7%), hsl(160 40% 5%));
+}
+
+[data-theme="dark"] .wallpaper-lagoon {
+  background-color: hsl(205 45% 7%);
+  background-image:
+    radial-gradient(
+      ellipse 70% 50% at 80% 90%,
+      hsl(178 60% 20% / 0.6),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 60% 50% at 10% 10%,
+      hsl(210 60% 22% / 0.55),
+      transparent 70%
+    ),
+    linear-gradient(180deg, hsl(205 45% 8%), hsl(195 50% 6%));
+}
+
+[data-theme="dark"] .wallpaper-dune {
+  background-color: hsl(30 25% 7%);
+  background-image:
+    radial-gradient(
+      ellipse 120% 40% at 30% 100%,
+      hsl(30 45% 18% / 0.7),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 90% 35% at 85% 75%,
+      hsl(42 50% 20% / 0.5),
+      transparent 70%
+    ),
+    linear-gradient(180deg, hsl(32 25% 8%), hsl(28 25% 6%));
+}
+
+[data-theme="dark"] .wallpaper-night {
+  background-color: hsl(232 40% 6%);
+  background-image:
+    radial-gradient(
+      circle at 20% 30%,
+      hsl(0 0% 100% / 0.55) 1px,
+      transparent 1.5px
+    ),
+    radial-gradient(
+      circle at 70% 60%,
+      hsl(0 0% 100% / 0.35) 1px,
+      transparent 1.5px
+    ),
+    linear-gradient(180deg, hsl(235 45% 8%), hsl(260 40% 7%));
+  background-size:
+    120px 120px,
+    90px 90px,
+    auto;
+}
