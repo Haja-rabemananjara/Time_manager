@@ -50,6 +50,7 @@ def send_push(notification) -> int:
                 data=message,
                 vapid_private_key=settings.VAPID_PRIVATE_KEY,
                 vapid_claims={"sub": settings.VAPID_CLAIMS_EMAIL},
+                ttl=86400,  # le service gardera le message jusqu'à 24 h
             )
         except WebPushException as exc:
             status_code = getattr(exc.response, "status_code", None)

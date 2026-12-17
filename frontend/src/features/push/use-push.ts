@@ -119,6 +119,12 @@ export function usePush() {
       writePageMode(false);
       setMode("push");
       setStatus("subscribed");
+      registration
+        .showNotification?.("Time Manager", {
+          body: "Notifications activées",
+          icon: "/favicon.png",
+        })
+        ?.catch(() => undefined);
     } catch (cause) {
       console.error(`[push] échec à l'étape « ${step} »`, cause);
       if (
