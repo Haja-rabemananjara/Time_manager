@@ -55,3 +55,4 @@ frontend/test-results/
 backup-*.sql
 
 backup-*.sql
+backend/loadtests/results/
