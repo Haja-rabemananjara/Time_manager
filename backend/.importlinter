@@ -1,0 +1,376 @@
+# Each app reads the data of another app through its services or selectors,
+# never through its models (ticket #66). Tests may build any data they need.
+# The imports listed under "ignore_imports" were there when the rule came in:
+# they are tolerated until someone moves them, and no new one may be added.
+# Once an import is moved, remove its line here (lint-imports warns about it).
+[importlinter]
+root_package = apps
+
+[importlinter:contract:absences]
+name = absences does not import the models of other apps
+type = forbidden
+source_modules = apps.absences
+forbidden_modules =
+    apps.audit.models
+    apps.authentication.models
+    apps.clocks.models
+    apps.corrections.models
+    apps.feedback.models
+    apps.notifications.models
+    apps.reports.models
+    apps.schedules.models
+    apps.system.models
+    apps.teams.models
+    apps.users.models
+allow_indirect_imports = True
+ignore_imports =
+    apps.absences.tests.** -> apps.*.models
+    apps.absences.serializers -> apps.users.models
+    apps.absences.services -> apps.audit.models
+    apps.absences.services -> apps.users.models
+unmatched_ignore_imports_alerting = warn
+
+[importlinter:contract:administration]
+name = administration does not import the models of other apps
+type = forbidden
+source_modules = apps.administration
+forbidden_modules =
+    apps.absences.models
+    apps.audit.models
+    apps.authentication.models
+    apps.clocks.models
+    apps.corrections.models
+    apps.feedback.models
+    apps.notifications.models
+    apps.reports.models
+    apps.schedules.models
+    apps.system.models
+    apps.teams.models
+    apps.users.models
+allow_indirect_imports = True
+ignore_imports =
+    apps.administration.tests.** -> apps.*.models
+    apps.administration.serializers -> apps.users.models
+    apps.administration.services -> apps.users.models
+    apps.administration.views -> apps.teams.models
+    apps.administration.views -> apps.users.models
+unmatched_ignore_imports_alerting = warn
+
+[importlinter:contract:assistant]
+name = assistant does not import the models of other apps
+type = forbidden
+source_modules = apps.assistant
+forbidden_modules =
+    apps.absences.models
+    apps.audit.models
+    apps.authentication.models
+    apps.clocks.models
+    apps.corrections.models
+    apps.feedback.models
+    apps.notifications.models
+    apps.reports.models
+    apps.schedules.models
+    apps.system.models
+    apps.teams.models
+    apps.users.models
+allow_indirect_imports = True
+ignore_imports =
+    apps.assistant.tests.** -> apps.*.models
+    apps.assistant.pseudonyms -> apps.users.models
+    apps.assistant.tools -> apps.teams.models
+    apps.assistant.views -> apps.audit.models
+    apps.assistant.views -> apps.teams.models
+    apps.assistant.views -> apps.users.models
+unmatched_ignore_imports_alerting = warn
+
+[importlinter:contract:audit]
+name = audit does not import the models of other apps
+type = forbidden
+source_modules = apps.audit
+forbidden_modules =
+    apps.absences.models
+    apps.authentication.models
+    apps.clocks.models
+    apps.corrections.models
+    apps.feedback.models
+    apps.notifications.models
+    apps.reports.models
+    apps.schedules.models
+    apps.system.models
+    apps.teams.models
+    apps.users.models
+allow_indirect_imports = True
+ignore_imports =
+    apps.audit.tests.** -> apps.*.models
+    apps.audit.selectors -> apps.teams.models
+    apps.audit.selectors -> apps.users.models
+unmatched_ignore_imports_alerting = warn
+
+[importlinter:contract:authentication]
+name = authentication does not import the models of other apps
+type = forbidden
+source_modules = apps.authentication
+forbidden_modules =
+    apps.absences.models
+    apps.audit.models
+    apps.clocks.models
+    apps.corrections.models
+    apps.feedback.models
+    apps.notifications.models
+    apps.reports.models
+    apps.schedules.models
+    apps.system.models
+    apps.teams.models
+    apps.users.models
+allow_indirect_imports = True
+ignore_imports =
+    apps.authentication.tests.** -> apps.*.models
+    apps.authentication.microsoft -> apps.users.models
+unmatched_ignore_imports_alerting = warn
+
+[importlinter:contract:clocks]
+name = clocks does not import the models of other apps
+type = forbidden
+source_modules = apps.clocks
+forbidden_modules =
+    apps.absences.models
+    apps.audit.models
+    apps.authentication.models
+    apps.corrections.models
+    apps.feedback.models
+    apps.notifications.models
+    apps.reports.models
+    apps.schedules.models
+    apps.system.models
+    apps.teams.models
+    apps.users.models
+allow_indirect_imports = True
+ignore_imports =
+    apps.clocks.tests.** -> apps.*.models
+    apps.clocks.models -> apps.schedules.models
+    apps.clocks.serializers -> apps.schedules.models
+    apps.clocks.services -> apps.audit.models
+    apps.clocks.services -> apps.schedules.models
+    apps.clocks.services -> apps.system.models
+unmatched_ignore_imports_alerting = warn
+
+[importlinter:contract:corrections]
+name = corrections does not import the models of other apps
+type = forbidden
+source_modules = apps.corrections
+forbidden_modules =
+    apps.absences.models
+    apps.audit.models
+    apps.authentication.models
+    apps.clocks.models
+    apps.feedback.models
+    apps.notifications.models
+    apps.reports.models
+    apps.schedules.models
+    apps.system.models
+    apps.teams.models
+    apps.users.models
+allow_indirect_imports = True
+ignore_imports =
+    apps.corrections.tests.** -> apps.*.models
+    apps.corrections.serializers -> apps.users.models
+    apps.corrections.services -> apps.audit.models
+    apps.corrections.services -> apps.notifications.models
+    apps.corrections.services -> apps.users.models
+unmatched_ignore_imports_alerting = warn
+
+[importlinter:contract:feedback]
+name = feedback does not import the models of other apps
+type = forbidden
+source_modules = apps.feedback
+forbidden_modules =
+    apps.absences.models
+    apps.audit.models
+    apps.authentication.models
+    apps.clocks.models
+    apps.corrections.models
+    apps.notifications.models
+    apps.reports.models
+    apps.schedules.models
+    apps.system.models
+    apps.teams.models
+    apps.users.models
+allow_indirect_imports = True
+ignore_imports =
+    apps.feedback.tests.** -> apps.*.models
+    apps.feedback.services -> apps.notifications.models
+    apps.feedback.services -> apps.users.models
+unmatched_ignore_imports_alerting = warn
+
+[importlinter:contract:notifications]
+name = notifications does not import the models of other apps
+type = forbidden
+source_modules = apps.notifications
+forbidden_modules =
+    apps.absences.models
+    apps.audit.models
+    apps.authentication.models
+    apps.clocks.models
+    apps.corrections.models
+    apps.feedback.models
+    apps.reports.models
+    apps.schedules.models
+    apps.system.models
+    apps.teams.models
+    apps.users.models
+allow_indirect_imports = True
+ignore_imports =
+    apps.notifications.tests.** -> apps.*.models
+    apps.notifications.alerts -> apps.clocks.models
+    apps.notifications.alerts -> apps.system.models
+    apps.notifications.management.commands.send_alerts -> apps.users.models
+    apps.notifications.management.commands.send_reminders -> apps.users.models
+    apps.notifications.reminders -> apps.clocks.models
+    apps.notifications.reminders -> apps.schedules.models
+    apps.notifications.reminders -> apps.system.models
+    apps.notifications.reminders -> apps.users.models
+    apps.notifications.services -> apps.users.models
+unmatched_ignore_imports_alerting = warn
+
+[importlinter:contract:reports]
+name = reports does not import the models of other apps
+type = forbidden
+source_modules = apps.reports
+forbidden_modules =
+    apps.absences.models
+    apps.audit.models
+    apps.authentication.models
+    apps.clocks.models
+    apps.corrections.models
+    apps.feedback.models
+    apps.notifications.models
+    apps.schedules.models
+    apps.system.models
+    apps.teams.models
+    apps.users.models
+allow_indirect_imports = True
+ignore_imports =
+    apps.reports.tests.** -> apps.*.models
+    apps.reports.alerts -> apps.absences.models
+    apps.reports.alerts -> apps.schedules.models
+    apps.reports.compliance -> apps.clocks.models
+    apps.reports.compliance -> apps.notifications.models
+    apps.reports.compliance -> apps.users.models
+    apps.reports.kpis -> apps.absences.models
+    apps.reports.kpis -> apps.clocks.models
+    apps.reports.kpis -> apps.schedules.models
+    apps.reports.kpis -> apps.users.models
+    apps.reports.management.commands.check_compliance -> apps.users.models
+    apps.reports.selectors -> apps.schedules.models
+    apps.reports.selectors -> apps.users.models
+    apps.reports.serializers -> apps.users.models
+    apps.reports.views -> apps.audit.models
+    apps.reports.views -> apps.teams.models
+    apps.reports.views -> apps.users.models
+unmatched_ignore_imports_alerting = warn
+
+[importlinter:contract:schedules]
+name = schedules does not import the models of other apps
+type = forbidden
+source_modules = apps.schedules
+forbidden_modules =
+    apps.absences.models
+    apps.audit.models
+    apps.authentication.models
+    apps.clocks.models
+    apps.corrections.models
+    apps.feedback.models
+    apps.notifications.models
+    apps.reports.models
+    apps.system.models
+    apps.teams.models
+    apps.users.models
+allow_indirect_imports = True
+ignore_imports =
+    apps.schedules.tests.** -> apps.*.models
+    apps.schedules.selectors -> apps.users.models
+    apps.schedules.serializers -> apps.users.models
+    apps.schedules.services -> apps.audit.models
+    apps.schedules.services -> apps.notifications.models
+    apps.schedules.services -> apps.users.models
+    apps.schedules.views -> apps.users.models
+unmatched_ignore_imports_alerting = warn
+
+[importlinter:contract:system]
+name = system does not import the models of other apps
+type = forbidden
+source_modules = apps.system
+forbidden_modules =
+    apps.absences.models
+    apps.audit.models
+    apps.authentication.models
+    apps.clocks.models
+    apps.corrections.models
+    apps.feedback.models
+    apps.notifications.models
+    apps.reports.models
+    apps.schedules.models
+    apps.teams.models
+    apps.users.models
+allow_indirect_imports = True
+ignore_imports =
+    apps.system.tests.** -> apps.*.models
+    apps.system.demo_data -> apps.absences.models
+    apps.system.demo_data -> apps.audit.models
+    apps.system.demo_data -> apps.clocks.models
+    apps.system.demo_data -> apps.corrections.models
+    apps.system.demo_data -> apps.schedules.models
+    apps.system.demo_data -> apps.teams.models
+    apps.system.demo_data -> apps.users.models
+unmatched_ignore_imports_alerting = warn
+
+[importlinter:contract:teams]
+name = teams does not import the models of other apps
+type = forbidden
+source_modules = apps.teams
+forbidden_modules =
+    apps.absences.models
+    apps.audit.models
+    apps.authentication.models
+    apps.clocks.models
+    apps.corrections.models
+    apps.feedback.models
+    apps.notifications.models
+    apps.reports.models
+    apps.schedules.models
+    apps.system.models
+    apps.users.models
+allow_indirect_imports = True
+ignore_imports =
+    apps.teams.tests.** -> apps.*.models
+    apps.teams.serializers -> apps.users.models
+    apps.teams.services -> apps.audit.models
+    apps.teams.services -> apps.users.models
+    apps.teams.views -> apps.users.models
+unmatched_ignore_imports_alerting = warn
+
+[importlinter:contract:users]
+name = users does not import the models of other apps
+type = forbidden
+source_modules = apps.users
+forbidden_modules =
+    apps.absences.models
+    apps.audit.models
+    apps.authentication.models
+    apps.clocks.models
+    apps.corrections.models
+    apps.feedback.models
+    apps.notifications.models
+    apps.reports.models
+    apps.schedules.models
+    apps.system.models
+    apps.teams.models
+allow_indirect_imports = True
+ignore_imports =
+    apps.users.tests.** -> apps.*.models
+    apps.users.contract_services -> apps.audit.models
+    apps.users.serializers -> apps.system.models
+    apps.users.services -> apps.audit.models
+    apps.users.services -> apps.notifications.models
+    apps.users.services -> apps.system.models
+unmatched_ignore_imports_alerting = warn
