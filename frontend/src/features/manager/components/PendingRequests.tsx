@@ -55,13 +55,17 @@ const latest = (a: string, b: string) => (a > b ? a : b);
 
 /** "09:00 - 17:00" over every slot of the day. */
 function span(slots: Schedule[]): string {
-  const start = slots.map((slot) => slot.planned_start).reduce(earliest);
-  const end = slots.map((slot) => slot.planned_end).reduce(latest);
+  const starts = slots.map((slot) => slot.planned_start);
+  const ends = slots.map((slot) => slot.planned_end);
+  const start = starts.reduce((a, b) => earliest(a, b), starts[0]);
+  const end = ends.reduce((a, b) => latest(a, b), ends[0]);
   return `${hhmm(start)} - ${hhmm(end)}`;
 }
 
 /** Remote-work days waiting for the manager's answer. */
-export function PendingRequests({ requests }: { requests: Schedule[] }) {
+export function PendingRequests({
+  requests,
+}: Readonly<{ requests: Schedule[] }>) {
   const decide = useDecideRemote();
   const [busy, setBusy] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
