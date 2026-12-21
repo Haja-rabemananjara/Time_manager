@@ -15,6 +15,7 @@ from apps.clocks.selectors import LOCAL_TZ
 from apps.reports import alerts, compliance
 from apps.schedules.models import Schedule
 from apps.system import demo_data
+from apps.system.selectors import legal_limits
 from apps.teams.models import Team
 from apps.users.models import User, WorkContract
 from apps.users.tests.factories import UserFactory
@@ -127,8 +128,9 @@ def test_the_weekly_cap_case_never_passes_the_daily_cap():
     user = demo_data.demo_users().get(email=demo_data.employee_email(14))
     hours = _hours_per_day(user)
     assert hours
-    assert max(hours.values()) <= compliance.DAILY_MAX_HOURS
-    assert max(_weekly_totals(hours).values()) > compliance.WEEKLY_MAX_HOURS
+    limits = legal_limits()
+    assert max(hours.values()) <= limits.daily_max
+    assert max(_weekly_totals(hours).values()) > limits.weekly_max
 
 
 def test_the_weekend_case_works_both_weekend_days():

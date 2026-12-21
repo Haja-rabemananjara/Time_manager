@@ -1,8 +1,9 @@
-"""Labour law alerts, assuming French law.
+"""Labour law alerts, French law by default.
 
-Violations are computed from the clocks and never stored: the manager
-report and the check_compliance command call the same find_violations.
-Only the notifications that were sent are kept in the database.
+The thresholds come from the company settings (system app), within the
+ranges the law allows. Violations are computed from the clocks and never
+stored: the manager report and the check_compliance command call the same
+find_violations. Only the notifications that were sent are kept.
 """
 
 from collections import defaultdict
@@ -15,14 +16,11 @@ from apps.clocks.models import Clock
 from apps.clocks.selectors import LOCAL_TZ, split_by_local_day
 from apps.notifications import services as notifications
 from apps.notifications.models import Notification
+from apps.system.selectors import legal_limits
 from apps.users.models import User
 
-DAILY_MAX_HOURS = 10
-WEEKLY_MAX_HOURS = 48
+# The law averages the weekly hours over 12 weeks: a definition, not a setting.
 AVERAGE_WEEKS = 12
-AVERAGE_MAX_HOURS = 44
-DAILY_REST_HOURS = 11
-WEEKLY_REST_HOURS = 35
 
 
 class Rule:
@@ -34,12 +32,17 @@ class Rule:
 
 
 LABELS = {
-    Rule.DAILY_MAX: "plus de 10 h travaillées dans la journée",
-    Rule.WEEKLY_MAX: "plus de 48 h travaillées dans la semaine",
-    Rule.WEEKLY_AVERAGE: "plus de 44 h en moyenne sur 12 semaines",
-    Rule.DAILY_REST: "moins de 11 h de repos entre deux journées",
-    Rule.WEEKLY_REST: "moins de 35 h de repos consécutif dans la semaine",
+    Rule.DAILY_MAX: "plus de {limit} h travaillées dans la journée",
+    Rule.WEEKLY_MAX: "plus de {limit} h travaillées dans la semaine",
+    Rule.WEEKLY_AVERAGE: f"plus de {{limit}} h en moyenne sur {AVERAGE_WEEKS} semaines",
+    Rule.DAILY_REST: "moins de {limit} h de repos entre deux journées",
+    Rule.WEEKLY_REST: "moins de {limit} h de repos consécutif dans la semaine",
 }
+
+
+def label(violation):
+    """What was broken, with the threshold in force when it was measured."""
+    return LABELS[violation["rule"]].format(limit=f"{violation['limit']:g}")
 
 
 def _monday(day: date) -> date:
@@ -64,21 +67,25 @@ def _violation(rule, start, end, measured, limit):
     }
 
 
-def find_violations(user, date_from, date_to):
+def find_violations(user, date_from, date_to, limits=None):
     """Violations of user over [date_from, date_to], bounds included."""
-    return find_violations_bulk([user], date_from, date_to).get(user.pk, [])
+    return find_violations_bulk([user], date_from, date_to, limits).get(user.pk, [])
 
 
-def find_violations_bulk(users, date_from, date_to):
-    """Same rule for a whole group, in one query.
+def find_violations_bulk(users, date_from, date_to, limits=None):
+    """Same rule for a whole group, in two queries.
 
-    One more person costs no extra query: the clocks of the rolling window
-    are loaded once, then grouped in memory.
+    One more person costs no extra query: the thresholds are read once, the
+    clocks of the rolling window are loaded once, then grouped in memory.
+    A caller looping over many calls passes the limits it already read.
     """
     users = list(users)
+    limits = limits or legal_limits()
     daily, clocks = _window_data(users, date_from, date_to)
     return {
-        user.pk: _violations_of(daily.get(user.pk, {}), clocks.get(user.pk, []), date_from, date_to)
+        user.pk: _violations_of(
+            daily.get(user.pk, {}), clocks.get(user.pk, []), date_from, date_to, limits
+        )
         for user in users
     }
 
@@ -115,7 +122,7 @@ def _window_data(users, date_from, date_to):
     return daily, dict(clocks)
 
 
-def _violations_of(daily, clocks, date_from, date_to):
+def _violations_of(daily, clocks, date_from, date_to, limits):
     """Rules applied to the data already loaded for one person.
 
     Weekly rules cover the weeks (Monday to Sunday) touching the period.
@@ -124,40 +131,40 @@ def _violations_of(daily, clocks, date_from, date_to):
     violations = []
     day = date_from
     while day <= date_to:
-        if daily.get(day, 0) > DAILY_MAX_HOURS:
-            violations.append(_violation(Rule.DAILY_MAX, day, day, daily[day], DAILY_MAX_HOURS))
+        if daily.get(day, 0) > limits.daily_max:
+            violations.append(_violation(Rule.DAILY_MAX, day, day, daily[day], limits.daily_max))
         day += timedelta(days=1)
 
     week = _monday(date_from)
     while week <= date_to:
         sunday = week + timedelta(days=6)
         total = round(sum(daily.get(week + timedelta(days=n), 0) for n in range(7)), 2)
-        if total > WEEKLY_MAX_HOURS:
-            violations.append(_violation(Rule.WEEKLY_MAX, week, sunday, total, WEEKLY_MAX_HOURS))
+        if total > limits.weekly_max:
+            violations.append(_violation(Rule.WEEKLY_MAX, week, sunday, total, limits.weekly_max))
         if date_from <= sunday <= date_to:
-            violations += _weekly_checks(daily, clocks, week)
+            violations += _weekly_checks(daily, clocks, week, limits)
         week += timedelta(weeks=1)
 
-    violations += _daily_rest(clocks, date_from, date_to)
+    violations += _daily_rest(clocks, date_from, date_to, limits)
     return sorted(violations, key=lambda v: (v["period_start"], v["rule"]))
 
 
-def _weekly_checks(daily, clocks, week):
+def _weekly_checks(daily, clocks, week, limits):
     sunday = week + timedelta(days=6)
     found = []
     first_week = week - timedelta(weeks=AVERAGE_WEEKS - 1)
     total = sum(daily.get(first_week + timedelta(days=n), 0) for n in range(7 * AVERAGE_WEEKS))
     average = round(total / AVERAGE_WEEKS, 2)
-    if average > AVERAGE_MAX_HOURS:
+    if average > limits.weekly_average_max:
         found.append(
-            _violation(Rule.WEEKLY_AVERAGE, first_week, sunday, average, AVERAGE_MAX_HOURS)
+            _violation(Rule.WEEKLY_AVERAGE, first_week, sunday, average, limits.weekly_average_max)
         )
 
     start, end = _local(week), _local(week + timedelta(weeks=1))
     if any(start <= clock.clock_in < end for clock in clocks):
         longest = _longest_rest_touching(clocks, start, end)
-        if longest < WEEKLY_REST_HOURS:
-            found.append(_violation(Rule.WEEKLY_REST, week, sunday, longest, WEEKLY_REST_HOURS))
+        if longest < limits.weekly_rest:
+            found.append(_violation(Rule.WEEKLY_REST, week, sunday, longest, limits.weekly_rest))
     return found
 
 
@@ -173,7 +180,7 @@ def _longest_rest_touching(clocks, start, end):
     return longest
 
 
-def _daily_rest(clocks, date_from, date_to):
+def _daily_rest(clocks, date_from, date_to, limits):
     """Rest between the end of a day and the start of the next worked day."""
     days = {}
     for clock in clocks:
@@ -184,8 +191,8 @@ def _daily_rest(clocks, date_from, date_to):
     ordered = sorted(days.items())
     for (_, (_, previous_out)), (day, (first_in, _)) in pairwise(ordered):
         rest = _hours(first_in - previous_out)
-        if date_from <= day <= date_to and rest < DAILY_REST_HOURS:
-            found.append(_violation(Rule.DAILY_REST, day, day, rest, DAILY_REST_HOURS))
+        if date_from <= day <= date_to and rest < limits.daily_rest:
+            found.append(_violation(Rule.DAILY_REST, day, day, rest, limits.daily_rest))
     return found
 
 
@@ -203,14 +210,14 @@ def recipients(user):
 def notify(user, violation):
     """One notification per recipient; running the command twice adds none."""
     created = 0
-    label = LABELS[violation["rule"]]
+    broken = label(violation)
     name = f"{user.first_name} {user.last_name}".strip() or user.email
     period = violation["period_start"].isoformat()
     if violation["period_end"] != violation["period_start"]:
         period += f" au {violation['period_end'].isoformat()}"
     payload = {
         "detail": (
-            f"{label} pour {name} ({period}) : {violation['measured']} h mesurées "
+            f"{broken} pour {name} ({period}) : {violation['measured']} h mesurées "
             f"pour une limite de {violation['limit']:g} h"
         ),
         "rule": violation["rule"],
