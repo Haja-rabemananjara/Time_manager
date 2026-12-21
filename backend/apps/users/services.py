@@ -7,9 +7,11 @@ from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.audit.services import record
+from apps.authentication.sessions import close_others
 from apps.notifications.models import Channel, Notification
 from apps.notifications.services import notify
 from apps.system.models import SystemSettings
+from apps.teams.services import end_memberships
 from apps.users.models import User, UserPreferences
 from apps.users.wallpaper import clean_wallpaper
 
@@ -72,6 +74,11 @@ def set_user_active(*, user, actor, is_active, deleted=False):
             user.avatar.delete(save=False)
         _erase_wallpaper_image(user)
     user.save(update_fields=["is_active", "deactivated_at", "phone", "avatar"])
+    if not is_active:
+        # A departure takes effect at once: every device is signed out and the
+        # employee leaves their teams, whose past membership stays as history.
+        close_others(user, keep=None)
+        end_memberships(user=user, actor=actor)
     record(
         actor=actor,
         action=AuditLog.Action.USER_DELETED if deleted else AuditLog.Action.USER_UPDATED,
