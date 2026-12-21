@@ -267,3 +267,24 @@ jobs:
           || contains(needs.*.result, 'cancelled')
           || contains(needs.*.result, 'skipped')
         run: exit 1
+
+  sonar:
+    name: "Sonar"
+    needs: [backend-test, frontend-test]
+    if: vars.SONAR_ENABLED == 'true'
+    runs-on: ${{ vars.RUNNER_LABEL || 'self-hosted' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-coverage
+          path: frontend/coverage
+      - uses: SonarSource/sonarqube-scan-action@v7
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
