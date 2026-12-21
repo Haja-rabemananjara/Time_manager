@@ -13,6 +13,9 @@ export type ReportPerson = {
 
 export type WeekHours = { week_start: string; hours: number };
 
+/** Planned work slots of one weekday (0 = Monday); a refused remote day is on site. */
+export type PlannedSlots = { weekday: number; on_site: number; remote: number };
+
 /** One member of GET /v1/reports/team/{id}/. Hours are decimal. */
 export type MemberStats = {
   user: ReportPerson;
@@ -26,6 +29,8 @@ export type MemberStats = {
   gap_hours: number | null;
   /** Hours week by week, so the charts need no call per member. */
   weeks: WeekHours[];
+  /** Counted by the server: a large company has too many slots to download. */
+  planned_slots: PlannedSlots[];
 };
 
 /** GET /v1/reports/team/{id}/?from=&to= */
@@ -111,6 +116,8 @@ export type KpiHistory = {
     month: string;
     date_from: string;
     date_to: string;
+    /** At least one clock in the month: months without any are not drawn. */
+    has_data: boolean;
     kpis: KpiValue[];
   }[];
 };

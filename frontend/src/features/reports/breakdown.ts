@@ -1,10 +1,10 @@
-import { toDateKey } from "@/features/dashboard/format";
-import type { Schedule } from "@/features/planning/types";
+import { addDays, daysFrom, formatDay, isoWeek, isWeekend } from "@/lib/day";
 
 import type {
   AbsenceRow,
   Contract,
   MemberStats,
+  PlannedSlots,
   ReportPerson,
   TeamReport,
   WeekHours,
@@ -15,7 +15,6 @@ export type Breakdown = {
   reports: TeamReport[];
   contracts: Contract[];
   absences: AbsenceRow[];
-  schedules: Schedule[];
   /** Direction (pole) of each visible user, by user id. */
   directions: Record<string, Direction>;
 };
@@ -38,27 +37,17 @@ export type Range = { from: string; to: string };
 export const LOW_RATIO = 0.9;
 const WORKDAYS_PER_WEEK = 5;
 
-const parse = (iso: string) => new Date(`${iso}T00:00:00`);
-
 const name = (person: ReportPerson) =>
   `${person.first_name} ${person.last_name}`.trim();
 
 const initials = (person: ReportPerson) =>
   `${person.first_name[0] ?? ""}${person.last_name[0] ?? ""}`.toUpperCase();
 
-function daysOf({ from, to }: Range): string[] {
-  const days: string[] = [];
-  for (
-    let day = parse(from);
-    toDateKey(day) <= to;
-    day.setDate(day.getDate() + 1)
-  ) {
-    days.push(toDateKey(day));
-  }
-  return days;
-}
+const daysOf = ({ from, to }: Range) => daysFrom(from, to);
 
-const isWeekday = (iso: string) => ![0, 6].includes(parse(iso).getDay());
+const isWeekday = (iso: string) => !isWeekend(iso);
+
+const byDate = (a: string, b: string) => a.localeCompare(b);
 
 function absentDays(absences: AbsenceRow[], userId: string, range: Range) {
   return new Set(
@@ -170,24 +159,8 @@ export type WeekTotal = {
   partial: boolean;
 };
 
-const short = (date: Date) =>
-  date.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-
-/** ISO week number of a Monday. */
-function isoWeek(monday: Date) {
-  const thursday = new Date(monday);
-  thursday.setDate(monday.getDate() + 3);
-  const firstThursday = new Date(thursday.getFullYear(), 0, 4);
-  return (
-    1 +
-    Math.round(
-      ((thursday.getTime() - firstThursday.getTime()) / 86_400_000 -
-        3 +
-        ((firstThursday.getDay() + 6) % 7)) /
-        7,
-    )
-  );
-}
+const short = (day: string) =>
+  formatDay(day, { day: "numeric", month: "short" });
 
 /** The weeks of one person, whichever report they come from. */
 type WeeklyPerson = { user: { id: string }; weeks: WeekHours[] };
@@ -213,13 +186,11 @@ export function weeklyTotals(
       );
     }
   }
-  return [...totals.keys()].sort().map((weekStart) => {
-    const monday = parse(weekStart);
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-    const first = weekStart < range.from ? parse(range.from) : monday;
-    const lastKey = [toDateKey(sunday), range.to, today].sort()[0];
-    const workdays = daysOf({ from: toDateKey(first), to: lastKey }).filter(
+  return [...totals.keys()].sort(byDate).map((weekStart) => {
+    const sunday = addDays(weekStart, 6);
+    const first = weekStart < range.from ? range.from : weekStart;
+    const lastKey = [sunday, range.to, today].sort(byDate)[0];
+    const workdays = daysOf({ from: first, to: lastKey }).filter(
       isWeekday,
     ).length;
     const weekly = people
@@ -234,11 +205,11 @@ export function weeklyTotals(
       : null;
     return {
       weekStart,
-      label: `Sem. ${isoWeek(monday)}`,
-      range: `${short(first)} - ${short(parse(lastKey))}`,
+      label: `Sem. ${isoWeek(weekStart)}`,
+      range: `${short(first)} - ${short(lastKey)}`,
       hours: Math.round((totals.get(weekStart) ?? 0) * 100) / 100,
       planned,
-      partial: weekStart < range.from || lastKey < toDateKey(sunday),
+      partial: weekStart < range.from || lastKey < sunday,
     };
   });
 }
@@ -288,26 +259,19 @@ export type TimeSplit = { onSite: number; remote: number; absent: number };
 
 /** Planned days on site, remote or absent; shares of the total, or null when empty. */
 export function timeSplit(
-  schedules: Schedule[],
+  employees: MemberStats[],
   absences: AbsenceRow[],
   ids: Set<string> | null,
   range: Range,
 ): TimeSplit | null {
-  const keep = (userId: string) => !ids || ids.has(userId);
-  const work = schedules.filter(
-    (slot) =>
-      slot.type === "work" &&
-      keep(slot.user.id) &&
-      slot.date >= range.from &&
-      slot.date <= range.to,
-  );
-  const remote = work.filter(
-    (slot) => slot.work_mode === "remote" && slot.remote_status !== "rejected",
-  ).length;
-  const onSite = work.length - remote;
+  const people = employees.filter(({ user }) => !ids || ids.has(user.id));
+  const kept = new Set(people.map(({ user }) => user.id));
+  const slots = people.flatMap((person) => person.planned_slots);
+  const onSite = slots.reduce((sum, day) => sum + day.on_site, 0);
+  const remote = slots.reduce((sum, day) => sum + day.remote, 0);
   const workdays = daysOf(range).filter(isWeekday);
   const absent = absences
-    .filter((absence) => keep(absence.user.id))
+    .filter((absence) => kept.has(absence.user.id))
     .reduce(
       (sum, absence) =>
         sum +
@@ -391,38 +355,25 @@ export type SitePresence = Direction & {
 export function sitePresence(
   data: Breakdown,
   ids: Set<string> | null,
-  range: Range,
   order: string[],
 ): SitePresence[] {
-  const slots = data.schedules.filter(
-    (slot) =>
-      slot.type === "work" &&
-      (!ids || ids.has(slot.user.id)) &&
-      slot.date >= range.from &&
-      slot.date <= range.to,
-  );
-  const groups = new Map<string, Direction>();
-  for (const slot of slots) {
-    const direction = directionOf(data, slot.user.id);
-    groups.set(direction.id, direction);
+  const groups = new Map<string, Direction & { slots: PlannedSlots[] }>();
+  for (const { user, planned_slots } of members(data)) {
+    if (planned_slots.length === 0 || (ids && !ids.has(user.id))) continue;
+    const direction = directionOf(data, user.id);
+    const group = groups.get(direction.id) ?? { ...direction, slots: [] };
+    group.slots.push(...planned_slots);
+    groups.set(direction.id, group);
   }
   return sortDirections(
-    [...groups.values()].map((direction) => {
-      const mine = slots.filter(
-        (slot) => directionOf(data, slot.user.id).id === direction.id,
-      );
-      const days = [1, 2, 3, 4, 5].map((weekday) => {
-        const ofDay = mine.filter(
-          (slot) => parse(slot.date).getDay() === weekday,
-        );
-        if (ofDay.length === 0) return null;
-        const onSite = ofDay.filter(
-          (slot) =>
-            slot.work_mode === "office" || slot.remote_status === "rejected",
-        ).length;
-        return onSite / ofDay.length;
+    [...groups.values()].map(({ id, name, slots }) => {
+      const days = [0, 1, 2, 3, 4].map((index) => {
+        const ofDay = slots.filter((slot) => slot.weekday === index);
+        const onSite = ofDay.reduce((sum, slot) => sum + slot.on_site, 0);
+        const remote = ofDay.reduce((sum, slot) => sum + slot.remote, 0);
+        return onSite + remote ? onSite / (onSite + remote) : null;
       });
-      return { ...direction, days };
+      return { id, name, days };
     }),
     order,
   );

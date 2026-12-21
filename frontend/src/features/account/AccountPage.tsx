@@ -1,3 +1,4 @@
+import { PresenceDot } from "@/components/shared/PresenceDot";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { RefreshCwIcon } from "lucide-react";
 import { useEffect } from "react";
@@ -15,6 +16,7 @@ import {
   userInitials,
   type User,
 } from "@/features/users/types";
+import { formatInstant } from "@/lib/day";
 
 import { ContractSection } from "./components/ContractSection";
 import { DeleteAccountSection } from "./components/DeleteAccountSection";
@@ -216,9 +218,13 @@ export function AccountPage() {
           <aside className="rounded-xl border border-border bg-card p-6 text-center shadow-soft">
             <span
               aria-hidden
-              className="mx-auto flex size-20 items-center justify-center rounded-full bg-primary-soft text-2xl font-semibold text-primary"
+              className="relative mx-auto flex size-20 items-center justify-center rounded-full bg-primary-soft text-2xl font-semibold text-primary"
             >
               {userInitials(state.me)}
+              <PresenceDot
+                userId={state.me.id}
+                className="right-1 bottom-1 size-4"
+              />
             </span>
             <p className="mt-4 text-lg font-semibold">{fullName(state.me)}</p>
             <p className="truncate text-sm text-muted-foreground">
@@ -238,7 +244,7 @@ export function AccountPage() {
               <div className="flex justify-between gap-4">
                 <dt className="text-muted-foreground">Arrivée</dt>
                 <dd className="font-medium">
-                  {new Date(state.me.date_joined).toLocaleDateString("fr-FR", {
+                  {formatInstant(state.me.date_joined, {
                     day: "numeric",
                     month: "long",
                     year: "numeric",

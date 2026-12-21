@@ -8,6 +8,8 @@ export type AuditEntry = {
   entity_type: string;
   entity_id: string | null;
   details: Record<string, unknown>;
+  /** Names of the people and teams the line mentions, by UUID. */
+  names: Record<string, string>;
 };
 
 export type AuditPage = {
@@ -55,6 +57,7 @@ export const ACTION_LABELS: Record<string, string> = {
   kiosk_changed: "Borne modifiée",
   settings_changed: "Paramètres modifiés",
   data_exported: "Données exportées",
+  assistant_asked: "Assistant IA interrogé",
   login_failed: "Connexion échouée",
 };
 
@@ -66,6 +69,8 @@ export const ENTITY_LABELS: Record<string, string> = {
   Schedule: "Planning",
   ScheduleTemplate: "Modèle de planning",
   Report: "Rapport",
+  Assistant: "Assistant IA",
+  Clock: "Pointage",
 };
 
 export const actionLabel = (action: string) => ACTION_LABELS[action] ?? action;

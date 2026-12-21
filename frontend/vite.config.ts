@@ -46,7 +46,8 @@ export default defineConfig(({ mode }) => {
       environment: "jsdom",
       globals: true,
       setupFiles: "./src/test/setup.ts",
-      env: { VITE_API_URL: "/api" },
+      // The CI runs in UTC: so do local runs, unless TZ asks for another zone.
+      env: { VITE_API_URL: "/api", TZ: process.env.TZ ?? "UTC" },
       testTimeout: 20000,
       maxWorkers: 4,
       coverage: {

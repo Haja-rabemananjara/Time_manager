@@ -1,7 +1,7 @@
-import { formatTime, isoWeek, toDateKey } from "@/features/dashboard/format";
 import type { OpenClock } from "@/features/dashboard/hooks/use-clock";
 import { rangeLabel, weekRange } from "@/features/manager/insights";
 import type { WeekTotal } from "@/features/reports/breakdown";
+import { dayOf, formatInstant, formatTime, isoWeek } from "@/lib/day";
 
 import type { ClockSummary } from "./api";
 
@@ -17,8 +17,6 @@ export type ClockStats = {
 
 const SUPERSEDED = "superseded";
 
-const localDay = (iso: string) => toDateKey(new Date(iso));
-
 /** Key figures of the period; a replaced clock no longer counts. */
 export function clockStats(
   summary: ClockSummary,
@@ -31,7 +29,7 @@ export function clockStats(
     hours: summary.total_hours,
     days,
     dailyAverage: days === 0 ? 0 : summary.total_hours / days,
-    remoteDays: new Set(remote.map((clock) => localDay(clock.clock_in))).size,
+    remoteDays: new Set(remote.map((clock) => dayOf(clock.clock_in))).size,
     toFix: kept.filter((clock) => clock.status === "incomplete").length,
   };
 }
@@ -40,15 +38,14 @@ export function clockStats(
 export function weeklyHours(days: ClockSummary["days"]): WeekTotal[] {
   const weeks = new Map<string, WeekTotal>();
   for (const { date, hours } of days) {
-    const day = new Date(`${date}T00:00:00`);
-    const range = weekRange(day);
+    const range = weekRange(date);
     const week = weeks.get(range.from);
     if (week) {
       week.hours += hours;
     } else {
       weeks.set(range.from, {
         weekStart: range.from,
-        label: `S${isoWeek(day)}`,
+        label: `S${isoWeek(date)}`,
         range: rangeLabel(range),
         hours,
         planned: null,
@@ -70,6 +67,10 @@ export type ClockRow = {
   minutes: number | null;
   mode: string;
   status: string;
+  /** The arrival, as the API gives it. */
+  clockIn: string;
+  /** Left without a departure: the person can declare one. */
+  fixable: boolean;
 };
 
 function statusLabel(clock: OpenClock) {
@@ -83,7 +84,7 @@ export function clockRows(clocks: OpenClock[]): ClockRow[] {
     .filter((clock) => clock.status !== SUPERSEDED)
     .map((clock) => ({
       id: clock.id,
-      day: new Date(clock.clock_in).toLocaleDateString("fr-FR", {
+      day: formatInstant(clock.clock_in, {
         weekday: "short",
         day: "numeric",
         month: "short",
@@ -99,5 +100,7 @@ export function clockRows(clocks: OpenClock[]): ClockRow[] {
         : null,
       mode: clock.work_mode === "remote" ? "Télétravail" : "Bureau",
       status: statusLabel(clock),
+      clockIn: clock.clock_in,
+      fixable: clock.status === "incomplete",
     }));
 }

@@ -28,7 +28,7 @@ from apps.teams.models import Team, TeamMembership
 from apps.users.models import User, UserPreferences, WorkContract
 
 DEMO_DOMAIN = "demoprimebank.test"
-DEMO_PASSWORD = config("DEMO_PASSWORD", default="Demo-PrimeBank-2026")
+DEMO_PASSWORD = config("DEMO_PASSWORD")
 TEAM_SIZE = 20
 ADMIN_COUNT = 2
 BATCH = 2000

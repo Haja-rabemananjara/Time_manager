@@ -44,6 +44,13 @@ export function isPushSupported(): boolean {
   );
 }
 
+/** System notifications while the app is open were switched on, and allowed. */
+export function pageModeActive(): boolean {
+  return (
+    isPushSupported() && Notification.permission === "granted" && readPageMode()
+  );
+}
+
 function initialStatus(): PushStatus {
   if (!isPushSupported()) return "unsupported";
   if (Notification.permission === "denied") return "denied";
@@ -112,6 +119,12 @@ export function usePush() {
       writePageMode(false);
       setMode("push");
       setStatus("subscribed");
+      registration
+        .showNotification?.("Time Manager", {
+          body: "Notifications activées",
+          icon: "/favicon.png",
+        })
+        ?.catch(() => undefined);
     } catch (cause) {
       console.error(`[push] échec à l'étape « ${step} »`, cause);
       if (

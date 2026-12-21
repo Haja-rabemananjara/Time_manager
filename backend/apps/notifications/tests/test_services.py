@@ -7,17 +7,24 @@ from django.test import TestCase
 from apps.notifications.catalog import MESSAGES, render_message
 from apps.notifications.models import Notification
 from apps.notifications.services import mark_all_as_read, mark_as_read, notify
+from apps.users.models import UserPreferences
 from apps.users.tests.factories import UserFactory
 
 PAYLOADS = {
     "account_created": {},
-    "correction_submitted": {"employee_name": "Jean Dupont"},
+    "clock_in_reminder": {"start": "09:00"},
+    "clock_out_reminder": {"end": "18:00"},
+    "long_shift_warning": {"start": "08:00", "duration": "9 h 30"},
+    "incomplete_clock": {"date": "15/12/2026", "start": "08:02"},
+    "clock_needs_review": {"employee_name": "Ana L", "date": "15/12/2026", "start": "08:02"},
+    "correction_submitted": {"employee_name": "Jean Dupont", "date": "15/12/2026"},
     "correction_decided": {"date": "2026-10-22", "decision": "approuvée"},
     "compliance_alert": {"detail": "11h travaillées"},
     "role_changed": {"role": "manager"},
     "team_changed": {"team_name": "Support"},
     "remote_requested": {"employee_name": "Alice Martin", "date": "2026-01-05"},
     "remote_decided": {"date": "2026-01-05", "decision": "approved"},
+    "feedback_received": {"category": "Idée", "author_name": "Ana L", "excerpt": "Un export"},
 }
 
 
@@ -56,6 +63,21 @@ class NotifyTests(TestCase):
         )
         self.assertEqual(notification.channels, ["push"])
 
+    def test_no_email_when_the_person_turned_it_off(self):
+        UserPreferences.objects.create(user=self.user, channel_email=False)
+        notification, _ = notify(self.user, "role_changed", {"role": "manager"})
+        self.assertEqual(notification.channels, ["in_app"])
+
+    def test_account_creation_is_always_emailed(self):
+        UserPreferences.objects.create(user=self.user, channel_email=False)
+        notification, _ = notify(self.user, "account_created", {})
+        self.assertEqual(notification.channels, ["in_app", "email"])
+
+    def test_email_is_kept_when_the_person_wants_it(self):
+        UserPreferences.objects.create(user=self.user, channel_email=True)
+        notification, _ = notify(self.user, "role_changed", {"role": "manager"})
+        self.assertEqual(notification.channels, ["in_app", "email"])
+
     def test_dedup_key_makes_notify_idempotent(self):
         """Second call with the same key: no new line."""
         first, c1 = notify(self.user, "role_changed", {"role": "manager"}, dedup_key="k1")
@@ -82,6 +104,16 @@ class NotifyTests(TestCase):
     def test_decision_is_translated(self):
         _, body = render_message("remote_decided", {"date": "2026-01-05", "decision": "approved"})
         self.assertIn("approuvée", body)
+
+    def test_a_comment_is_quoted_after_the_message(self):
+        payload = {"date": "05/01/2026", "decision": "rejected", "comment": " Trop tard "}
+        _, body = render_message("correction_decided", payload)
+        self.assertEqual(body, "Votre demande du 05/01/2026 a été refusée. Motif : « Trop tard »")
+
+    def test_an_empty_comment_adds_nothing(self):
+        payload = {"date": "05/01/2026", "decision": "approved", "comment": ""}
+        _, body = render_message("correction_decided", payload)
+        self.assertEqual(body, "Votre demande du 05/01/2026 a été approuvée.")
 
 
 class MarkAsReadTests(TestCase):

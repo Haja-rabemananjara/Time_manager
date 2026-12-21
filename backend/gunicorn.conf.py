@@ -13,6 +13,9 @@ workers = int(os.getenv("GUNICORN_WORKERS", multiprocessing.cpu_count() * 2 + 1)
 worker_class = "gthread"
 threads = int(os.getenv("GUNICORN_THREADS", "4"))
 
+# The app is loaded once, then shared by the workers instead of loaded by each.
+preload_app = True
+
 timeout = int(os.getenv("GUNICORN_TIMEOUT", "30"))
 graceful_timeout = 30
 keepalive = 5
@@ -26,3 +29,14 @@ errorlog = "-"
 loglevel = os.getenv("GUNICORN_LOG_LEVEL", "info")
 
 forwarded_allow_ips = "*"
+
+
+def when_ready(server):
+    """Load the routes before the workers start.
+
+    Django reads them, and every view with them, on the first request: each
+    worker would make one user wait for it.
+    """
+    from django.urls import get_resolver
+
+    _ = get_resolver().url_patterns

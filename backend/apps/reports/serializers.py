@@ -39,6 +39,12 @@ class WeekHoursSerializer(serializers.Serializer):
     hours = serializers.FloatField()
 
 
+class PlannedSlotsSerializer(serializers.Serializer):
+    weekday = serializers.IntegerField(help_text="0 = lundi, 6 = dimanche.")
+    on_site = serializers.IntegerField(help_text="Créneaux sur site, télétravail refusé compris.")
+    remote = serializers.IntegerField(help_text="Créneaux en télétravail.")
+
+
 class ViolationSerializer(serializers.Serializer):
     rule = serializers.CharField(help_text="Règle dépassée, par exemple daily_max_exceeded.")
     period_start = serializers.DateField()
@@ -76,6 +82,10 @@ class MemberStatsSerializer(serializers.Serializer):
     )
     weeks = WeekHoursSerializer(
         many=True, help_text="Heures par semaine, pour éviter un appel par membre."
+    )
+    planned_slots = PlannedSlotsSerializer(
+        many=True,
+        help_text="Créneaux planifiés par jour de la semaine, pour ne pas lire le planning.",
     )
 
 
@@ -203,6 +213,7 @@ class MonthKpisSerializer(serializers.Serializer):
     month = serializers.DateField(help_text="Premier jour du mois.")
     date_from = serializers.DateField()
     date_to = serializers.DateField()
+    has_data = serializers.BooleanField(help_text="Au moins un pointage dans le mois.")
     kpis = KpiValueSerializer(many=True)
 
 

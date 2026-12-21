@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { RecentHistory } from "./RecentHistory";
 
-// Wednesday 14 October 2026, noon.
-const now = new Date(2026, 9, 14, 12);
+// Wednesday 14 October 2026, noon in Paris (UTC+2), whatever the machine's zone.
+const now = new Date("2026-10-14T12:00:00+02:00");
 const at = (day: number, hour: number) =>
-  new Date(2026, 9, day, hour).toISOString();
+  `2026-10-${day}T${String(hour).padStart(2, "0")}:00:00+02:00`;
 
 describe("RecentHistory", () => {
   it("says when there is nothing to show", () => {

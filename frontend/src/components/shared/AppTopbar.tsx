@@ -14,8 +14,8 @@ import { useLogout } from "@/features/auth/hooks/use-logout";
 import { ROLE_LABELS, type TokenClaims } from "@/features/auth/jwt";
 
 import { initialsFromEmail } from "./nav-config";
+import { PresenceDot } from "./PresenceDot";
 import { NotificationBell } from "./notifications/NotificationBell";
-import { PushToggle } from "@/features/push/PushToggle";
 type AppTopbarProps = {
   title: string;
   user: TokenClaims;
@@ -41,7 +41,6 @@ export function AppTopbar({ title, user, onOpenMenu }: AppTopbarProps) {
 
       <div className="ml-auto flex items-center gap-2">
         <NotificationBell />
-        <PushToggle />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -51,9 +50,10 @@ export function AppTopbar({ title, user, onOpenMenu }: AppTopbarProps) {
             >
               <span
                 aria-hidden
-                className="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+                className="relative flex size-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
               >
                 {initialsFromEmail(user.email)}
+                <PresenceDot userId={user.user_id} />
               </span>
               <ChevronDownIcon
                 className="size-4 text-muted-foreground"

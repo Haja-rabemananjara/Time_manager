@@ -13,7 +13,7 @@ RUN python -m venv /opt/venv
 WORKDIR /build
 COPY requirements/ requirements/
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --no-compile -r requirements/prod.txt
+    pip install --no-compile --only-binary :all: -r requirements/prod.txt
 
 # --- dev ---
 FROM builder AS dev
@@ -22,7 +22,7 @@ ENV PYTHONUNBUFFERED=1 \
     DJANGO_SETTINGS_MODULE=config.settings.dev
 
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --no-compile -r requirements/dev.txt
+    pip install --no-compile --only-binary :all: -r requirements/dev.txt
 
 WORKDIR /app
 EXPOSE 8000
@@ -58,7 +58,9 @@ RUN DJANGO_SECRET_KEY=build-only DJANGO_ALLOWED_HOSTS=localhost \
     python manage.py collectstatic --noinput \
  && chown -R app:app /app/staticfiles
 
-RUN find /opt/venv -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
+# Compiled once here: the app user cannot write .pyc files, so every worker
+# would compile Django and the app again at each start.
+RUN python -m compileall -q -j 0 /opt/venv/lib /app
 
 USER 10001:10001
 EXPOSE 8000

@@ -12,10 +12,16 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/features/auth/hooks/use-now";
+import {
+  DeclareDepartureDialog,
+  type ForgottenClock,
+} from "@/features/corrections/DeclareDepartureDialog";
+import { usePendingCorrections } from "@/features/corrections/hooks";
 import { ClockCard } from "@/features/dashboard/components/ClockCard";
 import { StatTile } from "@/features/dashboard/components/StatTile";
-import { formatMinutes, toDateKey } from "@/features/dashboard/format";
-import { useClock } from "@/features/dashboard/hooks/use-clock";
+import { formatMinutes } from "@/features/dashboard/format";
+import { useClock, type OpenClock } from "@/features/dashboard/hooks/use-clock";
+import { punchMessage } from "@/features/dashboard/punch";
 import { DateRangeFilter } from "@/features/manager/components/DateRangeFilter";
 import { monthRange, type Range } from "@/features/manager/insights";
 import { ArrivalsChart } from "@/features/reports/components/ArrivalsChart";
@@ -25,6 +31,7 @@ import { useArrivals } from "@/features/reports/hooks/use-arrivals";
 import { useGlobalReport } from "@/features/reports/hooks/use-global-report";
 import { formatDay } from "@/features/reports/period";
 import { ReportBody } from "@/features/reports/ReportsPage";
+import { today as dayOf } from "@/lib/day";
 
 import { clockRows, clockStats, weeklyHours } from "./analysis";
 import { ClockHistoryTable } from "./components/ClockHistoryTable";
@@ -35,8 +42,8 @@ const minutes = (hours: number) => Math.round(hours * 60);
 /** Clock in and out, then the detailed analysis of a chosen period. */
 export function MyClocksPage() {
   const now = useNow(10_000);
-  const today = toDateKey(now);
-  const [range, setRange] = useState<Range>(() => monthRange(new Date()));
+  const today = dayOf(now);
+  const [range, setRange] = useState<Range>(() => monthRange(dayOf()));
 
   const queryClient = useQueryClient();
   const { state: clockState, pending, clockIn, clockOut } = useClock();
@@ -47,10 +54,18 @@ export function MyClocksPage() {
   const arrivals = useArrivals(range.from, range.to, undefined, true);
   const history = useMyClocks(range);
   const summary = useMySummary(range);
+  const corrections = usePendingCorrections("mine");
+  const [declaring, setDeclaring] = useState<ForgottenClock | null>(null);
+  const waiting = new Set(
+    (corrections.data ?? []).flatMap((c) =>
+      c.original_clock ? [c.original_clock] : [],
+    ),
+  );
 
-  function punch(action: Promise<void>) {
+  function punch(action: Promise<OpenClock>) {
     action
-      .then(() => {
+      .then((clock) => {
+        toast.success(punchMessage(clock));
         reload();
         return queryClient.invalidateQueries({ queryKey: clockKeys.all });
       })
@@ -74,7 +89,7 @@ export function MyClocksPage() {
             Du {formatDay(range.from)} au {formatDay(range.to)}
           </p>
         </div>
-        <DateRangeFilter value={range} today={now} onChange={setRange} />
+        <DateRangeFilter value={range} today={today} onChange={setRange} />
       </header>
 
       <ClockCard
@@ -172,11 +187,22 @@ export function MyClocksPage() {
 
       <ReportPanel title="Détail des pointages">
         {history.data ? (
-          <ClockHistoryTable rows={clockRows(history.data)} />
+          <ClockHistoryTable
+            rows={clockRows(history.data)}
+            pending={waiting}
+            onDeclare={(row) =>
+              setDeclaring({ id: row.id, clock_in: row.clockIn })
+            }
+          />
         ) : (
           <Skeleton aria-busy="true" className="h-40 w-full rounded-lg" />
         )}
       </ReportPanel>
+
+      <DeclareDepartureDialog
+        clock={declaring}
+        onOpenChange={() => setDeclaring(null)}
+      />
     </div>
   );
 }

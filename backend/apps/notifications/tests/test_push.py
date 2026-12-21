@@ -38,6 +38,7 @@ class SendPushTests(TestCase):
             sent = send_push(notification)
         self.assertEqual(sent, 2)
         self.assertEqual(webpush.call_count, 2)
+        self.assertEqual(webpush.call_args.kwargs["ttl"], 86400)
         notification.refresh_from_db()
         self.assertIsNotNone(notification.push_sent_at)
 

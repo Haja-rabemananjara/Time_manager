@@ -125,7 +125,7 @@ describe("ReportsPage", () => {
       screen.getByRole("button", { name: "Remonter d'une période" }),
     );
 
-    const before = periodRange("month", new Date(), 1);
+    const before = periodRange("month", undefined, 1);
     await waitFor(() =>
       expect(String(mockedFetch.mock.lastCall?.[0])).toContain(
         `from=${before.from}&to=${before.to}`,
@@ -169,7 +169,7 @@ describe("ReportsPage", () => {
     await userEvent.click(
       screen.getByRole("combobox", { name: "Période de comparaison" }),
     );
-    const chosen = periodRange("month", new Date(), 3);
+    const chosen = periodRange("month", undefined, 3);
     const label = periodLabel("month", chosen.from);
     await userEvent.click(await screen.findByRole("option", { name: label }));
 
@@ -181,7 +181,7 @@ describe("ReportsPage", () => {
     expect(await screen.findByText(`${label} : 90 %`)).toBeInTheDocument();
   });
 
-  it("loads twelve months of KPIs when the 12 mois view is opened", async () => {
+  it("loads twelve months of KPIs when the monthly view is opened", async () => {
     mockedFetch.mockImplementation((path) =>
       String(path).startsWith("/v1/reports/history/")
         ? respond({ ...REPORT, months: [] })
@@ -191,7 +191,7 @@ describe("ReportsPage", () => {
     await screen.findAllByRole("article");
     const views = screen.getByRole("group", { name: "Vue de la comparaison" });
 
-    fireEvent.click(within(views).getByRole("button", { name: "12 mois" }));
+    fireEvent.click(within(views).getByRole("button", { name: "Par mois" }));
 
     await waitFor(() =>
       expect(String(mockedFetch.mock.lastCall?.[0])).toMatch(
@@ -314,6 +314,7 @@ describe("ReportsPage", () => {
               due_hours: 35,
               gap_hours: 5,
               weeks: [{ week_start: "2026-10-05", hours: 40 }],
+              planned_slots: [{ weekday: 0, on_site: 2, remote: 0 }],
             },
           ],
         });

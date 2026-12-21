@@ -3,8 +3,12 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
 
+from apps.audit.models import AuditLog
+from apps.audit.services import record
 from apps.clocks.models import Clock
+from apps.clocks.selectors import left_open
 from apps.schedules.models import WorkMode
+from apps.system.models import SystemSettings
 
 
 class NoOpenClock(ValidationError):
@@ -18,7 +22,7 @@ class ClockNotCorrectable(APIException):
     """Raised when a clock cannot be replaced (already replaced, still running)."""
 
     status_code = 409
-    default_detail = "This clock cannot be corrected."
+    default_detail = "Ce pointage ne peut pas être corrigé."
     default_code = "clock_not_correctable"
 
 
@@ -49,6 +53,37 @@ def clock_in(user, work_mode: str) -> tuple[Clock, bool]:
         return _open_clocks(user).get(), False
 
 
+@transaction.atomic
+def mark_forgotten_clocks(now) -> list[Clock]:
+    """Marks INCOMPLETE every clock left open past `incomplete_after_hours`.
+
+    We never invent a departure time: the clock keeps no clock_out, counts
+    zero hours and waits for a correction. Marking it frees the person to
+    clock in again, and stops them from closing yesterday's clock today.
+    """
+    after_hours = SystemSettings.load().incomplete_after_hours
+    marked = []
+    for clock in _open_all().select_for_update().filter(clock_in__lte=now):
+        if not left_open(clock.clock_in, now, after_hours):
+            continue
+        clock.status = Clock.Status.INCOMPLETE
+        clock.needs_review = True
+        clock.save(update_fields=["status", "needs_review"])
+        record(
+            actor=None,
+            action=AuditLog.Action.CLOCK_MARKED_INCOMPLETE,
+            entity_type="Clock",
+            entity_id=clock.id,
+            details={"user": str(clock.user_id)},
+        )
+        marked.append(clock)
+    return marked
+
+
+def _open_all():
+    return Clock.objects.filter(status=Clock.Status.ACTIVE, clock_out__isnull=True)
+
+
 def clock_out(user) -> Clock:
     """Closes the user's open clock with the server time."""
     clock = _open_clocks(user).first()
@@ -61,18 +96,18 @@ def clock_out(user) -> Clock:
 
 def _assert_correctable(clock: Clock, user_id) -> None:
     if clock.user_id != user_id:
-        raise PermissionDenied("This clock is not yours.")
+        raise PermissionDenied("Ce pointage n'est pas le vôtre.")
     if clock.status == Clock.Status.SUPERSEDED:
-        raise ClockNotCorrectable("This clock has already been replaced.")
+        raise ClockNotCorrectable("Ce pointage a déjà été corrigé.")
     if clock.status == Clock.Status.ACTIVE and clock.clock_out is None:
-        raise ClockNotCorrectable("This clock is still running: clock out first.")
+        raise ClockNotCorrectable("Ce pointage est encore en cours : pointez d'abord votre départ.")
 
 
 def assert_correctable(*, clock_id, user_id) -> None:
     """Checks (without changing anything) that `user_id` may correct this clock."""
     clock = Clock.objects.filter(pk=clock_id).first()
     if clock is None:
-        raise NotFound("Clock not found.")
+        raise NotFound("Pointage introuvable.")
     _assert_correctable(clock, user_id)
 
 
@@ -96,14 +131,14 @@ def replace_clock(
     if original_clock_id is not None:
         original = Clock.objects.select_for_update().filter(pk=original_clock_id).first()
         if original is None:
-            raise NotFound("Clock not found.")
+            raise NotFound("Pointage introuvable.")
         _assert_correctable(original, user_id)
         work_mode = work_mode or original.work_mode
 
     if not work_mode:
-        raise ValidationError({"work_mode": "Required when there is no original clock."})
+        raise ValidationError({"work_mode": "Obligatoire sans pointage d'origine."})
     if work_mode not in WorkMode.values:
-        raise ValidationError({"work_mode": "Invalid work mode."})
+        raise ValidationError({"work_mode": "Mode de travail inconnu."})
 
     overlap = Clock.objects.filter(
         user_id=user_id,

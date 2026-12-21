@@ -1,4 +1,6 @@
 from django.db.models import Count, Q
+from django.http import FileResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiExample,
     OpenApiParameter,
@@ -7,21 +9,33 @@ from drf_spectacular.utils import (
 )
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.negotiation import DefaultContentNegotiation
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.users import services
-from apps.users.models import User
+from apps.users.models import User, UserPreferences
 from apps.users.serializers import (
     MeUpdateSerializer,
+    PreferencesSerializer,
     UserCreateSerializer,
     UserSerializer,
     UserUpdateSerializer,
+    WallpaperUploadSerializer,
 )
 from core.pagination import StandardPagination
 from core.permissions import IsAdmin, IsManager
+
+
+class AnyAccept(DefaultContentNegotiation):
+    """Never refuses a request for its Accept header: an <img> or a fetch for
+    the wallpaper asks for image/*, and errors are still answered in JSON."""
+
+    def select_renderer(self, request, renderers, format_suffix=None):
+        return renderers[0], renderers[0].media_type
 
 
 @extend_schema_view(
@@ -166,6 +180,10 @@ class UserViewSet(viewsets.ModelViewSet):
             return UserUpdateSerializer
         if self.action == "me" and self.request.method == "PATCH":
             return MeUpdateSerializer
+        if self.action == "preferences":
+            return PreferencesSerializer
+        if self.action == "wallpaper":
+            return WallpaperUploadSerializer
         return UserSerializer
 
     def _render(self, user, status_code=status.HTTP_200_OK):
@@ -228,3 +246,90 @@ class UserViewSet(viewsets.ModelViewSet):
             serializer.is_valid(raise_exception=True)
             user = services.update_user(user=user, actor=user, **serializer.validated_data)
         return self._render(user)
+
+    @extend_schema(
+        methods=["GET"],
+        tags=["Users"],
+        summary="Mes préférences d'affichage",
+        responses={200: PreferencesSerializer, 401: None},
+    )
+    @extend_schema(
+        methods=["PATCH"],
+        tags=["Users"],
+        summary="Modifier mes préférences d'affichage",
+        request=PreferencesSerializer,
+        responses={200: PreferencesSerializer, 400: None, 401: None},
+        examples=[
+            OpenApiExample(
+                "Passer en mode sombre",
+                value={"theme": "dark"},
+                request_only=True,
+            )
+        ],
+    )
+    @action(detail=False, methods=["get", "patch"], url_path="me/preferences")
+    def preferences(self, request):
+        preferences, _ = UserPreferences.objects.get_or_create(user=request.user)
+        if request.method == "PATCH":
+            serializer = self.get_serializer(preferences, data=request.data, partial=True)
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+            return Response(serializer.data)
+        return Response(self.get_serializer(preferences).data)
+
+    @extend_schema(
+        methods=["GET"],
+        tags=["Users"],
+        summary="Mon fond d'écran importé",
+        description="Renvoyé seulement à son propriétaire connecté.",
+        responses={
+            (200, "image/webp"): OpenApiTypes.BINARY,
+            401: None,
+            404: None,
+        },
+    )
+    @extend_schema(
+        methods=["DELETE"],
+        tags=["Users"],
+        summary="Supprimer mon fond d'écran importé",
+        description="Efface l'image ; si elle était choisie, le fond revient à Aucun.",
+        responses={200: PreferencesSerializer, 401: None},
+    )
+    @extend_schema(
+        methods=["POST"],
+        tags=["Users"],
+        summary="Importer mon fond d'écran",
+        description=(
+            "JPG, PNG ou WebP, 5 Mo max, 1280 x 720 px min. L'image est "
+            "réenregistrée en WebP sans ses métadonnées (position GPS comprise), "
+            "remplace l'image précédente et devient le fond d'écran choisi."
+        ),
+        request={"multipart/form-data": WallpaperUploadSerializer},
+        responses={200: PreferencesSerializer, 400: None, 401: None},
+    )
+    @action(
+        detail=False,
+        methods=["get", "post", "delete"],
+        url_path="me/wallpaper",
+        parser_classes=[MultiPartParser],
+        content_negotiation_class=AnyAccept,
+    )
+    def wallpaper(self, request):
+        if request.method == "GET":
+            preferences = UserPreferences.objects.filter(user=request.user).first()
+            if preferences is None or not preferences.wallpaper_image:
+                raise NotFound("Aucune image importée.")
+            response = FileResponse(
+                preferences.wallpaper_image.open("rb"), content_type="image/webp"
+            )
+            response["Cache-Control"] = "private, no-cache"
+            return response
+        if request.method == "DELETE":
+            preferences = services.remove_custom_wallpaper(user=request.user)
+            return Response(PreferencesSerializer(preferences).data)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        preferences = services.set_custom_wallpaper(
+            user=request.user, upload=serializer.validated_data["image"]
+        )
+        return Response(PreferencesSerializer(preferences).data)

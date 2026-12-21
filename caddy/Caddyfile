@@ -1,0 +1,6 @@
+{$SITE_ADDRESS} {
+	header Strict-Transport-Security "max-age=31536000"
+	# Code of the interface and API answers: about four times smaller.
+	encode zstd gzip
+	reverse_proxy nginx:80
+}

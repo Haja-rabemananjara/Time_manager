@@ -14,9 +14,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { formatTime } from "@/lib/day";
 
 import type { WorkMode } from "../hooks/use-clock";
-import { formatMinutes, formatTime } from "../format";
+import { formatMinutes } from "../format";
 
 type ClockCardProps = {
   now: Date;
@@ -52,10 +53,7 @@ export function ClockCard({
     ? "Enregistrement en cours…"
     : "Pointage indisponible pour le moment";
   const [workMode, setWorkMode] = useState<WorkMode>("office");
-  const time = now.toLocaleTimeString("fr-FR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const time = formatTime(now);
 
   const actionButton = (
     <Button

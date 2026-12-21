@@ -29,6 +29,15 @@ async function openDialog() {
 describe("DeleteAccountSection", () => {
   afterEach(() => vi.resetAllMocks());
 
+  it("warns in the dialog that the deletion cannot be undone", async () => {
+    await openDialog();
+    const note = screen.getByRole("note");
+    expect(note).toHaveTextContent("Cette action est définitive");
+    expect(note).toHaveTextContent(
+      "Personne ne pourra annuler la suppression.",
+    );
+  });
+
   it("explains a refused deletion and lets the user try again", async () => {
     mockedFetch.mockResolvedValue(new Response(null, { status: 500 }));
     await openDialog();

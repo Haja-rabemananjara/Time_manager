@@ -2,8 +2,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { formatTime } from "@/lib/day";
 
-import { formatMinutes, formatTime } from "../format";
+import { formatMinutes } from "../format";
 
 import { ClockCard } from "./ClockCard";
 

@@ -51,7 +51,7 @@ const absence = (overrides: Partial<Absence>): Absence => ({
 const WEEK = { from: "2026-10-12", to: "2026-10-18" };
 
 describe("periods", () => {
-  const thursday = new Date(2026, 9, 22);
+  const thursday = "2026-10-22";
 
   it("builds the current and the previous week, Monday to Sunday", () => {
     expect(weekRange(thursday)).toEqual({
@@ -101,6 +101,15 @@ describe("timelineRows", () => {
       ["Sarah Koné", "remote", "Télétravail · 08:30 - 17:00"],
     ]);
     expect(rows[0].slots).toEqual([{ start: 540, end: 1020, remote: false }]);
+  });
+
+  it("counts a refused remote day as a day at the office", () => {
+    const refused = slot({ work_mode: "remote", remote_status: "rejected" });
+    const [row] = timelineRows([lucas], [refused], [], "2026-10-22");
+
+    expect(row.tone).toBe("office");
+    expect(row.status).toBe("Sur site · 09:00 - 17:00");
+    expect(row.slots[0].remote).toBe(false);
   });
 
   it("says when nothing is planned and places times on the axis", () => {

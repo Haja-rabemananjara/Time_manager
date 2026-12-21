@@ -51,4 +51,16 @@ describe("LoginPage", () => {
     expect(screen.getByLabelText(/Il est/)).toBeInTheDocument();
     expect(await screen.findByText(/Paris 20°/)).toBeInTheDocument();
   });
+
+  it("says when the last session ended for inactivity", () => {
+    render(<LoginPage expired />);
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "Vous avez été déconnecté(e) après 30 minutes sans activité.",
+    );
+  });
+
+  it("says nothing on a normal visit", () => {
+    render(<LoginPage />);
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
 });

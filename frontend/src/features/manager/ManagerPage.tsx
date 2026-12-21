@@ -16,8 +16,16 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/features/auth/hooks/use-now";
 import { getCurrentUser } from "@/features/auth/token-storage";
-import { formatMinutes, toDateKey } from "@/features/dashboard/format";
+import { PendingCorrections } from "@/features/corrections/PendingCorrections";
+import { formatMinutes } from "@/features/dashboard/format";
 import TeamsListPage from "@/features/teams/pages/TeamsListPage";
+import {
+  addDays,
+  formatDay,
+  formatTime,
+  isWeekend,
+  today as dayOf,
+} from "@/lib/day";
 import { cn } from "@/lib/utils";
 
 import { AttentionList } from "./components/AttentionList";
@@ -35,7 +43,13 @@ import {
   useTeamKpis,
   useTeamReport,
 } from "./hooks";
-import { pendingRemote, timelineRows, weekRange, type Range } from "./insights";
+import {
+  minutesOf,
+  pendingRemote,
+  timelineRows,
+  weekRange,
+  type Range,
+} from "./insights";
 
 /** Days ahead read for pending requests and upcoming returns. */
 const HORIZON_DAYS = 30;
@@ -165,12 +179,10 @@ function TeamDashboard() {
   const user = getCurrentUser();
   const now = useNow(60_000);
   const queryClient = useQueryClient();
-  const todayKey = toDateKey(now);
-  const horizon = new Date(now);
-  horizon.setDate(horizon.getDate() + HORIZON_DAYS);
-  const horizonKey = toDateKey(horizon);
+  const todayKey = dayOf(now);
+  const horizonKey = addDays(todayKey, HORIZON_DAYS);
 
-  const [range, setRange] = useState<Range>(() => weekRange(new Date(), -1));
+  const [range, setRange] = useState<Range>(() => weekRange(dayOf(), -1));
   const [chosenTeam, setChosenTeam] = useState<string>();
 
   const teams = useManagedTeams(user);
@@ -223,7 +235,7 @@ function TeamDashboard() {
     [points],
   );
 
-  const longDate = now.toLocaleDateString("fr-FR", {
+  const longDate = formatDay(todayKey, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -279,10 +291,11 @@ function TeamDashboard() {
     );
   }
 
-  const weekend = [0, 6].includes(now.getDay());
+  const weekend = isWeekend(todayKey);
   const planned = rows.filter(
     (row) => row.tone === "office" || row.tone === "remote",
   );
+  const onSite = rows.filter((row) => row.tone === "office");
   const remote = rows.filter((row) => row.tone === "remote");
   const absent = rows.filter((row) => row.tone === "absent");
   const todayQueries = [today, schedules, upcoming];
@@ -330,9 +343,7 @@ function TeamDashboard() {
               label="Prévus aujourd'hui"
               value={planned.length}
               total={rows.length}
-              hint={
-                weekend ? "Week-end" : `Dont ${remote.length} en télétravail`
-              }
+              hint={weekend ? "Week-end" : `Dont ${onSite.length} sur site`}
               dot="bg-success"
             />
             <TodayStat
@@ -373,7 +384,7 @@ function TeamDashboard() {
               ) : rows.length ? (
                 <TodayTimeline
                   rows={rows}
-                  nowMinutes={now.getHours() * 60 + now.getMinutes()}
+                  nowMinutes={minutesOf(formatTime(now))}
                 />
               ) : (
                 <p className="py-6 text-center text-sm text-muted-foreground">
@@ -393,6 +404,13 @@ function TeamDashboard() {
         </Panel>
       </div>
 
+      <Panel
+        title="Pointages à corriger"
+        description="Départs oubliés que la personne a déclarés après coup."
+      >
+        <PendingCorrections />
+      </Panel>
+
       <section aria-labelledby="period-title" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -405,7 +423,11 @@ function TeamDashboard() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <DateRangeFilter value={range} today={now} onChange={setRange} />
+            <DateRangeFilter
+              value={range}
+              today={todayKey}
+              onChange={setRange}
+            />
             <Button
               variant="ghost"
               size="icon"

@@ -23,6 +23,12 @@ const ROUTES: Record<string, string> = {
   remote_decided: "/planning",
   remote_requested: "/manager",
   compliance_alert: "/manager",
+  feedback_received: "/feedback",
+  long_shift_warning: "/pointages",
+  incomplete_clock: "/pointages",
+  clock_needs_review: "/manager",
+  correction_submitted: "/manager",
+  correction_decided: "/pointages",
 };
 
 export function routeFor(type: string): string | null {

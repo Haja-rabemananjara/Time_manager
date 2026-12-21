@@ -37,6 +37,22 @@ describe("apiFetch", () => {
     expect(headers.get("Authorization")).toBe("Bearer old-access");
   });
 
+  it("sends JSON bodies as JSON and lets the browser type a file upload", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => jsonResponse({}));
+
+    await apiFetch("/v1/json", { method: "PATCH", body: "{}" });
+    const form = new FormData();
+    form.append("image", new Blob(["x"]), "fond.png");
+    await apiFetch("/v1/upload", { method: "POST", body: form });
+
+    const typeOf = (call: number) =>
+      new Headers(fetchMock.mock.calls[call][1]?.headers).get("Content-Type");
+    expect(typeOf(0)).toBe("application/json");
+    expect(typeOf(1)).toBeNull();
+  });
+
   it("refreshes the token on 401 and retries the request", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")

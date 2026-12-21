@@ -221,6 +221,49 @@ What differs from the local stack:
 TLS is terminated upstream, by the cloud load balancer, so no certificate
 lives in Compose and nginx serves plain HTTP on port 80.
 
+To put it online on a single Azure machine, with HTTPS: [docs/AZURE.md](docs/AZURE.md).
+
+### Scheduled jobs
+
+The `scheduler` service (in both `docker-compose.yml` and
+`docker-compose.prod.yml`) runs two loops:
+
+| When | Command | What it does |
+| --- | --- | --- |
+| Every 5 minutes | `send_reminders` | Clock-in and clock-out reminders, in the app and by push |
+| Every 5 minutes | `mark_forgotten_clocks` | Marks clocks left open since a previous day as incomplete |
+| Every 5 minutes | `send_alerts` | Long day and forgotten clock-out alerts, in the app and by push |
+| Every night at 1:00 (Paris) | `check_compliance`, `anonymize_expired_users` | Working-time alerts, account anonymization |
+
+A person gets a clock-in reminder before their first planned slot of the day
+if they have not clocked in, and a clock-out reminder before their last slot
+ends while their clock is open. The delays are theirs (Paramètres >
+Notifications) or the company's. A reminder is never sent twice, so the
+command can run again at any time. To try it at another moment:
+
+```bash
+docker compose exec scheduler python manage.py send_reminders --at 2026-12-16T08:45:00+01:00
+```
+
+Alerts are about a clock still open. A person whose clock has been open for
+9 h 30 gets a "long day" alert; a clock from a previous day still open after
+14 hours sends a "forgotten clock-out" alert. Both limits come from the
+company settings (`long_shift_warning_min`, `incomplete_after_hours`). Each
+clock gets each alert once, only clocks from the last 7 days are checked, and
+turning reminders off does not stop alerts. The managers of the person's
+teams get a "clock to fix" notification for a forgotten clock-out.
+
+Just before the alerts, a forgotten clock is marked incomplete. No departure
+time is invented: it counts zero hours until a correction is approved, the
+person can clock in again, and nobody can close yesterday's clock today. The
+system signs an audit line for each one. Try it the same way:
+
+```bash
+docker compose exec scheduler python manage.py send_alerts --at 2026-12-16T18:00:00+01:00
+```
+
+After changing the scheduler, recreate it on the server: `up -d` does it.
+
 ### Emails
 
 Development emails are captured by MailHog — nothing leaves the machine.
@@ -303,6 +346,65 @@ request can be pending per clock. For a forgotten arrival, the approver gives
 the work mode. The API is `/api/v1/corrections/` (`scope=mine|team`, `approve`,
 `reject`), documented in Swagger. Every decision is recorded in the audit log.
 
+In the web app, a clock marked incomplete shows "Déclarer mon départ" in
+« Mes pointages ». The person gives the time they left and a reason; the
+request goes to their managers, who see it on the manager page under
+« Pointages à corriger ». A person without a manager notifies the admins
+instead, who find the same list on their home page while a request waits. A
+refusal always
+carries a comment, sent back to the person. Both sides are notified.
+
+## Signed-in devices
+
+Each login opens a session for the device, named from its browser
+("Chrome sur Windows", "Safari sur iPhone"). No IP address is kept. The
+session id travels in the tokens (claim `sid`), so it survives the rotation of
+the refresh token. In Paramètres > « Appareils connectés » a person sees their
+devices and signs one, or all the others, out. A closed session is refused on
+its next request, without waiting for the access token to expire. Logging out
+closes the session too. A session unused for 7 days is deleted at the next
+login. API: `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/<id>`,
+`DELETE /api/v1/auth/sessions/others`.
+
+## Idle logout
+
+A session with no click, key or scroll for 30 minutes shows a warning with a
+60 second countdown. Without "Rester connecté", the app revokes the refresh
+token and goes back to the login page, which says why. Activity in another tab
+of the same browser counts. This is a security measure only: an open clock is
+never closed by it. The delays are in `frontend/src/features/auth/idle.ts`.
+
+## AI assistant
+
+Managers and admins can question the hours of a team in plain French, from
+"Assistant IA" in the sidebar: a summary of the month, who is over their
+contract, how punctuality evolves, what to look at first.
+
+- **Off by default.** Set `ASSISTANT_API_KEY` in `.env` (never in Git) and
+  restart the backend. The key comes from <https://aistudio.google.com/apikey>.
+- **Free for development only.** Google's
+  [terms](https://ai.google.dev/gemini-api/terms) ask for a project with billing
+  on as soon as the application is open to users in Europe, and for no personal
+  data on the free tier: use the demo accounts.
+- **Any service.** Gemini is the default. `ASSISTANT_API_URL` and
+  `ASSISTANT_MODEL` point to another OpenAI-compatible API (Mistral, Groq, or
+  Ollama), without a change in the code. One call has 40 s to answer: too short
+  for Ollama on a laptop without a graphics card.
+- **Online, Groq.** The Azure server uses Groq's free tier, which may be opened
+  to other users: see [docs/AZURE.md](docs/AZURE.md#5-ai-assistant).
+- **Read only, same rights as the reports.** The team is checked by the API and
+  is not something the model can choose. Figures come from the services behind
+  the reports page; the list under each answer shows what was read.
+- **Names stay here.** The model reads codes (`COLLAB_3`); the backend puts the
+  names back in the answer. E-mails, identifiers and reasons of absence are
+  never sent. Hours are, under those codes. A name typed with a spelling
+  mistake, or of someone outside the team, is not recognised and is sent as is.
+- **Nothing is stored.** The conversation lives in the page. The audit log keeps
+  who asked about which team, without the question. 30 questions per hour each.
+
+The code is in `backend/apps/assistant/`: `pseudonyms.py` (names), `tools.py`
+(what can be read), `agent.py` (the conversation with the AI service).
+
 ## Project Structure
 
 > _To be completed as the project grows._
@@ -378,3 +480,8 @@ The `release.yml` workflow publishes the images `ghcr.io/<owner>/time-manager-ba
 ## License
 
 Academic project
+
+## Notifications push
+- Set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in the `.env` file (one key pair per environment).
+- After changing the keys, recreate the `backend` and `scheduler` services, then re-enable push notifications.
+- Only compliance alerts are automatically sent as push notifications.

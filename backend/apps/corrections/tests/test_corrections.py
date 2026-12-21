@@ -14,6 +14,7 @@ from apps.clocks import services as clock_services
 from apps.clocks.models import Clock
 from apps.corrections import services
 from apps.corrections.models import CorrectionRequest
+from apps.notifications.models import Notification
 from apps.schedules.models import WorkMode
 from apps.teams.models import Team, TeamMembership
 from apps.users.tests.factories import AdminFactory, ManagerFactory, UserFactory
@@ -498,3 +499,41 @@ def test_two_simultaneous_approvals_create_a_single_clock(data):
     assert sorted(outcomes) == ["approved", "conflict"]
     active = Clock.objects.filter(user=data["employee"], status=Clock.Status.ACTIVE)
     assert active.count() == 1
+
+
+class TestNotifications:
+    def submit(self, data, employee=None):
+        employee = employee or data["employee"]
+        clock = make_clock(employee)
+        response = client_for(employee).post(URL, body(clock), format="json")
+        assert response.status_code == status.HTTP_201_CREATED
+        return CorrectionRequest.objects.get(pk=response.data["id"])
+
+    def test_the_managers_are_told_of_a_new_request(self, data):
+        employee = data["employee"]
+        req = self.submit(data)
+        note = Notification.objects.get(user=data["manager"])
+        assert note.type == "correction_submitted"
+        day = req.proposed_clock_in.astimezone(services.BUSINESS_TZ).strftime("%d/%m/%Y")
+        assert note.body == (
+            f"{employee.first_name} {employee.last_name} demande à corriger son pointage du {day}."
+        )
+        assert not Notification.objects.filter(user=data["other_manager"]).exists()
+
+    def test_the_admins_are_told_when_nobody_manages_the_person(self, data):
+        loner = UserFactory()
+        self.submit(data, employee=loner)
+        assert Notification.objects.filter(user=data["admin"], type="correction_submitted").exists()
+        assert not Notification.objects.filter(user=data["manager"]).exists()
+
+    def test_the_requester_is_told_of_an_approval(self, data):
+        req = self.submit(data)
+        services.approve(correction_id=req.id, reviewer=data["manager"])
+        note = Notification.objects.get(user=data["employee"], type="correction_decided")
+        assert note.body.endswith("a été approuvée.")
+
+    def test_the_requester_is_told_of_a_refusal(self, data):
+        req = self.submit(data)
+        services.reject(correction_id=req.id, reviewer=data["manager"], comment="Parti à 16 h")
+        note = Notification.objects.get(user=data["employee"], type="correction_decided")
+        assert note.body.endswith("a été refusée. Motif : « Parti à 16 h »")

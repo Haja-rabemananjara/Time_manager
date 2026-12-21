@@ -4,7 +4,10 @@ import {
   CalendarDaysIcon,
   ClockIcon,
   LayoutGridIcon,
+  MessageSquareTextIcon,
   ScrollTextIcon,
+  SettingsIcon,
+  SparklesIcon,
   UserIcon,
   UsersIcon,
   UsersRoundIcon,
@@ -67,16 +70,31 @@ export const NAV_SECTIONS: NavSection[] = [
         roles: ["admin"],
       },
       {
+        label: "Feedback",
+        icon: MessageSquareTextIcon,
+        to: "/feedback",
+        roles: ["admin"],
+      },
+      {
         label: "Rapports",
         icon: BarChart3Icon,
         to: "/rapports",
+        roles: ["manager", "admin"],
+      },
+      {
+        label: "Assistant IA",
+        icon: SparklesIcon,
+        to: "/assistant",
         roles: ["manager", "admin"],
       },
     ],
   },
   {
     label: "Compte",
-    items: [{ label: "Mon profil", icon: UserIcon, to: "/profil" }],
+    items: [
+      { label: "Mon profil", icon: UserIcon, to: "/profil" },
+      { label: "Paramètres", icon: SettingsIcon, to: "/parametres" },
+    ],
   },
 ];
 
