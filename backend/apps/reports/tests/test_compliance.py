@@ -78,7 +78,7 @@ class TestBulk:
             find_violations_bulk([employee], MONDAY, SUNDAY)
         with CaptureQueriesContext(connection) as crowd:
             find_violations_bulk(group, MONDAY, SUNDAY)
-        assert len(crowd) == len(alone) == 1
+        assert len(crowd) == len(alone) == 2
 
 
 class TestDailyMax:

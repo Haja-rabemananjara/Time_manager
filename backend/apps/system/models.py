@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import F, Q
 
 
 class SystemSettings(models.Model):
@@ -26,6 +27,28 @@ class SystemSettings(models.Model):
         default=5,
         help_text="Années de conservation d'un compte désactivé avant anonymisation.",
     )
+    # Labour law thresholds (French law by default). A company agreement may
+    # only move them within the ranges the Code du travail allows.
+    daily_max_hours = models.PositiveSmallIntegerField(
+        default=10,
+        help_text="Travail maximal sur une journée, en heures (loi : 10 h, 12 h par accord).",
+    )
+    weekly_max_hours = models.PositiveSmallIntegerField(
+        default=48,
+        help_text="Travail maximal sur une semaine, en heures (loi : 48 h).",
+    )
+    weekly_average_max_hours = models.PositiveSmallIntegerField(
+        default=44,
+        help_text="Moyenne maximale sur 12 semaines, en heures (loi : 44 h, 46 h par accord).",
+    )
+    daily_rest_hours = models.PositiveSmallIntegerField(
+        default=11,
+        help_text="Repos minimal entre deux journées, en heures (loi : 11 h, 9 h par accord).",
+    )
+    weekly_rest_hours = models.PositiveSmallIntegerField(
+        default=35,
+        help_text="Repos hebdomadaire minimal d'affilée, en heures (loi : 35 h).",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -38,6 +61,30 @@ class SystemSettings(models.Model):
             models.CheckConstraint(
                 condition=models.Q(remote_max_days_per_week__lte=5),
                 name="systemsettings_remote_max_days_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(daily_max_hours__gte=1, daily_max_hours__lte=12),
+                name="systemsettings_daily_max_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(weekly_max_hours__gte=1, weekly_max_hours__lte=48),
+                name="systemsettings_weekly_max_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(weekly_average_max_hours__gte=1, weekly_average_max_hours__lte=46),
+                name="systemsettings_weekly_average_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(weekly_average_max_hours__lte=F("weekly_max_hours")),
+                name="systemsettings_average_within_weekly_max",
+            ),
+            models.CheckConstraint(
+                condition=Q(daily_rest_hours__gte=9, daily_rest_hours__lte=24),
+                name="systemsettings_daily_rest_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(weekly_rest_hours__gte=35, weekly_rest_hours__lte=72),
+                name="systemsettings_weekly_rest_range",
             ),
         ]
 

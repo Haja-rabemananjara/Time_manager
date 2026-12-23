@@ -82,7 +82,7 @@ def _legal(users, date_from, date_to):
                     violation["rule"],
                     DANGER,
                     user,
-                    compliance.LABELS[violation["rule"]].capitalize(),
+                    compliance.label(violation).capitalize(),
                     f"{_name(user)} : {violation['measured']} h mesurées, "
                     f"limite {violation['limit']:g} h.",
                     violation["period_start"],

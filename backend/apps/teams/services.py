@@ -96,6 +96,17 @@ def remove_member(*, membership, actor):
     return membership
 
 
+@transaction.atomic
+def end_memberships(*, user, actor):
+    """Closes every current membership of a departing employee; the rows stay as history."""
+    today = timezone.localdate()
+    memberships = TeamMembership.objects.filter(user=user, left_at__isnull=True)
+    for membership in memberships.select_related("team"):
+        membership.left_at = max(today, membership.joined_at)
+        membership.save(update_fields=["left_at"])
+        _audit_membership(team=membership.team, user=user, actor=actor, change="removed")
+
+
 def _audit_membership(*, team, user, actor, change):
     record(
         actor=actor,

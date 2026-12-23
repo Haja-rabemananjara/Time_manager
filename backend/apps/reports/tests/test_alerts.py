@@ -202,7 +202,7 @@ class TestOrderAndCost:
             alerts.build(alone, MONDAY, SUNDAY)
         with CaptureQueriesContext(connection) as many:
             alerts.build(crowd, MONDAY, SUNDAY)
-        assert len(many) == len(one) == 7
+        assert len(many) == len(one) == 8
 
 
 class TestEndpoint:
