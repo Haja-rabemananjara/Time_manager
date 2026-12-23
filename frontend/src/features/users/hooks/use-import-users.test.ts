@@ -75,7 +75,12 @@ describe("useImportUsers", () => {
   it("shows the message of the API error envelope", async () => {
     const error = await failure(
       json(
-        { error: { code: "invalid", message: "Colonnes non autorisées : role." } },
+        {
+          error: {
+            code: "invalid",
+            message: "Colonnes non autorisées : role.",
+          },
+        },
         400,
       ),
     );

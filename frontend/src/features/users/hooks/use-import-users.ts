@@ -14,7 +14,8 @@ type ErrorBody = {
 
 function messageFrom(body: ErrorBody): string | null {
   const detail =
-    body.error?.message ?? (Array.isArray(body.file) ? body.file[0] : body.file);
+    body.error?.message ??
+    (Array.isArray(body.file) ? body.file[0] : body.file);
   return typeof detail === "string" && detail ? detail : null;
 }
 

@@ -53,7 +53,11 @@ describe("ImportUsersDialog", () => {
         created: 1,
         errors: [
           { line: 3, field: "email", message: "Saisissez une adresse valide." },
-          { line: 4, field: null, message: "Trop de colonnes sur cette ligne." },
+          {
+            line: 4,
+            field: null,
+            message: "Trop de colonnes sur cette ligne.",
+          },
           { line: 5, field: "custom", message: "Autre problème." },
         ],
       }),
@@ -65,7 +69,9 @@ describe("ImportUsersDialog", () => {
     expect(status).toHaveTextContent("1 compte créé");
     expect(status).toHaveTextContent("3 lignes à corriger");
     expect(screen.getByRole("table")).toBeInTheDocument();
-    expect(screen.getByText("Saisissez une adresse valide.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Saisissez une adresse valide."),
+    ).toBeInTheDocument();
     expect(screen.getByText("E-mail")).toBeInTheDocument();
     expect(screen.getByText("Ligne entière")).toBeInTheDocument();
     expect(screen.getByText("custom")).toBeInTheDocument();

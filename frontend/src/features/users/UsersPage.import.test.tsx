@@ -27,7 +27,9 @@ function signInAs(role: "admin" | "manager") {
 }
 
 const listCalls = () =>
-  mockedFetch.mock.calls.filter(([path]) => String(path).startsWith("/v1/users/?"));
+  mockedFetch.mock.calls.filter(([path]) =>
+    String(path).startsWith("/v1/users/?"),
+  );
 
 describe("UsersPage CSV import", () => {
   beforeEach(() => {

@@ -74,8 +74,10 @@ class ImportRowsTests(ImportCsvTestCase):
         self.assertEqual(response.data["created"], 0)
         self.assertEqual(self.error_for(response, 2)[0]["field"], "email")
         self.assertEqual(User.objects.get(email="old@x.fr").first_name, "Ancien")
-        self.assertEqual(self.error_for(response, 2)[0]["message"], "Un compte existe déjà avec cet email.")
-        
+        self.assertEqual(
+            self.error_for(response, 2)[0]["message"], "Un compte existe déjà avec cet email."
+        )
+
     def test_importing_twice_creates_no_duplicate(self):
         self.post(f"{HEADER}\na@x.fr;A;B")
         response = self.post(f"{HEADER}\na@x.fr;A;B")

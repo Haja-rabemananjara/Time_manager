@@ -190,7 +190,7 @@ export function UsersPage() {
               : "Vous et les membres actifs de vos équipes."}
           </p>
         </div>
-                <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {isAdmin && (
             <Button variant="outline" onClick={() => setImportOpen(true)}>
               <UploadIcon aria-hidden />
@@ -493,7 +493,7 @@ export function UsersPage() {
           onImported={reload}
         />
       )}
-      
+
       <ConfirmDialog
         open={Boolean(toToggle)}
         onOpenChange={(open) => !open && setToToggle(null)}

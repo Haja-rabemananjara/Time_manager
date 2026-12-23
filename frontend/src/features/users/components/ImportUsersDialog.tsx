@@ -200,7 +200,11 @@ export function ImportUsersDialog({
           <Button variant="outline" onClick={() => changeOpen(false)}>
             Fermer
           </Button>
-          <Button type="submit" form="import-form" disabled={!file || isPending}>
+          <Button
+            type="submit"
+            form="import-form"
+            disabled={!file || isPending}
+          >
             {isPending ? "Import en cours…" : "Importer"}
           </Button>
         </DialogFooter>

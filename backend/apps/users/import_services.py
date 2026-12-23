@@ -85,7 +85,7 @@ def _validate(line, row, request):
             if field == "email" and first.code == "unique":
                 first = "Un compte existe déjà avec cet email."
             errors.append(_error(line, field, first))
-            
+
     team = None
     if row.get("team"):
         team = Team.objects.filter(name__iexact=row["team"]).first()
@@ -127,9 +127,7 @@ def import_users(*, request, upload):
         try:
             # Une ligne = une transaction : compte, équipe et contrat, ou rien.
             with transaction.atomic():
-                user = services.create_user(
-                    actor=request.user, **user_serializer.validated_data
-                )
+                user = services.create_user(actor=request.user, **user_serializer.validated_data)
                 if team:
                     team_services.add_member(team=team, user=user, actor=request.user)
                 if hours:
