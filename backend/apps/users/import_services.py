@@ -80,8 +80,12 @@ def _validate(line, row, request):
     # Mêmes règles que la création manuelle d'un utilisateur.
     user_serializer = UserCreateSerializer(data=data, context={"request": request})
     if not user_serializer.is_valid():
-        errors += [_error(line, field, msgs[0]) for field, msgs in user_serializer.errors.items()]
-
+        for field, messages in user_serializer.errors.items():
+            first = messages[0]
+            if field == "email" and first.code == "unique":
+                first = "Un compte existe déjà avec cet email."
+            errors.append(_error(line, field, first))
+            
     team = None
     if row.get("team"):
         team = Team.objects.filter(name__iexact=row["team"]).first()
