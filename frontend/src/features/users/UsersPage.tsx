@@ -10,6 +10,7 @@ import {
   UserCheckIcon,
   UserXIcon,
   UsersIcon,
+  UploadIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -35,7 +36,7 @@ import {
 } from "@/components/ui/table";
 import { ROLE_LABELS, type Role } from "@/features/auth/jwt";
 import { getCurrentUser } from "@/features/auth/token-storage";
-
+import { ImportUsersDialog } from "./components/ImportUsersDialog";
 import { SortableHead } from "./components/SortableHead";
 import { UserFormDialog } from "./components/UserFormDialog";
 import { useUserActions } from "./hooks/use-user-actions";
@@ -93,7 +94,7 @@ export function UsersPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<User | null>(null);
   const [toToggle, setToToggle] = useState<User | null>(null);
-
+  const [importOpen, setImportOpen] = useState(false);
   const loaded = useMemo(
     () => (state.status === "ready" ? state.page.results : []),
     [state],
@@ -189,10 +190,18 @@ export function UsersPage() {
               : "Vous et les membres actifs de vos équipes."}
           </p>
         </div>
-        <Button onClick={openCreate}>
-          <PlusIcon aria-hidden />
-          Ajouter un utilisateur
-        </Button>
+                <div className="flex flex-wrap gap-2">
+          {isAdmin && (
+            <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <UploadIcon aria-hidden />
+              Importer un CSV
+            </Button>
+          )}
+          <Button onClick={openCreate}>
+            <PlusIcon aria-hidden />
+            Ajouter un utilisateur
+          </Button>
+        </div>
       </header>
 
       {/* Zone bleue n°1 : les 4 cartes, toujours visibles. */}
@@ -477,6 +486,14 @@ export function UsersPage() {
         />
       )}
 
+      {isAdmin && (
+        <ImportUsersDialog
+          open={importOpen}
+          onOpenChange={setImportOpen}
+          onImported={reload}
+        />
+      )}
+      
       <ConfirmDialog
         open={Boolean(toToggle)}
         onOpenChange={(open) => !open && setToToggle(null)}

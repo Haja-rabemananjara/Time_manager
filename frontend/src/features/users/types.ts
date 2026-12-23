@@ -49,3 +49,10 @@ export function fullName(user: Pick<User, "first_name" | "last_name">) {
 export function userInitials(user: Pick<User, "first_name" | "last_name">) {
   return `${user.first_name[0] ?? ""}${user.last_name[0] ?? ""}`.toUpperCase();
 }
+export type ImportError = {
+  line: number;
+  field: string | null;
+  message: string;
+};
+
+export type ImportReport = { created: number; errors: ImportError[] };
