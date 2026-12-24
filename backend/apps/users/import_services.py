@@ -8,7 +8,6 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.teams import services as team_services
-from apps.teams.models import Team
 from apps.users import contract_services, services
 from apps.users.contract_serializers import WorkContractCreateSerializer
 from apps.users.serializers import UserCreateSerializer
@@ -88,7 +87,7 @@ def _validate(line, row, request):
 
     team = None
     if row.get("team"):
-        team = Team.objects.filter(name__iexact=row["team"]).first()
+        team = team_services.find_team_by_name(row["team"])
         if team is None:
             errors.append(_error(line, "team", "Équipe inconnue."))
 
