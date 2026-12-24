@@ -39,7 +39,9 @@ jobs:
       - run: "pip install --only-binary :all: pip-audit==2.10.1"
       - name: Audit backend dependencies
         working-directory: backend
-        run: pip-audit -r requirements/base.txt --cache-dir "${{ runner.temp }}/pip-audit-cache" --desc
+        # CVE-2026-137940 (Pillow, ImageMath) : aucun correctif publié, fonction non utilisée par le projet.
+        # À retirer dès qu'une version corrigée de Pillow existe.
+        run: pip-audit -r requirements/base.txt --cache-dir "${{ runner.temp }}/pip-audit-cache" --desc --ignore-vuln CVE-2026-137940
 
   npm-audit:
     name: "Frontend Dependencies"
