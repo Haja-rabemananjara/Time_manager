@@ -162,8 +162,8 @@ def without_team(user_ids) -> set:
         Team.objects.filter(manager_id__in=user_ids).values_list("manager_id", flat=True)
     )
     return set(user_ids) - in_a_team - managing
-  
-  
+
+
 def find_team_by_name(name):
     """The team with this name, whatever the case, or None."""
     return Team.objects.filter(name__iexact=name).first()
