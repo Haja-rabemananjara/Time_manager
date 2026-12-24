@@ -149,3 +149,8 @@ def managed_user_ids(manager_id) -> list:
         .values_list("user_id", flat=True)
         .distinct()
     )
+
+
+def find_team_by_name(name):
+    """The team with this name, whatever the case, or None."""
+    return Team.objects.filter(name__iexact=name).first()

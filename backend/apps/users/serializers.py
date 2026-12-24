@@ -181,3 +181,18 @@ class PreferencesSerializer(serializers.ModelSerializer):
 
 class WallpaperUploadSerializer(serializers.Serializer):
     image = serializers.FileField(help_text="JPG, PNG ou WebP, 5 Mo max, 1280 x 720 px min.")
+
+
+class ImportUploadSerializer(serializers.Serializer):
+    file = serializers.FileField(help_text="CSV UTF-8, 1 Mo max.")
+
+
+class ImportErrorSerializer(serializers.Serializer):
+    line = serializers.IntegerField()
+    field = serializers.CharField(allow_null=True)
+    message = serializers.CharField()
+
+
+class ImportReportSerializer(serializers.Serializer):
+    created = serializers.IntegerField()
+    errors = ImportErrorSerializer(many=True)
