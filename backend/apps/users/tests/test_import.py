@@ -152,6 +152,12 @@ class ImportFileRejectedTests(ImportCsvTestCase):
     def test_empty_file(self):
         self.assertRejected(self.post(""))
 
+    def test_file_with_only_the_excel_bom(self):
+        self.assertRejected(self.post("", encoding="utf-8-sig"))
+
+    def test_field_larger_than_the_csv_limit(self):
+        self.assertRejected(self.post(f"{HEADER}\na@x.fr;{'x' * 200_000};B"))
+
     def test_missing_required_column(self):
         self.assertRejected(self.post("email;first_name\na@x.fr;A"))
 
