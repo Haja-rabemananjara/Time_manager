@@ -27,6 +27,8 @@ const ROUTES: Record<string, string> = {
   long_shift_warning: "/pointages",
   incomplete_clock: "/pointages",
   clock_needs_review: "/manager",
+  missing_setup: "/profil",
+  setup_needs_review: "/utilisateurs",
   correction_submitted: "/manager",
   correction_decided: "/pointages",
 };

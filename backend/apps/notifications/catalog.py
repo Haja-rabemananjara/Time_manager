@@ -43,6 +43,20 @@ MESSAGES = {
             "(arrivée à {start}). Son heure de départ est à corriger."
         ),
     },
+    Type.MISSING_SETUP: {
+        "title": "Votre compte n'est pas complet",
+        "body": (
+            "Vous avez pointé le {date} {missing}. Vos heures sont bien enregistrées, "
+            "mais elles ne peuvent pas être contrôlées. Prévenez les RH."
+        ),
+    },
+    Type.SETUP_NEEDS_REVIEW: {
+        "title": "Compte à compléter",
+        "body": (
+            "{employee_name} a pointé le {date} {missing}. "
+            "Complétez son équipe et son volume horaire."
+        ),
+    },
     Type.CORRECTION_SUBMITTED: {
         "title": "Nouvelle demande de correction",
         "body": "{employee_name} demande à corriger son pointage du {date}.",

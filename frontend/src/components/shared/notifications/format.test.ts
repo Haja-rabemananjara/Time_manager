@@ -39,6 +39,11 @@ describe("routeFor", () => {
     expect(routeFor("correction_decided")).toBe("/pointages");
   });
 
+  it("sends a clocking without team or contract to the right page", () => {
+    expect(routeFor("missing_setup")).toBe("/profil");
+    expect(routeFor("setup_needs_review")).toBe("/utilisateurs");
+  });
+
   it("has no page for a type it does not know", () => {
     expect(routeFor("brand_new")).toBeNull();
   });

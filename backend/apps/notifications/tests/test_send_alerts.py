@@ -8,8 +8,9 @@ from django.test import TestCase
 from apps.clocks.models import Clock
 from apps.notifications.models import Notification
 from apps.notifications.reminders import BUSINESS_TZ
-from apps.users.models import UserPreferences
-from apps.users.tests.factories import UserFactory
+from apps.teams.models import Team, TeamMembership
+from apps.users.models import UserPreferences, WorkContract
+from apps.users.tests.factories import ManagerFactory, UserFactory
 
 AT = "2026-12-16T18:00:00+01:00"
 
@@ -17,6 +18,11 @@ AT = "2026-12-16T18:00:00+01:00"
 class SendAlertsCommandTests(TestCase):
     def setUp(self):
         self.user = UserFactory()
+        # A team and a contract: otherwise the setup alert would be sent too.
+        joined = datetime.date(2026, 11, 16)
+        team = Team.objects.create(name="Support", manager=ManagerFactory())
+        TeamMembership.objects.create(team=team, user=self.user, joined_at=joined)
+        WorkContract.objects.create(user=self.user, start_date=joined, weekly_hours=35)
         Clock.objects.create(
             user=self.user,
             clock_in=datetime.datetime(2026, 12, 16, 8, 2, tzinfo=BUSINESS_TZ),

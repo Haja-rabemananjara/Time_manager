@@ -151,6 +151,19 @@ def managed_user_ids(manager_id) -> list:
     )
 
 
+def without_team(user_ids) -> set:
+    """Ids among `user_ids` that belong to no team today (a team manager has one)."""
+    in_a_team = set(
+        TeamMembership.objects.filter(user_id__in=user_ids, left_at__isnull=True).values_list(
+            "user_id", flat=True
+        )
+    )
+    managing = set(
+        Team.objects.filter(manager_id__in=user_ids).values_list("manager_id", flat=True)
+    )
+    return set(user_ids) - in_a_team - managing
+
+
 def find_team_by_name(name):
     """The team with this name, whatever the case, or None."""
     return Team.objects.filter(name__iexact=name).first()

@@ -28,6 +28,8 @@ class Notification(models.Model):
         ROLE_CHANGED = "role_changed", "Role changed"
         TEAM_CHANGED = "team_changed", "Team changed"
         FEEDBACK_RECEIVED = "feedback_received", "Feedback received"
+        MISSING_SETUP = "missing_setup", "Missing team or contract"
+        SETUP_NEEDS_REVIEW = "setup_needs_review", "Setup needs review"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
