@@ -1,0 +1,141 @@
+"""Anomalies of the last working day: clock-outs, late arrivals, long days."""
+
+import datetime
+
+import pytest
+from rest_framework.test import APIClient
+
+from apps.clocks.models import Clock
+from apps.clocks.selectors import LOCAL_TZ
+from apps.reports import anomalies
+from apps.reports.kpis import _today
+from apps.schedules.models import Schedule
+from apps.teams.models import Team, TeamMembership
+from apps.users.tests.factories import AdminFactory, ManagerFactory, UserFactory
+
+pytestmark = pytest.mark.django_db
+
+DAY = datetime.date(2026, 11, 3)
+
+
+@pytest.fixture(autouse=True)
+def fast_hasher(settings):
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
+def at(day, hour, minute=0):
+    return datetime.datetime.combine(day, datetime.time(hour, minute), tzinfo=LOCAL_TZ)
+
+
+def clock(user, start, end=None, status=Clock.Status.ACTIVE):
+    return Clock.objects.create(
+        user=user, work_mode="office", clock_in=start, clock_out=end, status=status
+    )
+
+
+def plan(user, day):
+    return Schedule.objects.create(
+        user=user,
+        created_by=user,
+        date=day,
+        planned_start=datetime.time(9),
+        planned_end=datetime.time(17),
+        work_mode="office",
+    )
+
+
+def kinds(user, now=None):
+    found = anomalies.build([user], DAY, now or at(DAY + datetime.timedelta(days=1), 12))
+    return [anomaly["kind"] for anomaly in found]
+
+
+@pytest.mark.parametrize(
+    ("today", "expected"),
+    [
+        (datetime.date(2026, 11, 4), datetime.date(2026, 11, 3)),
+        (datetime.date(2026, 11, 9), datetime.date(2026, 11, 6)),
+        (datetime.date(2026, 11, 8), datetime.date(2026, 11, 6)),
+    ],
+    ids=["a weekday", "a monday", "a sunday"],
+)
+def test_the_previous_workday_skips_the_weekend(today, expected):
+    assert anomalies.previous_workday(today) == expected
+
+
+def test_a_day_without_anomaly_gives_nothing():
+    user = UserFactory()
+    plan(user, DAY)
+    clock(user, at(DAY, 9), at(DAY, 17))
+    assert kinds(user) == []
+
+
+@pytest.mark.parametrize("status", [Clock.Status.INCOMPLETE, Clock.Status.ACTIVE])
+def test_a_clock_left_open_is_a_missing_clock_out(status):
+    user = UserFactory()
+    clock(user, at(DAY, 9), status=status)
+    assert kinds(user) == [anomalies.Kind.MISSING_CLOCK_OUT]
+
+
+def test_a_night_shift_still_running_is_not_an_anomaly():
+    user = UserFactory()
+    clock(user, at(DAY, 22))
+    assert kinds(user, now=at(DAY + datetime.timedelta(days=1), 2)) == []
+
+
+def test_an_arrival_after_the_tolerance_is_late():
+    user = UserFactory()
+    plan(user, DAY)
+    clock(user, at(DAY, 9, 11), at(DAY, 17))
+    assert kinds(user) == [anomalies.Kind.LATE_ARRIVAL]
+
+
+def test_an_arrival_within_the_tolerance_is_not_late():
+    user = UserFactory()
+    plan(user, DAY)
+    clock(user, at(DAY, 9, 10), at(DAY, 17))
+    assert kinds(user) == []
+
+
+def test_a_day_over_the_daily_limit_is_too_long():
+    user = UserFactory()
+    clock(user, at(DAY, 7), at(DAY, 18))
+    assert kinds(user) == [anomalies.Kind.LONG_DAY]
+
+
+def team_with_a_long_day():
+    manager, member = ManagerFactory(), UserFactory()
+    team = Team.objects.create(name="Support", manager=manager)
+    day = anomalies.previous_workday(_today())
+    TeamMembership.objects.create(team=team, user=member, joined_at=day)
+    clock(member, at(day, 7), at(day, 18))
+    return team, manager, member, day
+
+
+def get(team, user=None):
+    client = APIClient()
+    if user:
+        client.force_authenticate(user)
+    return client.get(f"/api/v1/reports/team/{team.id}/anomalies/")
+
+
+def test_the_manager_reads_the_anomalies_of_the_team():
+    team, manager, member, day = team_with_a_long_day()
+    response = get(team, manager)
+    assert response.status_code == 200
+    assert response.data["date"] == day.isoformat()
+    [anomaly] = response.data["anomalies"]
+    assert anomaly["kind"] == "long_day"
+    assert anomaly["user"]["id"] == str(member.id)
+    assert anomaly["detail"] == "11 h travaillées, limite 10 h."
+
+
+def test_an_admin_reads_any_team():
+    team, *_ = team_with_a_long_day()
+    assert get(team, AdminFactory()).status_code == 200
+
+
+def test_the_others_are_refused():
+    team, _, member, _ = team_with_a_long_day()
+    assert get(team).status_code == 401
+    assert get(team, member).status_code == 403
+    assert get(team, ManagerFactory()).status_code == 403
