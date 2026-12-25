@@ -257,6 +257,10 @@ ignore_imports =
     apps.reports.anomalies -> apps.system.models
     apps.reports.anomaly_views -> apps.teams.models
     apps.reports.anomaly_views -> apps.users.models
+    apps.reports.comparison -> apps.schedules.models
+    apps.reports.comparison -> apps.teams.models
+    apps.reports.comparison_views -> apps.teams.models
+    apps.reports.comparison_views -> apps.users.models
     apps.reports.compliance -> apps.clocks.models
     apps.reports.compliance -> apps.notifications.models
     apps.reports.compliance -> apps.users.models
