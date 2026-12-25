@@ -250,6 +250,15 @@ class UpdateTests(UserApiTestCase):
         response = self.client.put(detail(self.member), {})
         self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
 
+    def test_admin_cannot_change_own_role(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.patch(detail(self.admin), {"role": "employee"})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_team_leader_cannot_become_employee(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.patch(detail(self.manager), {"role": "employee"})
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 class DeactivateTests(UserApiTestCase):
     def test_manager_gets_403(self):

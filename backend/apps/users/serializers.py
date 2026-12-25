@@ -77,6 +77,16 @@ class UserUpdateSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {field: "Vous n'avez pas le droit de modifier ce champ."}
                 )
+        new_role = attrs.get("role", self.instance.role)
+        if new_role != self.instance.role:
+            if self.instance.pk == actor.pk:
+                raise serializers.ValidationError(
+                    {"role": "Vous ne pouvez pas modifier votre propre rôle."}
+                )
+            if new_role == User.Role.EMPLOYEE and self.instance.managed_teams.exists():
+                raise serializers.ValidationError(
+                    {"role": "Réassignez d'abord les équipes dirigées par cet utilisateur."}
+                )
         return attrs
 
 
