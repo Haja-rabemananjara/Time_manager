@@ -49,6 +49,11 @@ const UsersPage = lazy(() =>
 const AuditPage = lazy(() =>
   import("@/features/audit/AuditPage").then((m) => ({ default: m.AuditPage })),
 );
+const ClosingPage = lazy(() =>
+  import("@/features/corrections/ClosingPage").then((m) => ({
+    default: m.ClosingPage,
+  })),
+);
 const FeedbackPage = lazy(() =>
   import("@/features/feedback/FeedbackPage").then((m) => ({
     default: m.FeedbackPage,
@@ -145,6 +150,14 @@ function App() {
             element={
               <RequireAuth roles={["admin"]}>
                 <AuditPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/cloture"
+            element={
+              <RequireAuth roles={["admin"]}>
+                <ClosingPage />
               </RequireAuth>
             }
           />

@@ -1,6 +1,7 @@
 import {
   BarChart3Icon,
   Building2Icon,
+  CalendarCheckIcon,
   CalendarDaysIcon,
   ClockIcon,
   LayoutGridIcon,
@@ -61,6 +62,12 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Utilisateurs",
         icon: UsersIcon,
         to: "/utilisateurs",
+        roles: ["admin"],
+      },
+      {
+        label: "Avant clôture",
+        icon: CalendarCheckIcon,
+        to: "/cloture",
         roles: ["admin"],
       },
       {

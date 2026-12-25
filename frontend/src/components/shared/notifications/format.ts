@@ -30,6 +30,7 @@ const ROUTES: Record<string, string> = {
   missing_setup: "/profil",
   setup_needs_review: "/utilisateurs",
   correction_submitted: "/manager",
+  corrections_reminder: "/manager",
   correction_decided: "/pointages",
 };
 
