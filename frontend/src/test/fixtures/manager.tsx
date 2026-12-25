@@ -100,6 +100,9 @@ export function backend({
     }
     if (url.includes("/members/")) return json([]);
     if (url.startsWith("/v1/teams/")) return json(teams, teamsStatus);
+    if (url.endsWith("/anomalies/")) {
+      return json({ date: "2026-10-21", anomalies: [] });
+    }
     if (url.startsWith("/v1/reports/team/t1/")) {
       const today = url.includes("from=2026-10-22&to=2026-10-22");
       return json({
