@@ -10,6 +10,7 @@ class AuditLogSerializer(serializers.ModelSerializer):
 
     actor_name = serializers.SerializerMethodField()
     names = serializers.SerializerMethodField()
+    explanation = serializers.SerializerMethodField()
 
     class Meta:
         model = AuditLog
@@ -23,6 +24,7 @@ class AuditLogSerializer(serializers.ModelSerializer):
             "entity_id",
             "details",
             "names",
+            "explanation",
         ]
         read_only_fields = fields
 
@@ -42,6 +44,17 @@ class AuditLogSerializer(serializers.ModelSerializer):
         known = self.context.get("names", {})
         ids = [str(obj.entity_id), *(str(value) for value in obj.details.values())]
         return {key: known[key] for key in ids if key in known}
+
+    @extend_schema_field(
+        {
+            "type": "object",
+            "nullable": True,
+            "properties": {"reason": {"type": "string"}, "comment": {"type": "string"}},
+            "description": "Motif et commentaire d'une correction, sinon null.",
+        }
+    )
+    def get_explanation(self, obj) -> dict[str, str] | None:
+        return self.context.get("explanations", {}).get(str(obj.entity_id))
 
 
 class AuditLogQuerySerializer(serializers.Serializer):

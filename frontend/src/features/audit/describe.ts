@@ -1,6 +1,7 @@
 import { ROLE_LABELS, type Role } from "@/features/auth/jwt";
 
 import type { AuditEntry } from "./types";
+import { formatParis } from "./format";
 
 /** One line of the details panel: "Personne : Alan Turing". */
 export type DetailLine = { label: string; value: string };
@@ -67,9 +68,17 @@ function labelFor(entry: AuditEntry, key: string): string {
   }[entry.entity_type];
   if (fromTo && key === "from") return fromTo[0];
   if (fromTo && key === "to") return fromTo[1];
+  // A refused correction changed nothing: these times were only asked for.
+  const after = entry.details.decision === "rejected" ? "demandé" : "après";
+  if (key === "after_in") {
+    return after === "après" ? "Arrivée après" : "Arrivée demandée";
+  }
+  if (key === "after_out") return `Départ ${after}`;
   return (
     {
       user: "Personne",
+      before_in: "Arrivée avant",
+      before_out: "Départ avant",
       manager: "Manager",
       role: "Rôle",
       change: "Changement",
@@ -88,6 +97,11 @@ function labelFor(entry: AuditEntry, key: string): string {
 function valueFor(entry: AuditEntry, key: string, value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   switch (key) {
+    case "before_in":
+    case "before_out":
+    case "after_in":
+    case "after_out":
+      return formatParis(text(value));
     case "user":
     case "manager":
       return named(entry, value);
@@ -129,6 +143,10 @@ const KEY_ORDER = [
   "role",
   "change",
   "decision",
+  "before_in",
+  "before_out",
+  "after_in",
+  "after_out",
   "is_active",
   "fields",
   "format",

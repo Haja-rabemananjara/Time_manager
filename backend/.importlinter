@@ -103,6 +103,7 @@ allow_indirect_imports = True
 ignore_imports =
     apps.audit.tests.** -> apps.*.models
     apps.audit.selectors -> apps.teams.models
+    apps.audit.selectors -> apps.corrections.models
     apps.audit.selectors -> apps.users.models
 unmatched_ignore_imports_alerting = warn
 

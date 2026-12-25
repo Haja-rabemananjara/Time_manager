@@ -3,7 +3,7 @@ from typing import cast
 from drf_spectacular.utils import extend_schema
 from rest_framework.generics import ListAPIView
 
-from apps.audit.selectors import get_audit_logs, names_for
+from apps.audit.selectors import explanations_for, get_audit_logs, names_for
 from apps.audit.serializers import AuditLogQuerySerializer, AuditLogSerializer
 from core.pagination import StandardPagination
 from core.permissions import IsAdmin
@@ -39,7 +39,11 @@ class AuditLogListView(ListAPIView):
     def list(self, request, *args, **kwargs):
         page = self.paginate_queryset(self.filter_queryset(self.get_queryset()))
         lines = list(page or [])
-        context = {**self.get_serializer_context(), "names": names_for(lines)}
+        context = {
+            **self.get_serializer_context(),
+            "names": names_for(lines),
+            "explanations": explanations_for(lines),
+        }
         data = self.get_serializer_class()(lines, many=True, context=context).data
         return self.get_paginated_response(data)
 
