@@ -13,7 +13,8 @@ from rest_framework.test import APIClient
 
 from apps.authentication import microsoft
 from apps.authentication.models import Session
-from apps.users.tests.factories import ManagerFactory, UserFactory
+from apps.users.models import User
+from apps.users.tests.factories import AdminFactory, ManagerFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -79,6 +80,17 @@ def id_token(key=MICROSOFT_KEY, kid=KEY_ID, **claims):
 
 def sign_in(token):
     return APIClient().post(URL, {"id_token": token}, format="json")
+
+
+def role_in(response):
+    """The role carried by the access token, which the web app relies on."""
+    return jwt.decode(response.data["access"], options={"verify_signature": False})["role"]
+
+
+def client_for(user):
+    client = APIClient()
+    client.force_authenticate(user)
+    return client
 
 
 def test_a_known_account_gets_a_session(entra):
@@ -191,3 +203,58 @@ def test_sign_in_is_off_until_configured(settings):
     response = sign_in(id_token())
     assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
     assert response.data["error"]["code"] == "microsoft_login_disabled"
+
+
+# Role at the first Microsoft sign-in: employee by default, changed by an admin only.
+
+
+def test_an_account_registered_without_a_role_signs_in_as_employee():
+    payload = {"email": "lauren@primebank.com", "first_name": "Lauren", "last_name": "Martin"}
+    created = client_for(ManagerFactory()).post("/api/v1/users/", payload, format="json")
+    assert created.status_code == status.HTTP_201_CREATED
+
+    response = sign_in(id_token())
+
+    assert response.status_code == status.HTTP_200_OK
+    assert role_in(response) == "employee"
+    user = User.objects.get(email="lauren@primebank.com")
+    assert user.role == User.Role.EMPLOYEE
+    assert user.microsoft_id == "oid-lauren"
+
+
+def test_a_role_sent_by_microsoft_is_ignored():
+    user = UserFactory(email="lauren@primebank.com")
+
+    response = sign_in(id_token(role="admin", roles=["admin"]))
+
+    assert role_in(response) == "employee"
+    user.refresh_from_db()
+    assert user.role == User.Role.EMPLOYEE
+
+
+def test_the_role_given_by_an_admin_survives_the_next_sign_in():
+    user = UserFactory(email="lauren@primebank.com")
+    assert role_in(sign_in(id_token())) == "employee"
+
+    changed = client_for(AdminFactory()).patch(
+        f"/api/v1/users/{user.id}/", {"role": "manager"}, format="json"
+    )
+
+    assert changed.status_code == status.HTTP_200_OK
+    assert role_in(sign_in(id_token())) == "manager"
+
+
+def test_an_employee_signed_in_with_microsoft_cannot_change_their_role():
+    user = UserFactory(email="lauren@primebank.com")
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {sign_in(id_token()).data['access']}")
+
+    profile = client.patch(f"/api/v1/users/{user.id}/", {"role": "admin"}, format="json")
+    administration = client.patch(
+        f"/api/v1/admin/users/{user.id}/role", {"role": "admin"}, format="json"
+    )
+
+    assert profile.status_code == status.HTTP_400_BAD_REQUEST
+    assert administration.status_code == status.HTTP_403_FORBIDDEN
+    user.refresh_from_db()
+    assert user.role == User.Role.EMPLOYEE
