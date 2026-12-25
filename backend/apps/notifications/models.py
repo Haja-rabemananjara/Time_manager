@@ -24,6 +24,7 @@ class Notification(models.Model):
         REMOTE_DECIDED = "remote_decided", "Remote decided"
         CORRECTION_SUBMITTED = "correction_submitted", "Correction submitted"
         CORRECTION_DECIDED = "correction_decided", "Correction decided"
+        CORRECTIONS_REMINDER = "corrections_reminder", "Corrections reminder"
         COMPLIANCE_ALERT = "compliance_alert", "Compliance alert"
         ROLE_CHANGED = "role_changed", "Role changed"
         TEAM_CHANGED = "team_changed", "Team changed"

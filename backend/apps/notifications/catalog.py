@@ -65,6 +65,10 @@ MESSAGES = {
         "title": "Votre demande de correction a été traitée",
         "body": "Votre demande du {date} a été {decision}.",
     },
+    Type.CORRECTIONS_REMINDER: {
+        "title": "Corrections à valider avant la clôture",
+        "body": "{waiting} votre décision pour la période jusqu'au {until}.",
+    },
     Type.COMPLIANCE_ALERT: {
         "title": "Alerte de conformité",
         "body": "Dépassement détecté : {detail}.",
