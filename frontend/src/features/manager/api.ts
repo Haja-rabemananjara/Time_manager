@@ -134,3 +134,18 @@ export async function decideRemote({
   }
   return (await response.json()) as Schedule;
 }
+
+/** One line of GET /v1/reports/team/{id}/anomalies/. */
+export type Anomaly = {
+  kind: "missing_clock_out" | "late_arrival" | "long_day";
+  user: PlannedUser;
+  detail: string;
+};
+
+export type AnomaliesReport = {
+  date: string;
+  anomalies: Anomaly[];
+};
+
+export const getAnomalies = (teamId: string) =>
+  getJson<AnomaliesReport>(`/v1/reports/team/${teamId}/anomalies/`);

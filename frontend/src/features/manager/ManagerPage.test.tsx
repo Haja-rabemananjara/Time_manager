@@ -65,6 +65,18 @@ describe("ManagerPage", () => {
     );
   });
 
+  it("keeps the large panels closed until they are opened", async () => {
+    backend();
+    renderPage();
+
+    const title = await screen.findByRole("heading", { name: "Aujourd'hui" });
+    const panel = title.closest("details");
+    expect(panel).not.toHaveAttribute("open");
+
+    await userEvent.click(title);
+    expect(panel).toHaveAttribute("open");
+  });
+
   it("reloads every figure when the period changes", async () => {
     backend();
     renderPage();

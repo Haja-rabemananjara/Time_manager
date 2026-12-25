@@ -1,5 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CalendarPlusIcon, RefreshCwIcon, UsersRoundIcon } from "lucide-react";
+import {
+  CalendarPlusIcon,
+  ChevronDownIcon,
+  RefreshCwIcon,
+  UsersRoundIcon,
+} from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -33,6 +38,7 @@ import { DateRangeFilter } from "./components/DateRangeFilter";
 import { MemberHours } from "./components/MemberHours";
 import { PendingRequests } from "./components/PendingRequests";
 import { TodayTimeline } from "./components/TodayTimeline";
+import { YesterdayAnomalies } from "./components/YesterdayAnomalies";
 import {
   managerKeys,
   useAbsences,
@@ -102,28 +108,49 @@ function Panel({
   description,
   aside,
   className,
+  collapsible,
   children,
 }: {
   title: string;
   description?: string;
   aside?: ReactNode;
   className?: string;
+  /** Closed at first: the reader opens what they need. */
+  collapsible?: boolean;
   children: ReactNode;
 }) {
-  return (
-    <section
-      className={cn(
-        "rounded-xl border border-border bg-card p-5 shadow-soft sm:p-6",
-        className,
+  const card = "rounded-xl border border-border bg-card shadow-soft";
+  const heading = (
+    <div>
+      <h2 className="text-base font-semibold">{title}</h2>
+      {description && (
+        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       )}
-    >
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold">{title}</h2>
-          {description && (
-            <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-          )}
+    </div>
+  );
+
+  if (collapsible) {
+    return (
+      <details className={cn("group", card, className)}>
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl p-5 sm:p-6 [&::-webkit-details-marker]:hidden">
+          {heading}
+          <ChevronDownIcon
+            aria-hidden="true"
+            className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+          />
+        </summary>
+        <div className="px-5 pb-5 sm:px-6 sm:pb-6">
+          {aside && <div className="mb-4">{aside}</div>}
+          {children}
         </div>
+      </details>
+    );
+  }
+
+  return (
+    <section className={cn(card, "p-5 sm:p-6", className)}>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+        {heading}
         {aside}
       </div>
       {children}
@@ -372,6 +399,7 @@ function TeamDashboard() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Panel
+          collapsible
           title="Aujourd'hui"
           description="Planning prévu de l'équipe pour aujourd'hui."
         >
@@ -395,6 +423,7 @@ function TeamDashboard() {
           </Loaded>
         </Panel>
         <Panel
+          collapsible
           title="Demandes à valider"
           description="Jours de télétravail en attente de votre réponse."
         >
@@ -403,6 +432,10 @@ function TeamDashboard() {
           </Loaded>
         </Panel>
       </div>
+
+      <Panel title="Anomalies d'hier">
+        <YesterdayAnomalies teamId={team.id} />
+      </Panel>
 
       <Panel
         title="Pointages à corriger"
@@ -453,6 +486,7 @@ function TeamDashboard() {
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <Panel
+            collapsible
             title="Heures par collaborateur"
             description="Le trait vertical marque les heures dues au contrat."
             aside={
@@ -502,7 +536,7 @@ function TeamDashboard() {
               }
             </Loaded>
           </Panel>
-          <Panel title="Points d'attention">
+          <Panel collapsible title="Points d'attention">
             <Loaded queries={[alerts]}>
               {() => <AttentionList alerts={points} />}
             </Loaded>

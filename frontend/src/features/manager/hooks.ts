@@ -107,3 +107,10 @@ export function useDecideRemote() {
       queryClient.invalidateQueries({ queryKey: managerKeys.all }),
   });
 }
+
+/** Anomalies of the last working day. The server picks the day. */
+export const useAnomalies = (teamId: string) =>
+  useQuery({
+    queryKey: [...managerKeys.all, "anomalies", teamId],
+    queryFn: () => api.getAnomalies(teamId),
+  });
