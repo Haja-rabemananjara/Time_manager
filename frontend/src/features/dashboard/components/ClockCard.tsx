@@ -39,7 +39,7 @@ export function ClockCard({
   unavailable = false,
   onClockIn,
   onClockOut,
-}: ClockCardProps) {
+}: Readonly<ClockCardProps>) {
   const working = clockedInAt !== null;
   const elapsedMinutes =
     working && clockedInAt
@@ -55,13 +55,19 @@ export function ClockCard({
   const [workMode, setWorkMode] = useState<WorkMode>("office");
   const time = formatTime(now);
 
+  const handleClick = () => {
+    if (disabled) return;
+    if (working) onClockOut();
+    else onClockIn(workMode);
+  };
+
   const actionButton = (
     <Button
       size="lg"
       variant={working ? "destructive" : "default"}
-      disabled={disabled}
-      onClick={working ? onClockOut : () => onClockIn(workMode)}
-      className="w-full sm:w-auto"
+      aria-disabled={disabled}
+      onClick={handleClick}
+      className="w-full sm:w-auto aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
     >
       {pending ? (
         <Loader2Icon aria-hidden className="animate-spin" />
@@ -121,11 +127,7 @@ export function ClockCard({
 
           {disabled ? (
             <Tooltip>
-              <TooltipTrigger asChild>
-                <span tabIndex={0} className="inline-flex">
-                  {actionButton}
-                </span>
-              </TooltipTrigger>
+              <TooltipTrigger asChild>{actionButton}</TooltipTrigger>
               <TooltipContent>{tooltipMessage}</TooltipContent>
             </Tooltip>
           ) : (

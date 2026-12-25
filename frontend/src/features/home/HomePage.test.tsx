@@ -176,6 +176,6 @@ describe("HomePage", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Pointer mon arrivée" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
   });
 });
