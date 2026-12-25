@@ -8,11 +8,11 @@ export function fakeToken(
 ) {
   const encode = (value: object) =>
     btoa(
-      String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value))),
+      String.fromCodePoint(...new TextEncoder().encode(JSON.stringify(value))),
     )
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=+$/, "");
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replaceAll("=", "");
   const exp = Math.floor(Date.now() / 1000) + 300;
   return `${encode({ alg: "HS256" })}.${encode({ email, role, exp, ...claims })}.signature`;
 }
