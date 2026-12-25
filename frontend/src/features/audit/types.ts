@@ -10,6 +10,8 @@ export type AuditEntry = {
   details: Record<string, unknown>;
   /** Names of the people and teams the line mentions, by UUID. */
   names: Record<string, string>;
+  /** Why a correction was asked and decided; null or absent on other lines. */
+  explanation?: { reason: string; comment: string } | null;
 };
 
 export type AuditPage = {
@@ -71,6 +73,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   Report: "Rapport",
   Assistant: "Assistant IA",
   Clock: "Pointage",
+  CorrectionRequest: "Demande de correction",
 };
 
 export const actionLabel = (action: string) => ACTION_LABELS[action] ?? action;

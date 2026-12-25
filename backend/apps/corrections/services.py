@@ -98,6 +98,22 @@ def _assert_pending(req: CorrectionRequest) -> None:
         raise CorrectionConflict("Cette demande a déjà été traitée.")
 
 
+def _traced_values(req: CorrectionRequest) -> dict:
+    """Who is concerned and the times before and after, for the audit log.
+
+    The reason is free text: it stays on the request, never copied into a log
+    that cannot be erased.
+    """
+    original = req.original_clock
+    return {
+        "user": str(req.requester_id),
+        "before_in": original.clock_in.isoformat() if original else None,
+        "before_out": (original.clock_out.isoformat() if original and original.clock_out else None),
+        "after_in": req.proposed_clock_in.isoformat(),
+        "after_out": req.proposed_clock_out.isoformat(),
+    }
+
+
 @transaction.atomic
 def create_correction(*, requester, clock_in, clock_out, reason, original_clock_id=None):
     _validate_proposal(clock_in, clock_out)
@@ -150,6 +166,7 @@ def approve(*, correction_id, reviewer, comment="", work_mode=None):
             "decision": "approved",
             "original_clock": str(req.original_clock_id) if req.original_clock_id else None,
             "resulting_clock": str(new_clock.id),
+            **_traced_values(req),
         },
     )
     _tell_requester(req)
@@ -174,7 +191,7 @@ def reject(*, correction_id, reviewer, comment):
         action=AuditLog.Action.CORRECTION_DECIDED,
         entity_type="CorrectionRequest",
         entity_id=req.id,
-        details={"decision": "rejected"},
+        details={"decision": "rejected", **_traced_values(req)},
     )
     _tell_requester(req)
     return req
