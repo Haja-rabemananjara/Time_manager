@@ -1,16 +1,14 @@
 import {
   CheckCheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   EyeIcon,
   MessageSquareTextIcon,
-  RefreshCwIcon,
   RotateCcwIcon,
-  TriangleAlertIcon,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ErrorState } from "@/components/shared/ErrorState";
+import { PaginationBar } from "@/components/shared/PaginationBar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -199,22 +197,10 @@ export function FeedbackPage() {
         )}
 
         {query.isError && (
-          <div className="flex flex-col items-center px-6 py-14 text-center">
-            <span className="flex size-10 items-center justify-center rounded-full bg-danger-soft text-danger">
-              <TriangleAlertIcon className="size-5" aria-hidden />
-            </span>
-            <p className="mt-3 font-medium">
-              Les avis n'ont pas pu être chargés.
-            </p>
-            <Button
-              variant="outline"
-              className="mt-4"
-              onClick={() => void query.refetch()}
-            >
-              <RefreshCwIcon aria-hidden />
-              Réessayer
-            </Button>
-          </div>
+          <ErrorState
+            title="Les avis n'ont pas pu être chargés."
+            onRetry={() => void query.refetch()}
+          />
         )}
 
         {!query.isError && data && data.results.length === 0 && (
@@ -242,34 +228,13 @@ export function FeedbackPage() {
                 <FeedbackCard key={feedback.id} feedback={feedback} />
               ))}
             </div>
-            <nav
-              aria-label="Pagination"
-              className="flex items-center justify-between border-t border-border p-4 text-sm"
-            >
-              <p role="status" className="text-muted-foreground">
-                {data.count} avis · page {page} sur {pageCount}
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!data.previous}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  <ChevronLeftIcon aria-hidden />
-                  Précédent
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!data.next}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Suivant
-                  <ChevronRightIcon aria-hidden />
-                </Button>
-              </div>
-            </nav>
+            <PaginationBar
+              label={`${data.count} avis · page ${page} sur ${pageCount}`}
+              hasPrevious={Boolean(data.previous)}
+              hasNext={Boolean(data.next)}
+              onPrevious={() => setPage((value) => value - 1)}
+              onNext={() => setPage((value) => value + 1)}
+            />
           </>
         )}
       </section>

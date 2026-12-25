@@ -77,7 +77,7 @@ describe("ClockCard", () => {
       pending: true,
     });
     const button = screen.getByRole("button", { name: /pointer mon départ/i });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(button);
     expect(onClockOut).not.toHaveBeenCalled();
   });
@@ -94,7 +94,7 @@ describe("ClockCard", () => {
   it("indisponible : bouton désactivé même sans pointage en cours", () => {
     const { onClockIn } = setup({ clockedInAt: null, unavailable: true });
     const button = screen.getByRole("button", { name: /pointer mon arrivée/i });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(button);
     expect(onClockIn).not.toHaveBeenCalled();
   });
