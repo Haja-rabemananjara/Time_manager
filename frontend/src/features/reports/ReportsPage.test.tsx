@@ -333,6 +333,7 @@ describe("ReportsPage", () => {
       return respond(REPORT);
     });
     const createUrl = vi.fn(() => "blob:report");
+
     vi.stubGlobal("URL", {
       ...URL,
       createObjectURL: createUrl,
@@ -372,7 +373,18 @@ describe("ReportsPage", () => {
     expect(
       screen.queryByText("Le fichier n'a pas pu être téléchargé. Réessayez."),
     ).not.toBeInTheDocument();
-
+    // The team filter is a list, not one button per team.
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.scrollIntoView = () => {};
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Filtrer par équipe" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("option", { name: "Support" }),
+    );
+    expect(
+      screen.getByText("Support · réalisé et prévu par les contrats"),
+    ).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
 
