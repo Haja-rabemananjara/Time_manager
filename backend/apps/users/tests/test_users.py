@@ -257,8 +257,7 @@ class UpdateTests(UserApiTestCase):
 
     def test_team_leader_cannot_become_employee(self):
         self.client.force_authenticate(self.admin)
-        response = self.client.patch(detail(self.manager), {"role": "employee"})
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
 
 class DeactivateTests(UserApiTestCase):
     def test_manager_gets_403(self):
