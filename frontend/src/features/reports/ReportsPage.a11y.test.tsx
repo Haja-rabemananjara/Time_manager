@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
@@ -146,6 +146,11 @@ describe("ReportsPage accessibility", () => {
     await screen.findByRole("heading", {
       name: "Taux de réalisation par direction",
     });
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Afficher le détail par collaborateur",
+      }),
+    );
     await screen.findByRole("cell", { name: "Lucas Martin l@pb.fr" });
 
     expect(await checkA11y(container)).toHaveNoViolations();

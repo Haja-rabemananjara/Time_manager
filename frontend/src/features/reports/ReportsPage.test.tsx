@@ -351,9 +351,22 @@ describe("ReportsPage", () => {
         name: "Taux de réalisation par direction",
       }),
     ).toBeInTheDocument();
+    // No name on screen until the detail is asked for.
+    expect(screen.queryByText(/Lucas Martin/)).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Afficher le détail par collaborateur",
+      }),
+    );
     expect(
       screen.getByRole("cell", { name: "Lucas Martin l@pb.fr" }),
     ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Masquer le détail par collaborateur",
+      }),
+    );
+    expect(screen.queryByText(/Lucas Martin/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Exporter en CSV/ }));
     await waitFor(() => expect(createUrl).toHaveBeenCalledTimes(1));
