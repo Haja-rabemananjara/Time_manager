@@ -334,6 +334,11 @@ development, from the sidebar. Lines come newest first, in Paris time, and can
 be filtered by actor, action type and period; click a line to see its JSON
 payload. The API behind it is `GET /api/v1/audit`, documented in Swagger.
 
+## Clocking rules
+
+- One open clock per person: a second clock-in creates nothing and returns the open one (HTTP 200), so a double click or a retry is harmless. A partial unique index in the database enforces it.
+- Night shifts are not part of the company's organisation. If a clock still crosses midnight, reports split its hours by calendar day, while legal checks count them on the day it started.
+
 ## Clock corrections
 
 An employee can ask to correct one of their clocks, or to add a forgotten
