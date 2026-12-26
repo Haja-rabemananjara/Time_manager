@@ -1,4 +1,5 @@
 import {
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   DownloadIcon,
@@ -52,6 +53,7 @@ import { TeamComparisonPanel } from "./components/TeamComparisonPanel";
 import { POLE_LABELS } from "@/features/users/types";
 import { ReportPanel } from "./components/ReportPanel";
 import { ScrollBox } from "./components/ScrollBox";
+import { TeamTrendsPanel } from "./components/TeamTrendsPanel";
 import { TimeSplitChart } from "./components/TimeSplitChart";
 import { WeeklyHoursChart } from "./components/WeeklyHoursChart";
 import { kpiHints } from "./kpiConfig";
@@ -178,6 +180,10 @@ export function ReportsPage() {
     compareRange,
   );
   const [teamFilter, setTeamFilter] = useState(ALL);
+  // Closed at each visit: names only appear when someone asks for them.
+  const [showPeople, setShowPeople] = useState(false);
+  const trendTeam =
+    teams.find((team) => target === `team:${team.id}`) ?? teams[0];
   const breakdown = useTeamBreakdown(teams, from, to);
   const arrivals = useArrivals(
     from,
@@ -448,7 +454,21 @@ export function ReportsPage() {
 
       {teams.length > 0 && (
         <div className="mt-6 space-y-4">
+          <TeamTrendsPanel key={trendTeam.id} team={trendTeam} to={to} />
           <TeamComparisonPanel from={from} to={to} />
+          <div className="flex justify-end">
+            <TeamFilter
+              value={teamFilter}
+              onChange={setTeamFilter}
+              options={[
+                { value: ALL, label: "Toutes les équipes" },
+                ...teams.map((team) => ({
+                  value: team.id,
+                  label: team.name,
+                })),
+              ]}
+            />
+          </div>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <ReportPanel
               title="Heures réalisées par semaine"
@@ -489,7 +509,7 @@ export function ReportsPage() {
             </ReportPanel>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <ReportPanel
               title="Heures d'arrivée"
               description="Écart à l'heure prévue · par tranches de 5 min"
@@ -512,45 +532,52 @@ export function ReportsPage() {
                 {() => <AbsenceReasons reasons={sections?.reasons ?? []} />}
               </Pending>
             </ReportPanel>
-            <ReportPanel
-              title="Heures sup. par collaborateur"
-              description="Les plus concernés, au-delà du contrat"
-            >
-              <Pending state={breakdown.state} onRetry={breakdown.reload}>
-                {() => <OvertimeLeaders people={sections?.overtime ?? []} />}
-              </Pending>
-            </ReportPanel>
           </div>
 
-          <ReportPanel
-            title="Détail par collaborateur"
-            className="p-0 sm:p-0 [&>div:first-child]:px-5 [&>div:first-child]:pt-5 sm:[&>div:first-child]:px-6 sm:[&>div:first-child]:pt-6"
-            aside={
-              <TeamFilter
-                value={teamFilter}
-                onChange={setTeamFilter}
-                options={[
-                  { value: ALL, label: "Toutes les équipes" },
-                  ...teams.map((team) => ({
-                    value: team.id,
-                    label: team.name,
-                  })),
-                ]}
-              />
-            }
-          >
-            <div
-              className={cn(breakdown.state.status !== "ready" && "px-5 pb-5")}
+          <div className="print:hidden">
+            <Button
+              variant="outline"
+              aria-expanded={showPeople}
+              onClick={() => setShowPeople((open) => !open)}
             >
-              <Pending state={breakdown.state} onRetry={breakdown.reload}>
-                {() => (
-                  <ScrollBox label="Liste des collaborateurs">
-                    <CollaboratorTable rows={sections?.rows ?? []} />
-                  </ScrollBox>
-                )}
-              </Pending>
-            </div>
-          </ReportPanel>
+              <ChevronDownIcon
+                aria-hidden
+                className={cn(showPeople && "rotate-180")}
+              />
+              {showPeople
+                ? "Masquer le détail par collaborateur"
+                : "Afficher le détail par collaborateur"}
+            </Button>
+            <p className="mt-2 text-sm text-muted-foreground">
+              À ouvrir pour une vérification précise. Le suivi courant se fait
+              sur les tendances de l'équipe.
+            </p>
+          </div>
+
+          {showPeople && (
+            <>
+              <ReportPanel
+                title="Heures sup. par collaborateur"
+                description="Les plus concernés, au-delà du contrat"
+              >
+                <Pending state={breakdown.state} onRetry={breakdown.reload}>
+                  {() => <OvertimeLeaders people={sections?.overtime ?? []} />}
+                </Pending>
+              </ReportPanel>
+              <ReportPanel
+                title="Détail par collaborateur"
+                description={filterLabel}
+              >
+                <Pending state={breakdown.state} onRetry={breakdown.reload}>
+                  {() => (
+                    <ScrollBox label="Liste des collaborateurs">
+                      <CollaboratorTable rows={sections?.rows ?? []} />
+                    </ScrollBox>
+                  )}
+                </Pending>
+              </ReportPanel>
+            </>
+          )}
         </div>
       )}
     </div>

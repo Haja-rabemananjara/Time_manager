@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from apps.audit.models import AuditLog
 from apps.audit.services import record
-from apps.reports import alerts, compliance, exports, kpis, selectors
+from apps.reports import alerts, compliance, exports, kpis, selectors, trends
 from apps.reports.serializers import (
     AlertsReportSerializer,
     ArrivalsReportSerializer,
@@ -20,6 +20,7 @@ from apps.reports.serializers import (
     KpiHistorySerializer,
     ReportPeriodSerializer,
     TeamReportSerializer,
+    TeamTrendsSerializer,
 )
 from apps.schedules.selectors import can_read_period
 from apps.teams.models import Team
@@ -85,6 +86,27 @@ class TeamReportView(APIView):
         team_data = {"id": str(team.id), "name": team.name}
 
         return Response(TeamReportSerializer({"team": team_data, **report}).data)
+
+
+class TeamTrendsView(APIView):
+    permission_classes = [IsManager]
+
+    @extend_schema(
+        tags=["Reports"],
+        summary="Tendances d'une équipe, semaine par semaine",
+        description=(
+            "Moyennes de l'équipe, jamais de donnée par personne. Seules les semaines "
+            "terminées sont rendues, et celles où trop peu de personnes ont pointé sont "
+            "masquées. Admin : toute équipe. Manager : ses équipes (403 sinon)."
+        ),
+        parameters=PERIOD_PARAMETERS,
+        responses={200: TeamTrendsSerializer, 400: None, 403: None, 404: None},
+    )
+    def get(self, request, team_id):
+        team = get_object_or_404(Team, pk=team_id)
+        if request.user.role != User.Role.ADMIN and team.manager_id != request.user.id:
+            raise PermissionDenied("Vous ne gérez pas cette équipe.")
+        return Response(TeamTrendsSerializer(trends.team_trends(team, *_period(request))).data)
 
 
 TARGET_PARAMETERS = [

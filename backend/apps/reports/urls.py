@@ -10,6 +10,7 @@ from apps.reports.views import (
     GlobalReportView,
     KpiHistoryView,
     TeamReportView,
+    TeamTrendsView,
 )
 
 urlpatterns = [
@@ -19,6 +20,9 @@ urlpatterns = [
         "reports/team/<uuid:team_id>/anomalies/",
         TeamAnomaliesView.as_view(),
         name="report-team-anomalies",
+    ),
+    path(
+        "reports/team/<uuid:team_id>/trends/", TeamTrendsView.as_view(), name="report-team-trends"
     ),
     path("reports/global/", GlobalReportView.as_view(), name="report-global"),
     path("reports/teams-comparison/", TeamComparisonView.as_view(), name="report-team-comparison"),
