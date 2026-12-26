@@ -48,8 +48,10 @@ import { CollaboratorTable } from "./components/CollaboratorTable";
 import { OvertimeLeaders } from "./components/OvertimeLeaders";
 import { SitePresenceHeatmap } from "./components/SitePresenceHeatmap";
 import { TeamCompletionChart } from "./components/TeamCompletionChart";
+import { TeamComparisonPanel } from "./components/TeamComparisonPanel";
 import { POLE_LABELS } from "@/features/users/types";
 import { ReportPanel } from "./components/ReportPanel";
+import { ScrollBox } from "./components/ScrollBox";
 import { TimeSplitChart } from "./components/TimeSplitChart";
 import { WeeklyHoursChart } from "./components/WeeklyHoursChart";
 import { kpiHints } from "./kpiConfig";
@@ -81,8 +83,8 @@ const PRINT_STYLE = `@media print {
   #report-print { position: absolute; inset: 0 auto auto 0; width: 100%; }
 }`;
 
-/** Single-choice chips to filter the team sections. */
-function TeamChips({
+/** Single-choice list to filter the team sections. */
+function TeamFilter({
   value,
   options,
   onChange,
@@ -92,24 +94,22 @@ function TeamChips({
   onChange: (value: string) => void;
 }) {
   return (
-    <div
-      role="group"
-      aria-label="Filtrer par équipe"
-      className="flex flex-wrap gap-2 print:hidden"
-    >
-      {options.map((option) => (
-        <Button
-          key={option.value}
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-          className="rounded-full aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-background"
-        >
-          {option.label}
-        </Button>
-      ))}
+    <div className="w-full sm:w-60 print:hidden">
+      <Label htmlFor="report-team-filter" className="sr-only">
+        Filtrer par équipe
+      </Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id="report-team-filter" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
@@ -315,7 +315,7 @@ export function ReportsPage() {
         </div>
       </header>
 
-      <div className="sticky top-16 z-20 mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-soft print:hidden">
+      <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-soft print:hidden">
         {teams.length > 0 && (
           <div className="w-full sm:w-60">
             <Label htmlFor="report-target" className="sr-only">
@@ -448,6 +448,7 @@ export function ReportsPage() {
 
       {teams.length > 0 && (
         <div className="mt-6 space-y-4">
+          <TeamComparisonPanel from={from} to={to} />
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <ReportPanel
               title="Heures réalisées par semaine"
@@ -525,7 +526,7 @@ export function ReportsPage() {
             title="Détail par collaborateur"
             className="p-0 sm:p-0 [&>div:first-child]:px-5 [&>div:first-child]:pt-5 sm:[&>div:first-child]:px-6 sm:[&>div:first-child]:pt-6"
             aside={
-              <TeamChips
+              <TeamFilter
                 value={teamFilter}
                 onChange={setTeamFilter}
                 options={[
@@ -542,7 +543,11 @@ export function ReportsPage() {
               className={cn(breakdown.state.status !== "ready" && "px-5 pb-5")}
             >
               <Pending state={breakdown.state} onRetry={breakdown.reload}>
-                {() => <CollaboratorTable rows={sections?.rows ?? []} />}
+                {() => (
+                  <ScrollBox label="Liste des collaborateurs">
+                    <CollaboratorTable rows={sections?.rows ?? []} />
+                  </ScrollBox>
+                )}
               </Pending>
             </div>
           </ReportPanel>
