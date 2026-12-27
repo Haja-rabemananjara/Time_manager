@@ -95,15 +95,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label htmlFor="password">Mot de passe</Label>
-          <a
-            href="/mot-de-passe-oublie"
-            className="rounded-sm text-xs font-medium text-primary transition-colors duration-150 hover:text-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            Mot de passe oublié ?
-          </a>
-        </div>
+        <Label htmlFor="password">Mot de passe</Label>
         <div className="relative">
           <LockKeyholeIcon className={iconClass} aria-hidden />
           <Input

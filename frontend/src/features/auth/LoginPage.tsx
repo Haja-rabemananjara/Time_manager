@@ -45,7 +45,8 @@ export function LoginPage({
           <LoginForm onSuccess={onLoggedIn} />
 
           <p className="mt-8 text-center text-xs text-muted-foreground lg:mt-10">
-            Un problème d'accès ? Contactez le support informatique.
+            Mot de passe oublié ou problème d'accès ? Contactez le support
+            informatique.
           </p>
         </div>
       </main>
