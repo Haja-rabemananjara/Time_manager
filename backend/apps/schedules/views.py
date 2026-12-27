@@ -157,6 +157,8 @@ class ScheduleViewSet(_PlanningViewSet):
         """An employee can create their own remote work request."""
         if self.action == "create":
             return [IsAuthenticated()]
+        if self.action == "remote":
+            return [IsManager()]
         return super().get_permissions()
 
     def apply_filters(self, slots, filters):
@@ -209,7 +211,7 @@ class ScheduleViewSet(_PlanningViewSet):
         request=RemoteDecisionSerializer,
         responses={200: ScheduleSerializer, 400: None, 403: None, 404: None},
     )
-    @action(detail=True, methods=["patch"], permission_classes=[IsManager])
+    @action(detail=True, methods=["patch"])
     def remote(self, request, pk=None):
         schedule = self.get_object()
         self._check_can_plan(schedule.user)
