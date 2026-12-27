@@ -101,7 +101,7 @@ export function ClockCard({
             />
             {working
               ? `En service depuis ${formatTime(clockedInAt)} · ${formatMinutes(elapsedMinutes)}`
-              : "Vous n'avez pas encore pointé aujourd'hui"}
+              : "Aucun pointage en cours"}
           </p>
         </div>
 
