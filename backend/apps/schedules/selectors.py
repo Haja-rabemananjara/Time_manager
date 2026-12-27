@@ -32,9 +32,15 @@ def active_members(team_id):
 
 
 def can_plan(actor, user):
-    """True if actor can create or modify user's time slots."""
+    """True if actor can create or modify user's time slots.
+
+    A manager may be a member of their own team: they still never plan
+    their own days, nor record their own absences. Only an admin does.
+    """
     if actor.role == User.Role.ADMIN:
         return True
+    if actor.pk == user.pk:
+        return False
     return team_members_of(actor).filter(pk=user.pk).exists()
 
 
