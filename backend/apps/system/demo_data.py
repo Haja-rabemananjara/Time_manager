@@ -18,7 +18,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.absences.models import Absence
+from apps.absences.models import Absence, LeaveRequest
 from apps.audit.models import AuditLog
 from apps.audit.services import record_many
 from apps.clocks.models import Clock
@@ -199,6 +199,7 @@ def reset():
     CorrectionRequest.objects.filter(Q(requester__in=users) | Q(reviewer__in=users)).delete()
     Clock.objects.filter(user__in=users, replaces__isnull=False).delete()
     Clock.objects.filter(user__in=users).delete()
+    LeaveRequest.objects.filter(Q(requester__in=users) | Q(reviewer__in=users)).delete()
     Absence.objects.filter(Q(user__in=users) | Q(created_by__in=users)).delete()
     Schedule.objects.filter(Q(user__in=users) | Q(created_by__in=users)).delete()
     ScheduleTemplate.objects.filter(Q(user__in=users) | Q(created_by__in=users)).delete()
