@@ -5,7 +5,7 @@ import {
   SearchIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,8 +67,10 @@ export default function TeamsListPage({
   const { data: teams = [], isLoading, isError, refetch } = useTeams();
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const linked = useSearchParams()[0].get("equipe");
+  const [selectedId, setSelectedId] = useState<string | null>(linked);
+  // Null until the person turns a page: the list opens on the selected team's.
+  const [page, setPage] = useState<number | null>(null);
   const isAdmin = getCurrentUser()?.role === "admin";
 
   const emptyTeams = teams.filter((team) => team.member_count === 0);
@@ -86,7 +88,9 @@ export default function TeamsListPage({
   }, [teams, tab, query]);
 
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount - 1);
+  const position = visible.findIndex((team) => team.id === selectedId);
+  const ownPage = Math.floor(Math.max(position, 0) / PAGE_SIZE);
+  const currentPage = Math.min(page ?? ownPage, pageCount - 1);
   const rows = visible.slice(
     currentPage * PAGE_SIZE,
     (currentPage + 1) * PAGE_SIZE,

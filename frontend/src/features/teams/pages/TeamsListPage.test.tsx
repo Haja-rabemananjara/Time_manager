@@ -105,7 +105,11 @@ function backend() {
   });
 }
 
-function renderPage(role: Role, setup: () => void = backend) {
+function renderPage(
+  role: Role,
+  setup: () => void = backend,
+  path = "/equipes",
+) {
   sessionStorage.setItem("tm.access", fakeToken(role));
   setup();
   const client = new QueryClient({
@@ -113,7 +117,7 @@ function renderPage(role: Role, setup: () => void = backend) {
   });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <TeamsListPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -182,6 +186,33 @@ describe("TeamsListPage", () => {
     expect(
       await within(panel).findByText("Aucun membre pour le moment."),
     ).toBeInTheDocument();
+  });
+
+  it("opens on the team named in the address, on its page of the list", async () => {
+    const many = Array.from({ length: 20 }, (_, index) =>
+      team(`n${index}`, `Agence ${index}`, 0),
+    );
+    const setup = () =>
+      mockedFetch.mockImplementation(async (path) =>
+        String(path).startsWith("/v1/teams/?")
+          ? json(page(many))
+          : json(String(path).includes("/members/") ? [] : page([])),
+      );
+    renderPage("admin", setup, "/equipes?equipe=n17");
+
+    expect(
+      await screen.findByRole("complementary", { name: "Équipe Agence 17" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Agence 17/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText("2 / 2")).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Page précédente" }),
+    );
+    expect(screen.getByText("1 / 2")).toBeInTheDocument();
   });
 
   it("filters the teams by name", async () => {
