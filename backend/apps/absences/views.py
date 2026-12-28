@@ -1,4 +1,5 @@
 from drf_spectacular.utils import extend_schema, extend_schema_view
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
@@ -137,6 +138,8 @@ class AbsenceViewSet(viewsets.ModelViewSet):
         self._check_can_plan(absence.user)
         services.delete_absence(absence=absence, actor=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 @extend_schema_view(
     list=extend_schema(
         tags=["Demandes de congé"],
