@@ -33,9 +33,7 @@ function setup(props: Partial<ComponentProps<typeof ClockCard>> = {}) {
 describe("ClockCard", () => {
   it("hors-service : message de rappel + clic arrivée (mode office par défaut)", () => {
     const { onClockIn } = setup();
-    expect(
-      screen.getByText("Vous n'avez pas encore pointé aujourd'hui"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Aucun pointage en cours")).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("button", { name: /pointer mon arrivée/i }),

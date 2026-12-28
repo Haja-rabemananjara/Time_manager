@@ -12,7 +12,10 @@ Type = Notification.Type
 MESSAGES = {
     Type.ACCOUNT_CREATED: {
         "title": "Bienvenue sur PrimeBank",
-        "body": "Votre compte a été créé. Connectez-vous pour définir votre mot de passe.",
+        "body": (
+            "Votre compte a été créé. Connectez-vous avec votre compte Microsoft, "
+            "ou avec le mot de passe qui vous a été communiqué."
+        ),
     },
     Type.CLOCK_IN_REMINDER: {
         "title": "Pensez à pointer votre arrivée",

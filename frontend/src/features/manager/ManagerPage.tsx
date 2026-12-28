@@ -425,7 +425,7 @@ function TeamDashboard() {
         <Panel
           collapsible
           title="Demandes à valider"
-          description="Jours de télétravail en attente de votre réponse."
+          description="Jours de télétravail en attente. Une fois donnée, votre réponse ne peut plus être changée."
         >
           <Loaded queries={[today, pending]}>
             {() => <PendingRequests requests={requests} />}

@@ -172,7 +172,7 @@ describe("HomePage", () => {
     serve(/clocks\/me\/current/);
     renderPage();
     expect(
-      await screen.findByText("Vous n'avez pas encore pointé aujourd'hui"),
+      await screen.findByText("Aucun pointage en cours"),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Pointer mon arrivée" }),

@@ -169,7 +169,7 @@ export function NotificationsSection({
           <PushToggle />
           <Toggle
             title="Recevoir aussi par e-mail"
-            hint="Décisions de télétravail, alertes de conformité, changements de rôle ou d'équipe. Elles restent toujours visibles dans l'application."
+            hint="Demandes et décisions (télétravail, corrections), alertes de conformité, changements de rôle. Elles restent toujours visibles dans l'application."
             checked={preferences.channel_email}
             onChange={(channel_email) => change({ channel_email })}
           />
