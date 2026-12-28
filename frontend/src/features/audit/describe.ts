@@ -174,15 +174,36 @@ export function describeDetails(entry: AuditEntry): DetailLine[] {
     }));
 }
 
+/** The target when it still has a name, else the person the line concerns. */
+function targetId(entry: AuditEntry): string | null {
+  const ids = [entry.entity_id, entry.details?.user];
+  const known = ids.find((id) => id && entry.names[String(id)]);
+  return known ? String(known) : null;
+}
+
 /**
  * Who or what the line is about: the target by name ("Équipe démo 03"), else
  * the person it concerns (the owner of an absence or a planning slot), else null.
  */
 export function targetName(entry: AuditEntry): string | null {
-  const ids = [entry.entity_id, entry.details?.user];
-  for (const id of ids) {
-    const name = id ? entry.names[String(id)] : undefined;
-    if (name) return name;
+  const id = targetId(entry);
+  return id ? entry.names[id] : null;
+}
+
+/**
+ * Page that shows the target, or null when there is nothing left to open.
+ * The address carries the identifier only, never a name or an e-mail.
+ */
+export function targetPath(entry: AuditEntry): string | null {
+  const id = targetId(entry);
+  if (!id) return null;
+  const scope = entry.details?.scope;
+  const isOwner = id !== entry.entity_id;
+  if (isOwner || entry.entity_type === "User" || scope === "user") {
+    return `/utilisateurs?compte=${id}`;
+  }
+  if (entry.entity_type === "Team" || scope === "team") {
+    return `/equipes?equipe=${id}`;
   }
   return null;
 }
