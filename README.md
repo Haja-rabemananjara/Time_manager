@@ -71,6 +71,7 @@ Employees clock in/out and track their hours. Managers supervise teams through K
 | gitleaks                            | Secret detection across the full git history                |
 | commitlint / pre-commit             | Commit message and formatting enforcement before push       |
 | Mailjet                             | Production SMTP provider (free tier: 6 000 mails/month)     |
+| SonarQube Cloud                     | Bugs, security, duplication: [report and decisions](docs/QUALITY.md) |
 
 ---
 
