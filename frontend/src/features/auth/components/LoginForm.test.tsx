@@ -191,5 +191,6 @@ describe("LoginForm", () => {
     expect(
       screen.queryByRole("button", { name: /Continuer avec Microsoft/ }),
     ).not.toBeInTheDocument();
+    expect(screen.queryByText("ou avec votre e-mail")).not.toBeInTheDocument();
   });
 });
