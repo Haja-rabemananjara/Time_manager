@@ -342,6 +342,16 @@ payload. The API behind it is `GET /api/v1/audit`, documented in Swagger.
 - One open clock per person: a second clock-in creates nothing and returns the open one (HTTP 200), so a double click or a retry is harmless. A partial unique index in the database enforces it.
 - Night shifts are not part of the company's organisation. If a clock still crosses midnight, reports split its hours by calendar day, while legal checks count them on the day it started.
 
+## Monthly statement of hours
+
+« Mes pointages » offers a PDF of any finished month among the last twelve:
+hours worked and due, gap to the contract, absences, then every day of the
+month. A manager or an admin finds the one of a team member in « Rapports »,
+with the detail per person. It uses the same figures as the reports, hides
+health and family reasons from managers, and is not a payslip: the application
+holds no pay. Reading someone else's statement is recorded in the audit log.
+The API is `/api/v1/reports/timesheet/?month=2026-11&user=<id>`.
+
 ## Clock corrections
 
 An employee can ask to correct one of their clocks, or to add a forgotten
