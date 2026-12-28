@@ -1,27 +1,26 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const source = readFileSync(resolve("public/service-worker.js"), "utf8");
+const FILE = "/public/service-worker.js";
 
 type Handler = (event: unknown) => void;
 
 /** Runs the real file with a fake worker scope, and returns its handlers. */
-function start(windows: unknown[]) {
+async function start(windows: unknown[]) {
   const handlers: Record<string, Handler> = {};
   const clients = {
     claim: vi.fn(),
     matchAll: vi.fn().mockResolvedValue(windows),
     openWindow: vi.fn(),
   };
-  const self = {
+  vi.stubGlobal("self", {
     clients,
     skipWaiting: vi.fn(),
     addEventListener: (type: string, handler: Handler) => {
       handlers[type] = handler;
     },
-  };
-  new Function("self", source)(self);
+  });
+  vi.resetModules();
+  await import(/* @vite-ignore */ FILE);
   return { handlers, clients };
 }
 
@@ -39,9 +38,10 @@ async function click(handler: Handler, url?: string) {
 describe("service worker, click on a notification", () => {
   const open = { focus: vi.fn(), postMessage: vi.fn(), navigate: vi.fn() };
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.unstubAllGlobals());
 
   it("asks the open window to change page, without reloading it", async () => {
-    const { handlers, clients } = start([open]);
+    const { handlers, clients } = await start([open]);
     await click(handlers.notificationclick, "/planning");
 
     expect(open.postMessage).toHaveBeenCalledWith({
@@ -54,7 +54,7 @@ describe("service worker, click on a notification", () => {
   });
 
   it("opens a window when the app is closed", async () => {
-    const { handlers, clients } = start([]);
+    const { handlers, clients } = await start([]);
     await click(handlers.notificationclick);
     expect(clients.openWindow).toHaveBeenCalledWith("/accueil");
   });
