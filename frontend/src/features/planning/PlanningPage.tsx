@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { MyLeaves } from "@/features/leaves/MyLeaves";
 import { useManagedTeams } from "@/features/manager/hooks";
 import {
   Popover,
@@ -748,6 +749,8 @@ export function PlanningPage() {
         )}
       </div>
 
+      {!showTeam && asksForOwnDays && <MyLeaves />}
+      
       <SlotDialog
         target={target}
         people={people}
