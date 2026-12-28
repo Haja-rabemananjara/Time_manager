@@ -1,52 +1,52 @@
-# Conservation et anonymisation des données
+# Data retention and anonymization
 
-> **Durées à valider par le DPO ou un juriste avant la mise en production.**
-> Ce tableau décrit ce que fait l'application. Ce n'est pas un avis juridique.
+> **Retention periods must be approved by the DPO or a lawyer before going to production.**
+> This table describes what the application does. It is not legal advice.
 
-## Le départ d'un salarié
+## When an employee leaves
 
-1. **Tout de suite**, à la désactivation ou à la suppression du compte : accès
-   coupé, appareils déconnectés, téléphone, photo et fond d'écran effacés.
-2. **Pendant la durée de conservation** (5 ans par défaut) : le nom reste lié
-   aux heures. L'employeur doit pouvoir les présenter en cas de contrôle ou de
-   litige.
-3. **Ensuite**, la nuit : le compte est anonymisé. C'est définitif.
+1. **Immediately**, when the account is deactivated or deleted: access is
+   cut off, devices are logged out, phone number, photo and wallpaper are erased.
+2. **During the retention period** (5 years by default): the name stays linked
+   to the hours. The employer must be able to show them during an inspection or
+   a dispute.
+3. **Afterwards**, at night: the account is anonymized. This cannot be undone.
 
-## Données par données
+## Data by data
 
-| Donnée | Après anonymisation | Pourquoi |
+| Data | After anonymization | Why |
 | --- | --- | --- |
-| Nom, e-mail, identifiant Microsoft | Effacés | Identifient la personne |
-| Pointages, contrats, plannings | Gardés sans nom | Statistiques et totaux d'équipe |
-| Adresse IP et justification d'un pointage | Effacées | Identifient ou racontent la vie privée |
-| Motif et commentaire d'une correction | Effacés | Texte libre |
-| Arrêt maladie, congé familial | Deviennent « Autre » | Santé et vie familiale |
-| Avis envoyés | Gardés sans auteur | Parlent de l'application |
-| Notifications, appareils | Supprimés | Plus d'utilité |
-| Journal d'audit | Gardé | Ne contient que des identifiants, jamais de nom |
+| Name, email, Microsoft identifier | Erased | They identify the person |
+| Clocks, contracts, schedules | Kept without a name | Statistics and team totals |
+| IP address and clock justification | Erased | They identify the person or reveal private life |
+| Reason and comment of a correction | Erased | Free text |
+| Sick leave, family leave | Become "Other" | Health and family life |
+| Feedback sent | Kept without an author | It is about the application |
+| Notifications, devices | Deleted | No longer useful |
+| Audit log | Kept | Contains only identifiers, never names |
 
-Les notifications de tout le monde sont supprimées après la même durée : celles
-des managers citent des noms.
+Everyone's notifications are deleted after the same period: managers'
+notifications mention names.
 
-## Durée
+## Retention period
 
-Réglage `anonymize_after_years` : 5 ans par défaut, entre 1 et 5 ans. La base
-de données refuse une autre valeur.
+Setting `anonymize_after_years`: 5 years by default, between 1 and 5 years. The
+database rejects any other value.
 
-| Repère | Durée | Source |
+| Reference | Period | Source |
 | --- | --- | --- |
-| Décompte du temps de travail, à tenir à disposition de l'inspection | 1 an | Code du travail, art. D3171-16 |
-| Forfait en jours | 3 ans | Code du travail, art. D3171-16 |
-| Suivi du temps de travail et motifs d'absence, après le départ | 5 ans au plus | [CNIL](https://www.cnil.fr/fr/lacces-aux-locaux-et-le-controle-des-horaires-sur-le-lieu-de-travail) |
+| Working time records, kept available for the labour inspectorate | 1 year | French Labour Code, art. D3171-16 |
+| Annual days-based working arrangement | 3 years | French Labour Code, art. D3171-16 |
+| Working time tracking and absence reasons, after departure | 5 years at most | [CNIL](https://www.cnil.fr/fr/lacces-aux-locaux-et-le-controle-des-horaires-sur-le-lieu-de-travail) |
 
-## Questions pour le DPO
+## Questions for the DPO
 
-- La durée de 5 ans convient-elle, ou faut-il la réduire ?
-- Les motifs d'absence doivent-ils disparaître plus tôt que le nom ?
-- Les sauvegardes de la base suivent-elles la même durée ?
-- Un litige en cours doit-il suspendre l'anonymisation d'un compte ?
+- Is 5 years suitable, or should it be shorter?
+- Should absence reasons disappear earlier than the name?
+- Do database backups follow the same period?
+- Should an ongoing dispute suspend the anonymization of an account?
 
-## Vérifier sans rien modifier
+## Check without changing anything
 
 ```bash
 docker compose exec backend python manage.py anonymize_expired_users --dry-run

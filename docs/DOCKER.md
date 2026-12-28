@@ -1,41 +1,41 @@
-# Images Docker de Time Manager
+# Time Manager Docker images
 
-Issue #23 : Dockerfiles multi-stage du backend et du frontend.
+Issue #23: multi-stage Dockerfiles for the backend and the frontend.
 
-## Ce que contient chaque image
+## What each image contains
 
-| Image | Étapes | Image finale | Utilisateur |
+| Image | Stages | Final image | User |
 |---|---|---|---|
-| `backend/Dockerfile` | `builder` → `dev` → `runner` | Python 3.12 slim + venv + code, servie par Gunicorn sur le port 8000 | `10001`, non-root |
-| `frontend/Dockerfile` | `deps` → `dev` → `builder` → `runner` | Nginx non-root + `dist/` uniquement, port 8080 | `nginx`, non-root |
+| `backend/Dockerfile` | `builder` → `dev` → `runner` | Python 3.12 slim + venv + code, served by Gunicorn on port 8000 | `10001`, non-root |
+| `frontend/Dockerfile` | `deps` → `dev` → `builder` → `runner` | Non-root Nginx + `dist/` only, port 8080 | `nginx`, non-root |
 
-Sans `--target`, Docker construit la dernière étape, `runner` : c'est l'image de production, utilisée par la CI et la release. L'étape `dev` sert au `docker-compose.yml` de développement.
+Without `--target`, Docker builds the last stage, `runner`: this is the production image, used by the CI and the release. The `dev` stage is used by the development `docker-compose.yml`.
 
-## Pourquoi ces choix
+## Why these choices
 
-- **Multi-stage** : les outils de build (pip cache, Node, node_modules) restent dans les étapes intermédiaires. L'image finale du frontend ne contient même pas Node, seulement les fichiers statiques et Nginx.
-- **Dépendances copiées avant le code** : la couche `pip install` / `npm ci` reste en cache tant que `requirements/` ou `package-lock.json` ne changent pas. Modifier une ligne de code ne réinstalle rien.
-- **Cache de build** (`--mount=type=cache`) : les téléchargements pip et npm sont réutilisés entre deux builds, sans grossir l'image.
-- **Non-root partout** : le backend tourne sous l'UID 10001, sans shell. Le code appartient à root : un attaquant qui prendrait la main sur l'application ne pourrait pas le modifier. Le frontend utilise la variante officielle `nginx-unprivileged`.
-- **Healthchecks intégrés** : `docker compose up --wait` et la CI savent quand chaque service est vraiment prêt.
-- **`.dockerignore`** : ni `.env`, ni `.git`, ni `node_modules`, ni tests dans les images. Plus petit, plus rapide, et aucun secret copié par erreur.
+- **Multi-stage**: build tools (pip cache, Node, node_modules) stay in the intermediate stages. The final frontend image does not even contain Node, only the static files and Nginx.
+- **Dependencies copied before the code**: the `pip install` / `npm ci` layer stays cached as long as `requirements/` or `package-lock.json` do not change. Editing a line of code reinstalls nothing.
+- **Build cache** (`--mount=type=cache`): pip and npm downloads are reused between two builds, without making the image bigger.
+- **Non-root everywhere**: the backend runs as UID 10001, without a shell. The code belongs to root: an attacker who took control of the application could not modify it. The frontend uses the official `nginx-unprivileged` variant.
+- **Built-in healthchecks**: `docker compose up --wait` and the CI know when each service is really ready.
+- **`.dockerignore`**: no `.env`, no `.git`, no `node_modules`, no tests in the images. Smaller, faster, and no secret copied by mistake.
 
 ## Configuration
 
-L'image lit les mêmes variables que `.env.example` : `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS` et `POSTGRES_*`. Elles sont fournies à l'exécution (`env_file`), jamais copiées dans l'image.
+The image reads the same variables as `.env.example`: `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS` and `POSTGRES_*`. They are provided at runtime (`env_file`), never copied into the image.
 
-- `POSTGRES_HOST` vaut `localhost` dans le `.env` de développement (Django lancé sur le poste). Dans Docker, la base est le service `db` : le compose doit forcer `POSTGRES_HOST=db`.
-- `DJANGO_ALLOWED_HOSTS` doit contenir `127.0.0.1`, sinon le healthcheck reçoit une erreur 400 et le conteneur passe `unhealthy`.
-- Les fichiers statiques (admin Django, Swagger) sont générés au build par `collectstatic` dans `STATIC_ROOT` et servis par Gunicorn grâce à WhiteNoise. Pas besoin de volume partagé avec Nginx.
+- `POSTGRES_HOST` is `localhost` in the development `.env` (Django running on the workstation). In Docker, the database is the `db` service: the compose file must force `POSTGRES_HOST=db`.
+- `DJANGO_ALLOWED_HOSTS` must contain `127.0.0.1`, otherwise the healthcheck gets a 400 error and the container becomes `unhealthy`.
+- Static files (Django admin, Swagger) are generated at build time by `collectstatic` into `STATIC_ROOT` and served by Gunicorn thanks to WhiteNoise. No volume shared with Nginx is needed.
 
-## Utilisation dans Docker Compose
+## Use in Docker Compose
 
 ```yaml
-# docker-compose.yml (développement)
+# docker-compose.yml (development)
 services:
   backend:
     build: { context: ./backend, target: dev }
-    volumes: ["./backend:/app"]          # rechargement à chaud
+    volumes: ["./backend:/app"]          # hot reload
   frontend:
     build: { context: ./frontend, target: dev }
     volumes: ["./frontend:/app", "/app/node_modules"]
@@ -43,7 +43,7 @@ services:
 # docker-compose.prod.yml (production)
 services:
   backend:
-    build: { context: ./backend }        # étape runner par défaut
+    build: { context: ./backend }        # runner stage by default
     env_file: .env.prod
     restart: unless-stopped
   frontend:
@@ -55,41 +55,41 @@ services:
     restart: unless-stopped
 ```
 
-Le reverse proxy pointe vers `backend:8000` pour `/api` et `frontend:8080` pour `/`.
+The reverse proxy points to `backend:8000` for `/api` and `frontend:8080` for `/`.
 
-## Tester en local
+## Testing locally
 
 ```bash
-# 1. Construire les images de production
+# 1. Build the production images
 docker build -t tm-backend ./backend
 docker build -t tm-frontend ./frontend
 
-# 2. Vérifier la taille et l'utilisateur (non-root attendu)
+# 2. Check the size and the user (non-root expected)
 docker images | grep tm-
-docker run --rm tm-backend id          # attendu : uid=10001
-docker run --rm tm-frontend id         # attendu : uid=101(nginx)
+docker run --rm tm-backend id          # expected: uid=10001
+docker run --rm tm-frontend id
 
-# 3. Frontend : sonde de santé
+# 3. Frontend
 docker run --rm -d -p 8080:8080 --name tm-front tm-frontend
-curl -i http://localhost:8080/healthz  # attendu : 200 ok
+curl -i http://localhost:8080/healthz  # expected: 200 ok
 docker stop tm-front
 
-# 4. Backend avec la base du compose
+# 4. Backend
 docker compose up -d db
 net=$(docker network ls --filter name=_default --format "{{.Name}}")
 docker run --rm --network $net --env-file .env -e POSTGRES_HOST=db tm-backend python manage.py migrate
 docker run -d --name tm-back --network $net -p 8000:8000 --env-file .env -e POSTGRES_HOST=db tm-backend
 sleep 35
-curl -i http://localhost:8000/api/v1/health                 # attendu : 200
-curl -I http://localhost:8000/static/admin/css/base.css     # attendu : 200 (WhiteNoise)
-docker ps                                                   # attendu : tm-back (healthy)
+curl -i http://localhost:8000/api/v1/health
+curl -I http://localhost:8000/static/admin/css/base.css
+docker ps
 docker rm -f tm-back && docker compose down
 
-# 5. Scanner les vulnérabilités, comme la CI
+# 5. Vulnerability scan
 trivy image --severity HIGH,CRITICAL --ignore-unfixed tm-backend
 trivy image --severity HIGH,CRITICAL --ignore-unfixed tm-frontend
 ```
 
-## Versions des images de base
+## Base image versions
 
-Elles sont fixées par `ARG` en tête de chaque Dockerfile (`PYTHON_VERSION`, `NODE_VERSION`, `NGINX_IMAGE`). Dependabot proposera les mises à jour chaque semaine.
+They are pinned by `ARG` at the top of each Dockerfile (`PYTHON_VERSION`, `NODE_VERSION`, `NGINX_IMAGE`). Dependabot will suggest updates every week.

@@ -1,55 +1,55 @@
-# Matrice des rôles
+# Role matrix
 
-Les droits sont vérifiés par l'API, à chaque requête. L'interface masque les
-boutons inutiles, mais ce n'est jamais elle qui protège.
+Permissions are checked by the API, on every request. The interface hides
+useless buttons, but it never provides the protection.
 
-La version exécutable de ce tableau est `backend/tests/test_permissions_matrix.py` :
-chaque route y est appelée avec chaque rôle. Une route ajoutée sans sa ligne fait
-échouer la CI.
+The executable version of this table is `backend/tests/test_permissions_matrix.py`:
+every route is called with every role. A route added without its row makes the
+CI fail.
 
-## Qui peut faire quoi
+## Who can do what
 
-« Son équipe » : les membres actuels des équipes que le manager dirige.
+"Their team": the current members of the teams the manager leads.
 
-| Domaine | Employé | Manager | Administrateur |
+| Area | Employee | Manager | Administrator |
 | --- | --- | --- | --- |
-| Son compte, ses pointages, ses notifications, ses appareils | Oui | Oui | Oui |
-| Voir un utilisateur | Lui-même | Lui-même et son équipe | Tous |
-| Créer un utilisateur | Non | Employé seulement | Tous les rôles |
-| Modifier un utilisateur | Lui-même | Son équipe, sauf rôle et activation | Tous |
-| Désactiver un compte, importer un CSV | Non | Non | Oui |
-| Changer un rôle | Non | Non | Oui, sauf le sien |
-| Voir les contrats | Les siens | Les siens et son équipe | Tous |
-| Créer un contrat | Non | Non | Oui |
-| Voir une équipe | Les siennes | Celles qu'il dirige | Toutes |
-| Créer ou supprimer une équipe, changer son manager | Non | Non | Oui |
-| Renommer une équipe, gérer ses membres | Non | Celles qu'il dirige | Toutes |
-| Planning, semaine type et absences : voir | Les siens | Les siens et son équipe | Tous |
-| Planning, semaine type et absences : modifier | Non | Son équipe, jamais les siens | Tous |
-| Demander un jour de télétravail | Pour lui-même | Pour lui-même | Non concerné |
-| Valider un télétravail | Non | Son équipe, jamais le sien | Oui |
-| Demander une correction de pointage | Pour lui-même | Pour lui-même | Pour lui-même |
-| Décider d'une correction | Non | Son équipe, jamais la sienne | Toutes, sauf la sienne |
-| Rapports et KPI | Les siens | Les siens et son équipe | Tous |
-| Comparaison d'équipes, exports, assistant | Non | Son équipe | Tous |
-| Envoyer un avis | Oui | Oui | Oui |
-| Lire les avis, journal d'audit | Non | Non | Oui |
+| Their own account, clocks, notifications, devices | Yes | Yes | Yes |
+| View a user | Themselves | Themselves and their team | Everyone |
+| Create a user | No | Employees only | Every role |
+| Edit a user | Themselves | Their team, except role and activation | Everyone |
+| Deactivate an account, import a CSV | No | No | Yes |
+| Change a role | No | No | Yes, except their own |
+| View contracts | Their own | Their own and their team's | All |
+| Create a contract | No | No | Yes |
+| View a team | Their own | The ones they lead | All |
+| Create or delete a team, change its manager | No | No | Yes |
+| Rename a team, manage its members | No | The ones they lead | All |
+| Schedule, weekly template and absences: view | Their own | Their own and their team's | All |
+| Schedule, weekly template and absences: edit | No | Their team, never their own | All |
+| Request a remote work day | For themselves | For themselves | Not applicable |
+| Approve remote work | No | Their team, never their own | Yes |
+| Request a clock correction | For themselves | For themselves | For themselves |
+| Decide on a correction | No | Their team, never their own | All, except their own |
+| Reports and KPIs | Their own | Their own and their team's | All |
+| Team comparison, exports, assistant | No | Their team | All |
+| Send feedback | Yes | Yes | Yes |
+| Read feedback, audit log | No | No | Yes |
 
-## Réponses de l'API
+## API responses
 
-| Code | Sens |
+| Code | Meaning |
 | --- | --- |
-| 401 | Personne n'est connecté |
-| 403 | Connecté, mais ce rôle n'a pas ce droit |
-| 404 | L'objet n'est pas visible pour cette personne : on ne confirme pas qu'il existe |
+| 401 | Nobody is logged in |
+| 403 | Logged in, but this role does not have this permission |
+| 404 | The object is not visible to this person: we do not confirm that it exists |
 
-## Routes publiques
+## Public routes
 
-Connexion (e-mail, Microsoft), renouvellement du jeton, état de santé et
-documentation de l'API. Toutes les autres demandent un compte.
+Login (email, Microsoft), token refresh, health check and API
+documentation. Every other route requires an account.
 
-## Ajouter une route
+## Adding a route
 
-1. Choisir la permission dans la vue (`IsManager`, `IsAdmin` ou `IsAuthenticated`).
-2. Limiter les objets visibles dans `get_queryset`.
-3. Ajouter une ligne dans `MATRIX`, avec la réponse attendue pour chaque rôle.
+1. Choose the permission in the view (`IsManager`, `IsAdmin` or `IsAuthenticated`).
+2. Limit the visible objects in `get_queryset`.
+3. Add a row to `MATRIX`, with the expected response for each role.
