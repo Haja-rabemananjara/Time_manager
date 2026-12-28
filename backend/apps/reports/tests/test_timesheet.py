@@ -103,6 +103,12 @@ class TestFigures:
         assert (sheet["total_hours"], sheet["worked_days"], sheet["absence_days"]) == (8.0, 1, 2)
         assert line(sheet, 12)["note"] == "Congés payés"
 
+    def test_the_gap_is_the_printed_subtraction(self):
+        # 141h28 minus 140h00: the reports round it to 1.5 h, a reader expects 1h28.
+        assert timesheet._clock(timesheet._gap(141.47, 140.0), signed=True) == "+1h28"
+        assert timesheet._clock(timesheet._gap(143.19, 147.0), signed=True) == "-3h49"
+        assert timesheet._gap(148.77, None) is None
+
     def test_a_departure_never_clocked_is_flagged_and_counts_nothing(self, people):
         member = people["member"]
         clock(member, 5, 9, None, status=Clock.Status.INCOMPLETE)
