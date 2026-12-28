@@ -264,6 +264,9 @@ docker compose exec scheduler python manage.py send_alerts --at 2026-12-16T18:00
 
 After changing the scheduler, recreate it on the server: `up -d` does it.
 
+What is kept after a departure, for how long, and what anonymization erases:
+[docs/RGPD.md](docs/RGPD.md). Durations are to be confirmed by the DPO.
+
 ### Emails
 
 Development emails are captured by MailHog — nothing leaves the machine.

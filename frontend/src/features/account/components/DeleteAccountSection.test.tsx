@@ -29,12 +29,13 @@ async function openDialog() {
 describe("DeleteAccountSection", () => {
   afterEach(() => vi.resetAllMocks());
 
-  it("warns in the dialog that the deletion cannot be undone", async () => {
+  it("warns in the dialog about what is erased and what is kept", async () => {
     await openDialog();
     const note = screen.getByRole("note");
     expect(note).toHaveTextContent("Cette action est définitive");
+    expect(note).toHaveTextContent("Vous ne pourrez pas annuler vous-même.");
     expect(note).toHaveTextContent(
-      "Personne ne pourra annuler la suppression.",
+      "Votre nom et vos heures restent 5 ans au maximum",
     );
   });
 

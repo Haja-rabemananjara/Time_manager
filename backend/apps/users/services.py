@@ -13,6 +13,7 @@ from apps.notifications.services import notify
 from apps.system.models import SystemSettings
 from apps.teams.services import end_memberships
 from apps.users.models import User, UserPreferences
+from apps.users.retention import erase_traces
 from apps.users.wallpaper import clean_wallpaper
 
 
@@ -44,7 +45,6 @@ def create_user(*, actor, password=None, **fields):
     return user
 
 
-@transaction.atomic
 def _erase_wallpaper_image(user):
     """A deactivated or anonymized account keeps no imported picture."""
     preferences = UserPreferences.objects.filter(user=user).first()
@@ -56,6 +56,7 @@ def _erase_wallpaper_image(user):
     preferences.save(update_fields=["wallpaper_image", "wallpaper", "updated_at"])
 
 
+@transaction.atomic
 def set_user_active(*, user, actor, is_active, deleted=False):
     """Activates or deactivates an account.
 
@@ -154,7 +155,7 @@ def anonymize_user(*, user, actor=None):
     user.deleted_at = timezone.now()
     user.set_unusable_password()
     user.save()
-    user.push_subscriptions.all().delete()
+    erase_traces(user)
     record(
         actor=actor,
         action=AuditLog.Action.USER_ANONYMIZED,
@@ -164,19 +165,28 @@ def anonymize_user(*, user, actor=None):
     return user
 
 
-def anonymize_expired_users(*, now=None):
-    now = now or timezone.now()
+def retention_cutoff(now=None):
+    """Nothing that names a former employee is kept from before this moment."""
     years = SystemSettings.load().anonymize_after_years
-    cutoff = now - timedelta(days=365 * years)
-    expired = User.objects.filter(
+    return (now or timezone.now()) - timedelta(days=365 * years)
+
+
+def expired_accounts(*, now=None):
+    """Accounts closed for longer than the retention period, not anonymized yet."""
+    return User.objects.filter(
         is_active=False,
         deleted_at__isnull=True,
-        deactivated_at__lte=cutoff,
+        deactivated_at__lte=retention_cutoff(now),
     )
+
+
+def anonymize_expired_users(*, now=None):
     count = 0
-    for user in expired:
+    for user in expired_accounts(now=now):
         anonymize_user(user=user)
         count += 1
+    # Managers' notifications name people: they go after the same delay.
+    Notification.objects.filter(created_at__lt=retention_cutoff(now)).delete()
     return count
 
 

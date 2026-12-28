@@ -22,7 +22,7 @@ type DeleteAccountSectionProps = { email: string };
 /**
  * Account deletion with a double confirmation: open the dialog, then type
  * the account e-mail (issue #45). The API deactivates the account at once;
- * personal data is anonymised later.
+ * the name stays with the hours for the legal period (docs/RGPD.md).
  */
 export function DeleteAccountSection({ email }: DeleteAccountSectionProps) {
   const navigate = useNavigate();
@@ -54,8 +54,9 @@ export function DeleteAccountSection({ email }: DeleteAccountSectionProps) {
     <section className="rounded-xl border border-danger/30 bg-card p-6 shadow-soft">
       <h2 className="text-base font-semibold">Supprimer mon compte</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Votre accès est coupé immédiatement. Vos données personnelles sont
-        ensuite anonymisées, vos heures restent comptabilisées sans votre nom.
+        Votre accès est coupé immédiatement. Votre nom et vos heures sont gardés
+        5 ans au maximum, pour répondre aux obligations légales de l'employeur,
+        puis votre compte est anonymisé.
       </p>
       <Button
         variant="outline"
@@ -74,8 +75,9 @@ export function DeleteAccountSection({ email }: DeleteAccountSectionProps) {
             </DialogDescription>
           </DialogHeader>
           <Notice tone="danger" title="Cette action est définitive">
-            Votre accès est coupé tout de suite et vos données personnelles sont
-            anonymisées. Personne ne pourra annuler la suppression.
+            Votre accès est coupé tout de suite, votre téléphone et votre photo
+            sont effacés. Vous ne pourrez pas annuler vous-même. Votre nom et
+            vos heures restent 5 ans au maximum, puis sont anonymisés.
           </Notice>
           <div className="space-y-2">
             <Label htmlFor="delete-confirm-email">{email}</Label>
