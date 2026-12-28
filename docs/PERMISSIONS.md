@@ -28,6 +28,8 @@ CI fail.
 | Schedule, weekly template and absences: edit | No | Their team, never their own | All |
 | Request a remote work day | For themselves | For themselves | Not applicable |
 | Approve remote work | No | Their team, never their own | Yes |
+| Request a leave, withdraw it while pending | For themselves | For themselves | For themselves |
+| Decide on a leave request | No | Their team, never their own | All, except their own |
 | Request a clock correction | For themselves | For themselves | For themselves |
 | Decide on a correction | No | Their team, never their own | All, except their own |
 | Reports and KPIs | Their own | Their own and their team's | All |

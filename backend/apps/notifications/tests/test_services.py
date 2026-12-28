@@ -29,6 +29,8 @@ PAYLOADS = {
     "role_changed": {"role": "manager"},
     "team_changed": {"team_name": "Support"},
     "remote_requested": {"employee_name": "Alice Martin", "date": "2026-01-05"},
+    "leave_requested": {"employee_name": "Alice Martin", "period": "le 05/01/2026"},
+    "leave_decided": {"period": "le 05/01/2026", "decision": "approved"},
     "remote_decided": {"date": "2026-01-05", "decision": "approved"},
     "feedback_received": {"category": "Idée", "author_name": "Ana L", "excerpt": "Un export"},
 }

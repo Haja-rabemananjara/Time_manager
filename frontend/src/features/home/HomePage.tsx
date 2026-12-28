@@ -17,6 +17,7 @@ import { RecentHistory } from "@/features/dashboard/components/RecentHistory";
 import { StatTile } from "@/features/dashboard/components/StatTile";
 import { WeekHoursChart } from "@/features/dashboard/components/WeekHoursChart";
 import { formatMinutes } from "@/features/dashboard/format";
+import { AdminLeaves } from "@/features/leaves/AdminLeaves";
 import { formatDay, isoWeek, minutesOfDay, today as dayOf } from "@/lib/day";
 import { useClock, type OpenClock } from "../dashboard/hooks/use-clock";
 import { punchMessage } from "../dashboard/punch";
@@ -145,6 +146,8 @@ export function HomePage() {
           onClockOut={() => punch(clockOut())}
         />
       )}
+
+      <AdminLeaves />
 
       <AdminCorrections />
 

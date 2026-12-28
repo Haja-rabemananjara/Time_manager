@@ -8,7 +8,7 @@ from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.absences.models import Absence
+from apps.absences.models import Absence, LeaveRequest
 from apps.authentication.models import Session
 from apps.clocks.models import Clock
 from apps.corrections.models import CorrectionRequest
@@ -53,6 +53,16 @@ def former():
     WorkContract.objects.create(user=user, weekly_hours=35, start_date=DAY)
     for kind in ("sick", "paid_leave"):
         Absence.objects.create(user=user, created_by=admin, type=kind, start_date=DAY, end_date=DAY)
+    LeaveRequest.objects.create(
+        requester=user,
+        reviewer=admin,
+        type="family",
+        start_date=DAY,
+        end_date=DAY,
+        status="rejected",
+        decided_at=start,
+        decision_comment="Courage Karim",
+    )
     Schedule.objects.create(
         user=user,
         created_by=admin,
@@ -85,6 +95,8 @@ def test_nothing_kept_says_who_it_was_or_why(former):
     assert (correction.reason, correction.decision_comment) == ("", "")
     # The sick leave loses its reason, the paid leave has nothing to hide.
     assert set(former.absences.values_list("type", flat=True)) == {"other", "paid_leave"}
+    leave = former.leave_requests.get()
+    assert (leave.type, leave.decision_comment) == ("other", "")
     assert former.schedules.get().type == "leave"
     assert Feedback.objects.get().author is None
     assert not former.sessions.exists()

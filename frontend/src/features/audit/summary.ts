@@ -80,6 +80,8 @@ export function summarize(entry: AuditEntry): string {
         ] ?? "changé";
       return `${who} a ${verb} une absence de ${person}${period}.`;
     }
+    case "leave_decided":
+      return `${who} a ${d.decision === "approved" ? "accepté" : "refusé"} la demande de congé de ${person}${period}.`;
     case "schedule_changed":
     case "remote_decided": {
       const verb = {

@@ -24,7 +24,7 @@ from django.urls import get_resolver, resolve
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.absences.models import Absence
+from apps.absences.models import Absence, LeaveRequest
 from apps.assistant import agent
 from apps.authentication.models import Session
 from apps.corrections.models import CorrectionRequest
@@ -71,6 +71,7 @@ ABSENCE = {
     "start_date": "{later}",
     "end_date": "{later}",
 }
+LEAVE = {"type": "paid_leave", "start_date": "{later}", "end_date": "{later}"}
 CONTRACT = {"user_id": "{target}", "weekly_hours": "35", "start_date": "{later}"}
 CORRECTION = {
     "proposed_clock_in": "{yesterday}T08:00:00Z",
@@ -155,6 +156,14 @@ MATRIX = [
     ("GET", "absences/{absence}/", None, 401, 404, 404, 200, 200),
     ("PATCH", "absences/{absence}/", {"type": "rtt"}, 401, 403, 404, 200, 200),
     ("DELETE", "absences/{absence}/", None, 401, 403, 404, 204, 204),
+    # Leave requests
+    ("GET", "leave-requests/", None, 401, 200, 200, 200, 200),
+    ("GET", "leave-requests/?scope=team", None, 401, 403, 200, 200, 200),
+    ("POST", "leave-requests/", LEAVE, 401, 201, 201, 201, 201),
+    ("GET", "leave-requests/{leave}/", None, 401, 404, 404, 200, 200),
+    ("POST", "leave-requests/{leave}/approve/", None, 401, 403, 404, 200, 200),
+    ("POST", "leave-requests/{leave}/reject/", {"comment": "Non"}, 401, 403, 404, 200, 200),
+    ("DELETE", "leave-requests/{leave}/", None, 401, 404, 404, 403, 403),  # only one's own
     # Reports: one's own hours, then someone else's, then a team's
     ("GET", "reports/employee/{target}/" + PERIOD, None, 401, 403, 403, 200, 200),
     ("GET", "reports/team/{team}/" + PERIOD, None, 401, 403, 403, 200, 200),
@@ -257,6 +266,12 @@ def world():
         ),
         absence=Absence.objects.create(
             type=Absence.Type.PAID_LEAVE, start_date=tomorrow, end_date=tomorrow, **planned
+        ),
+        leave=LeaveRequest.objects.create(
+            requester=target,
+            type=Absence.Type.RTT,
+            start_date=today + datetime.timedelta(days=20),
+            end_date=today + datetime.timedelta(days=21),
         ),
         correction=CorrectionRequest.objects.create(
             requester=target,
@@ -365,6 +380,18 @@ class TestNobodyDecidesForThemself:
         response = client_for(getattr(himself, role)).post(
             f"/api/v1/corrections/{himself.correction.pk}/{decision}/",
             {"work_mode": "office", "comment": "OK"},
+            format="json",
+        )
+        assert response.status_code == 403
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("role", ["manager", "admin"])
+    @pytest.mark.parametrize("decision", ["approve", "reject"])
+    def test_nobody_decides_their_own_leave(self, himself, role, decision):
+        LeaveRequest.objects.filter(pk=himself.leave.pk).update(requester=getattr(himself, role))
+        response = client_for(getattr(himself, role)).post(
+            f"/api/v1/leave-requests/{himself.leave.pk}/{decision}/",
+            {"comment": "OK"},
             format="json",
         )
         assert response.status_code == 403

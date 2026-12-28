@@ -83,6 +83,7 @@ export type Routes = {
   teams?: unknown;
   teamsStatus?: number;
   decision?: { status: number; body: unknown };
+  leaves?: unknown[];
 };
 
 /** Answers every call the manager page makes. */
@@ -92,6 +93,7 @@ export function backend({
   ]),
   teamsStatus = 200,
   decision = { status: 200, body: {} },
+  leaves = [],
 }: Routes = {}) {
   mockedFetch.mockImplementation(async (input, init) => {
     const url = String(input);
@@ -158,6 +160,7 @@ export function backend({
     }
     if (url.startsWith("/v1/absences/")) return json(page([]));
     if (url.startsWith("/v1/corrections/")) return json(page([]));
+    if (url.startsWith("/v1/leave-requests/")) return json(page(leaves));
     if (url.startsWith("/v1/contracts/")) {
       return json(
         page(

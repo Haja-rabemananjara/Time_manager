@@ -15,6 +15,7 @@ ALLOWED_DETAILS = {
     "WorkContract": {"user", "weekly_hours", "start_date"},
     "Team": {"manager", "from", "to", "user", "change", "fields"},
     "Absence": {"user", "change", "start_date", "end_date"},
+    "LeaveRequest": {"user", "decision", "start_date", "end_date"},
     "Schedule": {"user", "change"},
     "ScheduleTemplate": {"user", "change"},
     "CorrectionRequest": {

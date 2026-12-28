@@ -13,6 +13,8 @@ def erase_traces(user):
 
     absence = user.absences.model
     user.absences.filter(type__in=absence.SENSITIVE_TYPES).update(type=absence.Type.OTHER)
+    user.leave_requests.update(decision_comment="")
+    user.leave_requests.filter(type__in=absence.SENSITIVE_TYPES).update(type=absence.Type.OTHER)
     slot = user.schedules.model
     user.schedules.filter(type=slot.Type.SICK).update(type=slot.Type.LEAVE)
 

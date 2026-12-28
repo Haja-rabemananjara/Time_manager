@@ -93,6 +93,25 @@ describe("summarize", () => {
     ],
     [
       {
+        action: "leave_decided",
+        details: {
+          user: ALAN,
+          decision: "approved",
+          start_date: "2026-12-08",
+          end_date: "2026-12-09",
+        },
+      },
+      "Lauren Ambassa a accepté la demande de congé de Alan Turing, du 08/12/2026 au 09/12/2026.",
+    ],
+    [
+      {
+        action: "leave_decided",
+        details: { user: ALAN, decision: "rejected" },
+      },
+      "Lauren Ambassa a refusé la demande de congé de Alan Turing.",
+    ],
+    [
+      {
         action: "absence_changed",
         details: {
           user: ALAN,
