@@ -119,7 +119,7 @@ describe("PlanningPage", () => {
     sessionStorage.clear();
   });
 
-    it.each([
+  it.each([
     ["employee", true],
     ["manager", true],
     ["admin", false],

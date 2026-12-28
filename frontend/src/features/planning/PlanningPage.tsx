@@ -750,7 +750,7 @@ export function PlanningPage() {
       </div>
 
       {!showTeam && asksForOwnDays && <MyLeaves />}
-      
+
       <SlotDialog
         target={target}
         people={people}

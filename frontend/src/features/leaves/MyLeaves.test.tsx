@@ -170,9 +170,7 @@ describe("MyLeaves", () => {
         "Votre demande de congé a été retirée.",
       ),
     );
-    expect(writes()).toEqual([
-      ["DELETE", "/v1/leave-requests/l1/", undefined],
-    ]);
+    expect(writes()).toEqual([["DELETE", "/v1/leave-requests/l1/", undefined]]);
   });
 
   it("says when the manager has just decided", async () => {

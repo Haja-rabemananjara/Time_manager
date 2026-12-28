@@ -443,7 +443,7 @@ function TeamDashboard() {
           </Loaded>
         </Panel>
       </div>
-      
+
       <Panel
         title="Demandes de congé"
         description="Une fois acceptées, elles deviennent des absences dans le planning."

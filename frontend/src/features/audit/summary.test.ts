@@ -91,7 +91,7 @@ describe("summarize", () => {
       },
       "Lauren Ambassa a retiré Alan Turing de l'équipe Support.",
     ],
-        [
+    [
       {
         action: "leave_decided",
         details: {

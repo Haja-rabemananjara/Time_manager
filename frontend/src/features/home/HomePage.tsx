@@ -148,7 +148,7 @@ export function HomePage() {
       )}
 
       <AdminLeaves />
-      
+
       <AdminCorrections />
 
       {data.failed ? (

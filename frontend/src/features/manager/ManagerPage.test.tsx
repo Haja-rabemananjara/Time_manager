@@ -77,7 +77,7 @@ describe("ManagerPage", () => {
       screen.getAllByRole("button", { name: /^Accepter le congé/ }),
     ).toHaveLength(2);
   });
-  
+
   it("keeps the large panels closed until they are opened", async () => {
     backend();
     renderPage();
