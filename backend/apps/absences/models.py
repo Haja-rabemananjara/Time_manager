@@ -48,6 +48,7 @@ class Absence(models.Model):
     def __str__(self):
         return f"{self.user} - {self.type} du {self.start_date} au {self.end_date}"
 
+
 class LeaveRequest(models.Model):
     """What an employee asks for. Once approved, it becomes an Absence."""
 

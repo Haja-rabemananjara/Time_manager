@@ -72,6 +72,7 @@ def delete_absence(*, absence, actor):
     _audit(actor=actor, absence=absence, change="deleted")
     absence.delete()
 
+
 class LeaveConflict(APIException):
     status_code = 409
     default_detail = "Cette demande a déjà été traitée."

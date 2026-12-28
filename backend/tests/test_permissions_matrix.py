@@ -156,7 +156,7 @@ MATRIX = [
     ("GET", "absences/{absence}/", None, 401, 404, 404, 200, 200),
     ("PATCH", "absences/{absence}/", {"type": "rtt"}, 401, 403, 404, 200, 200),
     ("DELETE", "absences/{absence}/", None, 401, 403, 404, 204, 204),
-        # Leave requests
+    # Leave requests
     ("GET", "leave-requests/", None, 401, 200, 200, 200, 200),
     ("GET", "leave-requests/?scope=team", None, 401, 403, 200, 200, 200),
     ("POST", "leave-requests/", LEAVE, 401, 201, 201, 201, 201),

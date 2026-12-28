@@ -12,6 +12,7 @@ def _shown_type(viewer, type, owner_id):
     sees_reason = viewer.role == User.Role.ADMIN or viewer.pk == owner_id
     return HIDDEN_TYPE if type in Absence.SENSITIVE_TYPES and not sees_reason else type
 
+
 class AbsenceSerializer(serializers.ModelSerializer):
     user = PlannedUserSerializer(read_only=True)
     type = serializers.CharField(
@@ -57,6 +58,7 @@ class AbsenceWriteSerializer(serializers.ModelSerializer):
                 {"end_date": "Le dernier jour doit être le même jour ou après le premier."}
             )
         return attrs
+
 
 class LeaveRequestSerializer(serializers.ModelSerializer):
     requester = PlannedUserSerializer(read_only=True)
