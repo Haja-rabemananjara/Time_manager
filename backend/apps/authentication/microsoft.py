@@ -16,6 +16,13 @@ from apps.users.models import User
 
 REFUSED = "Ce compte Microsoft n'est pas autorisé."
 
+# How long the tenant's public keys are kept before asking Microsoft again.
+# PyJWT's default is 5 minutes, which costs a round trip to Microsoft (about
+# 250 ms) on a sign-in every 5 minutes. Microsoft changes its keys rarely and
+# announces a new one weeks ahead; a token signed with a key not in memory
+# makes PyJWT fetch the keys at once anyway, so a day is safe.
+KEYS_LIFESPAN = 24 * 60 * 60
+
 
 class MicrosoftLoginDisabled(APIException):
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE
@@ -31,8 +38,11 @@ class MicrosoftUnreachable(APIException):
 
 @lru_cache
 def _jwks_client(tenant: str) -> jwt.PyJWKClient:
-    """Public keys of the tenant, fetched once and then kept in memory."""
-    return jwt.PyJWKClient(f"https://login.microsoftonline.com/{tenant}/discovery/v2.0/keys")
+    """Public keys of the tenant, kept in memory for KEYS_LIFESPAN."""
+    return jwt.PyJWKClient(
+        f"https://login.microsoftonline.com/{tenant}/discovery/v2.0/keys",
+        lifespan=KEYS_LIFESPAN,
+    )
 
 
 def verify_id_token(id_token: str) -> dict:

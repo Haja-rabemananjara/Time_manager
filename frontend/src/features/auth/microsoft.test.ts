@@ -59,6 +59,39 @@ describe("microsoft", () => {
     expect(msal.initialize).toHaveBeenCalledTimes(1);
   });
 
+  it("gets the client ready before the click, and the click reuses it", async () => {
+    msal.loginPopup.mockResolvedValue({ idToken: "id-token" });
+    msal.initialize.mockClear();
+    const { prepareMicrosoftLogin, getMicrosoftIdToken } =
+      await import("./microsoft");
+    prepareMicrosoftLogin();
+    await vi.waitFor(() => expect(msal.initialize).toHaveBeenCalledTimes(1));
+    await getMicrosoftIdToken();
+    expect(msal.initialize).toHaveBeenCalledTimes(1);
+  });
+
+  it("prepares nothing when Microsoft sign-in is off", async () => {
+    vi.stubEnv("VITE_AZURE_CLIENT_ID", "");
+    msal.initialize.mockClear();
+    const { prepareMicrosoftLogin } = await import("./microsoft");
+    prepareMicrosoftLogin();
+    await Promise.resolve();
+    expect(msal.initialize).not.toHaveBeenCalled();
+  });
+
+  it("tries again on the click when the preparation failed", async () => {
+    msal.loginPopup.mockResolvedValue({ idToken: "id-token" });
+    msal.initialize.mockClear();
+    msal.initialize.mockRejectedValueOnce(new Error("offline"));
+    const { prepareMicrosoftLogin, getMicrosoftIdToken } =
+      await import("./microsoft");
+    prepareMicrosoftLogin();
+    await vi.waitFor(() => expect(msal.initialize).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    expect(await getMicrosoftIdToken()).toBe("id-token");
+    expect(msal.initialize).toHaveBeenCalledTimes(2);
+  });
+
   it("gives null when the user closes the window", async () => {
     msal.loginPopup.mockRejectedValue({
       errorCode: BrowserAuthErrorCodes.userCancelled,
