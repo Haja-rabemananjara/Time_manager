@@ -1,19 +1,10 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
+import { RefuseDialog } from "@/components/shared/RefuseDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { formatInstant, formatTime } from "@/lib/day";
 
 import { useDecideCorrection, usePendingCorrections } from "./hooks";
@@ -58,6 +49,12 @@ export function PendingCorrections() {
         onError: (error) => toast.error(error.message),
       },
     );
+
+  const refuse = async (comment: string) => {
+    if (!refusing) return;
+    await decide.mutateAsync({ id: refusing.id, comment });
+    toast.success(`Correction refusée pour ${nameOf(refusing)}.`);
+  };
 
   return (
     <>
@@ -106,99 +103,14 @@ export function PendingCorrections() {
           );
         })}
       </ul>
-      <RefuseDialog request={refusing} onClose={() => setRefusing(null)} />
+      <RefuseDialog
+        open={refusing !== null}
+        title={`Refuser la correction de ${refusing ? nameOf(refusing) : ""} ?`}
+        description="Le pointage restera à régulariser. Votre explication sera envoyée à la personne."
+        isPending={decide.isPending}
+        onRefuse={refuse}
+        onClose={() => setRefusing(null)}
+      />
     </>
-  );
-}
-
-/** A refusal always says why: the person reads it in their notification. */
-function RefuseDialog({
-  request,
-  onClose,
-}: {
-  request: Correction | null;
-  onClose: () => void;
-}) {
-  const id = useId();
-  const decide = useDecideCorrection();
-  const [comment, setComment] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
-
-  const close = () => {
-    setComment("");
-    setProblem(null);
-    onClose();
-  };
-
-  const submit = () => {
-    if (!request) return;
-    if (!comment.trim()) {
-      setProblem("Expliquez en quelques mots pourquoi vous refusez.");
-      return;
-    }
-    decide.mutate(
-      { id: request.id, comment: comment.trim() },
-      {
-        onSuccess: () => {
-          toast.success(`Correction refusée pour ${nameOf(request)}.`);
-          close();
-        },
-        onError: (error) => setProblem(error.message),
-      },
-    );
-  };
-
-  return (
-    <Dialog open={request !== null} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            Refuser la correction de {request ? nameOf(request) : ""} ?
-          </DialogTitle>
-          <DialogDescription>
-            Le pointage restera à régulariser. Votre explication sera envoyée à
-            la personne.
-          </DialogDescription>
-        </DialogHeader>
-        <form
-          id={`${id}-form`}
-          className="space-y-1.5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            submit();
-          }}
-        >
-          <Label htmlFor={`${id}-comment`}>Motif du refus</Label>
-          <Textarea
-            id={`${id}-comment`}
-            rows={3}
-            maxLength={500}
-            value={comment}
-            onChange={(event) => setComment(event.target.value)}
-          />
-        </form>
-        {problem && (
-          <p
-            role="alert"
-            className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger"
-          >
-            {problem}
-          </p>
-        )}
-        <DialogFooter>
-          <Button
-            type="submit"
-            form={`${id}-form`}
-            variant="destructive"
-            disabled={decide.isPending}
-          >
-            {decide.isPending ? "Un instant…" : "Refuser"}
-          </Button>
-          <Button variant="outline" onClick={close}>
-            Annuler
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
