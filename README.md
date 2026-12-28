@@ -362,6 +362,16 @@ instead, who find the same list on their home page while a request waits. A
 refusal always
 carries a comment, sent back to the person. Both sides are notified.
 
+## Leave requests
+
+An employee asks for a leave in « Mon planning » and withdraws it while nobody
+has answered. Their managers decide on the manager page; a person without a
+manager notifies the admins, who find the request on their home page. Accepting
+records the absence and closes the request in one transaction, so a pending
+request never counts in the KPIs. A refusal always carries a comment, and
+nobody decides on their own request. A sick leave is declared, not requested.
+The API is `/api/v1/leave-requests/` (`scope=mine|team`, `approve`, `reject`).
+
 ## Signed-in devices
 
 Each login opens a session for the device, named from its browser
