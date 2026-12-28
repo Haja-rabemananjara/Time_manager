@@ -32,9 +32,9 @@ export const page = <T,>(results: T[]) => ({
   results,
 });
 
-export function renderPage() {
+export function renderPage(path = "/utilisateurs") {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <UsersPage />
     </MemoryRouter>,
   );

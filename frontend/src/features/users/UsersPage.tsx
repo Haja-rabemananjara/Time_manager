@@ -13,6 +13,7 @@ import {
   UploadIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -79,6 +80,7 @@ function StatTile({ label, value }: { label: string; value: number }) {
 export function UsersPage() {
   const actor = getCurrentUser();
   const isAdmin = actor?.role === "admin";
+  const only = useSearchParams()[0].get("compte");
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
@@ -88,6 +90,7 @@ export function UsersPage() {
     toOrdering(sort),
     search,
     roleFilter,
+    only,
   );
   const actions = useUserActions();
 
@@ -111,7 +114,11 @@ export function UsersPage() {
     employee: byRole?.employee ?? 0,
   };
 
-  const isFiltered = Boolean(search.trim()) || roleFilter !== "all";
+  const isFiltered =
+    Boolean(only) || Boolean(search.trim()) || roleFilter !== "all";
+  const noResultHint = only
+    ? "Ce compte n'existe pas ou n'existe plus."
+    : "Essayez un autre nom, une autre adresse e-mail ou un autre rôle.";
 
   function narrow(apply: () => void) {
     apply();
@@ -216,58 +223,70 @@ export function UsersPage() {
 
       <section className="rounded-xl border border-border bg-card shadow-soft lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
         {/* Zone bleue n°2 : recherche et filtres, toujours visibles. */}
-        <div className="flex shrink-0 flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center">
-          <div className="relative w-full lg:max-w-xs">
-            <SearchIcon
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              type="search"
-              aria-label="Rechercher par nom ou e-mail"
-              placeholder="Rechercher par nom ou e-mail"
-              className="pl-9"
-              value={search}
-              onChange={(event) => narrow(() => setSearch(event.target.value))}
-            />
+        {only ? (
+          <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border p-4">
+            <p className="mr-auto text-sm text-muted-foreground">
+              Un seul compte est affiché, ouvert depuis un lien.
+            </p>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/utilisateurs">Voir tous les comptes</Link>
+            </Button>
           </div>
-          {state.status === "ready" && (
-            <div
-              role="group"
-              aria-label="Filtrer par rôle"
-              className="flex flex-wrap gap-2 lg:ml-auto"
-            >
-              {ROLE_FILTERS.map(({ value, label }) => {
-                const selected = roleFilter === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => narrow(() => setRoleFilter(value))}
-                    className={
-                      selected
-                        ? "inline-flex h-8 items-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring bg-foreground px-3 text-sm font-medium text-background"
-                        : "inline-flex h-8 items-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring border border-border bg-card px-3 text-sm text-foreground hover:bg-surface-alt"
-                    }
-                  >
-                    {label}
-                    <span
+        ) : (
+          <div className="flex shrink-0 flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center">
+            <div className="relative w-full lg:max-w-xs">
+              <SearchIcon
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                aria-label="Rechercher par nom ou e-mail"
+                placeholder="Rechercher par nom ou e-mail"
+                className="pl-9"
+                value={search}
+                onChange={(event) =>
+                  narrow(() => setSearch(event.target.value))
+                }
+              />
+            </div>
+            {state.status === "ready" && (
+              <div
+                role="group"
+                aria-label="Filtrer par rôle"
+                className="flex flex-wrap gap-2 lg:ml-auto"
+              >
+                {ROLE_FILTERS.map(({ value, label }) => {
+                  const selected = roleFilter === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => narrow(() => setRoleFilter(value))}
                       className={
                         selected
-                          ? "text-xs tabular-nums opacity-70"
-                          : "text-xs tabular-nums text-muted-foreground"
+                          ? "inline-flex h-8 items-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring bg-foreground px-3 text-sm font-medium text-background"
+                          : "inline-flex h-8 items-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring border border-border bg-card px-3 text-sm text-foreground hover:bg-surface-alt"
                       }
                     >
-                      {roleCounts[value]}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
+                      {label}
+                      <span
+                        className={
+                          selected
+                            ? "text-xs tabular-nums opacity-70"
+                            : "text-xs tabular-nums text-muted-foreground"
+                        }
+                      >
+                        {roleCounts[value]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
         {/* Seule cette zone défile ; les titres de colonnes restent collés en haut. */}
         <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:[&>div]:overflow-visible">
           {state.status === "loading" && (
@@ -312,7 +331,7 @@ export function UsersPage() {
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
                 {isFiltered
-                  ? "Essayez un autre nom, une autre adresse e-mail ou un autre rôle."
+                  ? noResultHint
                   : "Ajoutez un premier collaborateur pour commencer."}
               </p>
               {!isFiltered && (
