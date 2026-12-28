@@ -8,6 +8,7 @@ import { LoginForm } from "./LoginForm";
 vi.mock("../microsoft", () => ({
   isMicrosoftLoginEnabled: vi.fn(() => true),
   getMicrosoftIdToken: vi.fn(),
+  prepareMicrosoftLogin: vi.fn(),
 }));
 const mockedIdToken = vi.mocked(getMicrosoftIdToken);
 

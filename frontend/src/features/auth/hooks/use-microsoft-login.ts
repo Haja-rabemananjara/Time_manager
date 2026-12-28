@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import { getMicrosoftIdToken } from "../microsoft";
+import { getMicrosoftIdToken, prepareMicrosoftLogin } from "../microsoft";
 import type { LoginTokens } from "./use-login";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "/api";
@@ -18,10 +18,13 @@ function messageForStatus(status: number): string {
 /**
  * Signs in through Microsoft: the popup gives an id_token, which
  * POST /api/v1/auth/microsoft exchanges for PrimeBank tokens.
+ * The Microsoft client is made ready as soon as the page opens.
  */
 export function useMicrosoftLogin() {
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(prepareMicrosoftLogin, []);
 
   async function login(): Promise<LoginTokens | null> {
     setIsPending(true);

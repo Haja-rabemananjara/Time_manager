@@ -1,10 +1,13 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { getMicrosoftIdToken } from "../microsoft";
+import { getMicrosoftIdToken, prepareMicrosoftLogin } from "../microsoft";
 import { useMicrosoftLogin } from "./use-microsoft-login";
 
-vi.mock("../microsoft", () => ({ getMicrosoftIdToken: vi.fn() }));
+vi.mock("../microsoft", () => ({
+  getMicrosoftIdToken: vi.fn(),
+  prepareMicrosoftLogin: vi.fn(),
+}));
 const mockedIdToken = vi.mocked(getMicrosoftIdToken);
 
 async function signIn() {
@@ -18,6 +21,12 @@ async function signIn() {
 
 describe("useMicrosoftLogin", () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it("gets Microsoft ready as soon as the page opens", () => {
+    vi.mocked(prepareMicrosoftLogin).mockClear();
+    renderHook(() => useMicrosoftLogin());
+    expect(prepareMicrosoftLogin).toHaveBeenCalledTimes(1);
+  });
 
   it.each([
     [503, "La connexion Microsoft n'est pas disponible pour le moment."],
