@@ -6,6 +6,7 @@ import { entry } from "@/test/fixtures/audit";
 import { AuditDetailsDialog } from "./components/AuditDetailsDialog";
 import { describeDetails } from "./describe";
 import { summarize } from "./summary";
+import { MemoryRouter } from "react-router-dom";
 
 const correction = (decision: string) =>
   entry({
@@ -48,7 +49,9 @@ describe("correction trace", () => {
 
   it("says why", () => {
     render(
-      <AuditDetailsDialog entry={correction("approved")} onClose={vi.fn()} />,
+      <MemoryRouter>
+        <AuditDetailsDialog entry={correction("approved")} onClose={vi.fn()} />
+      </MemoryRouter>,
     );
 
     expect(screen.getByRole("heading", { name: "Pourquoi" })).toBeVisible();

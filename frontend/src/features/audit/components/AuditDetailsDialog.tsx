@@ -10,6 +10,7 @@ import { describeDetails, targetName } from "../describe";
 import { formatParisLong } from "../format";
 import { summarize } from "../summary";
 import { actionLabel, entityLabel, type AuditEntry } from "../types";
+import { TargetLink } from "./TargetLink";
 
 type Props = {
   entry: AuditEntry | null;
@@ -55,7 +56,12 @@ export function AuditDetailsDialog({ entry, onClose }: Props) {
               </Row>
               <Row label="Concerne">
                 {entityLabel(entry.entity_type)}
-                {targetName(entry) ? ` · ${targetName(entry)}` : ""}
+                {targetName(entry) && (
+                  <>
+                    {" · "}
+                    <TargetLink entry={entry} />
+                  </>
+                )}
               </Row>
             </dl>
           </section>
