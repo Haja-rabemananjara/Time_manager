@@ -106,13 +106,36 @@ describe("LoginForm", () => {
     );
     expect(password).toHaveAttribute("type", "text");
   });
-  
+
   it("offers Microsoft first, before the e-mail form", async () => {
     renderForm();
     await userEvent.tab();
     expect(microsoftButton()).toHaveFocus();
     await userEvent.tab();
     expect(screen.getByLabelText("Adresse e-mail")).toHaveFocus();
+  });
+
+    it("submits the e-mail form with Enter, not the Microsoft sign-in", async () => {
+    mockedIdToken.mockClear();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify(tokens), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { onSuccess } = renderForm();
+    await userEvent.type(
+      screen.getByLabelText("Adresse e-mail"),
+      "lauren@primebank.fr",
+    );
+    await userEvent.type(
+      screen.getByLabelText("Mot de passe"),
+      "secret{Enter}",
+    );
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(tokens, false));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/auth/login",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(mockedIdToken).not.toHaveBeenCalled();
   });
 
   it("signs in with Microsoft and keeps the remember choice", async () => {
