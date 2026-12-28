@@ -72,6 +72,33 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         </div>
       )}
 
+      {isMicrosoftLoginEnabled() && (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 w-full"
+            disabled={isPending || microsoft.isPending}
+            onClick={onMicrosoftLogin}
+          >
+            {microsoft.isPending ? (
+              <Loader2Icon className="animate-spin" aria-hidden />
+            ) : (
+              <img src={microsoftLogo} alt="" className="size-4" />
+            )}
+            Continuer avec Microsoft
+          </Button>
+
+          <div className="flex items-center gap-4" role="presentation">
+            <span className="h-px flex-1 bg-border" />
+            <span className="text-xs text-muted-foreground">
+              ou avec votre e-mail
+            </span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
+        </>
+      )}
+
       <div className="space-y-2">
         <Label htmlFor="email">Adresse e-mail</Label>
         <div className="relative">
@@ -166,31 +193,6 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           </>
         )}
       </Button>
-
-      {isMicrosoftLoginEnabled() && (
-        <>
-          <div className="flex items-center gap-4" role="presentation">
-            <span className="h-px flex-1 bg-border" />
-            <span className="text-xs text-muted-foreground">ou</span>
-            <span className="h-px flex-1 bg-border" />
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 w-full"
-            disabled={isPending || microsoft.isPending}
-            onClick={onMicrosoftLogin}
-          >
-            {microsoft.isPending ? (
-              <Loader2Icon className="animate-spin" aria-hidden />
-            ) : (
-              <img src={microsoftLogo} alt="" className="size-4" />
-            )}
-            Continuer avec Microsoft
-          </Button>
-        </>
-      )}
     </form>
   );
 }
