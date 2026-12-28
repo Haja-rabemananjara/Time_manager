@@ -115,7 +115,7 @@ describe("LoginForm", () => {
     expect(screen.getByLabelText("Adresse e-mail")).toHaveFocus();
   });
 
-    it("submits the e-mail form with Enter, not the Microsoft sign-in", async () => {
+  it("submits the e-mail form with Enter, not the Microsoft sign-in", async () => {
     mockedIdToken.mockClear();
     const fetchMock = vi
       .fn()

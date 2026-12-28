@@ -71,7 +71,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           <p>{error}</p>
         </div>
       )}
-      
+
       {isMicrosoftLoginEnabled() && (
         <>
           <Button
@@ -193,8 +193,6 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           </>
         )}
       </Button>
-
-
     </form>
   );
 }
