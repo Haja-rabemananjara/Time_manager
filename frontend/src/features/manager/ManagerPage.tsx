@@ -23,6 +23,8 @@ import { useNow } from "@/features/auth/hooks/use-now";
 import { getCurrentUser } from "@/features/auth/token-storage";
 import { PendingCorrections } from "@/features/corrections/PendingCorrections";
 import { formatMinutes } from "@/features/dashboard/format";
+import { usePendingLeaves } from "@/features/leaves/hooks";
+import { PendingLeaves } from "@/features/leaves/PendingLeaves";
 import TeamsListPage from "@/features/teams/pages/TeamsListPage";
 import {
   addDays,
@@ -199,6 +201,15 @@ function TodayStat({
   );
 }
 
+/** What waits for an answer: "2 télétravail, 1 congé". */
+function waitingHint(remote: number, leaves: number) {
+  const parts = [
+    remote > 0 && `${remote} télétravail`,
+    leaves > 0 && `${leaves} congé${leaves > 1 ? "s" : ""}`,
+  ].filter(Boolean);
+  return parts.join(", ") || "Rien en attente";
+}
+
 const hours = (value: number) => formatMinutes(Math.round(value * 60));
 
 /** Team dashboard: today, pending requests and figures over a period (issue #75). */
@@ -221,6 +232,7 @@ function TeamDashboard() {
   const kpis = useTeamKpis(team?.id, range.from, range.to);
   const schedules = useSchedules(todayKey, horizonKey);
   const pending = usePendingRemote(todayKey, horizonKey);
+  const leaves = usePendingLeaves();
   const upcoming = useAbsences(todayKey, horizonKey);
   const alerts = useAlerts(team?.id, range.from, range.to);
 
@@ -319,6 +331,7 @@ function TeamDashboard() {
   }
 
   const weekend = isWeekend(todayKey);
+  const leaveCount = leaves.data?.length ?? 0;
   const planned = rows.filter(
     (row) => row.tone === "office" || row.tone === "remote",
   );
@@ -387,10 +400,8 @@ function TeamDashboard() {
             />
             <TodayStat
               label="Demandes à valider"
-              value={requests.length}
-              hint={
-                requests.length ? "Télétravail à confirmer" : "Rien en attente"
-              }
+              value={requests.length + leaveCount}
+              hint={waitingHint(requests.length, leaveCount)}
               dot="bg-primary"
             />
           </div>
@@ -424,7 +435,7 @@ function TeamDashboard() {
         </Panel>
         <Panel
           collapsible
-          title="Demandes à valider"
+          title="Télétravail à valider"
           description="Jours de télétravail en attente. Une fois donnée, votre réponse ne peut plus être changée."
         >
           <Loaded queries={[today, pending]}>
@@ -432,6 +443,13 @@ function TeamDashboard() {
           </Loaded>
         </Panel>
       </div>
+      
+      <Panel
+        title="Demandes de congé"
+        description="Une fois acceptées, elles deviennent des absences dans le planning."
+      >
+        <PendingLeaves />
+      </Panel>
 
       <Panel title="Anomalies d'hier">
         <YesterdayAnomalies teamId={team.id} />
