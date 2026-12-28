@@ -26,6 +26,7 @@ import { DateRangeFilter } from "@/features/manager/components/DateRangeFilter";
 import { monthRange, type Range } from "@/features/manager/insights";
 import { ArrivalsChart } from "@/features/reports/components/ArrivalsChart";
 import { ReportPanel } from "@/features/reports/components/ReportPanel";
+import { TimesheetPanel } from "@/features/reports/components/TimesheetPanel";
 import { WeeklyHoursChart } from "@/features/reports/components/WeeklyHoursChart";
 import { useArrivals } from "@/features/reports/hooks/use-arrivals";
 import { useGlobalReport } from "@/features/reports/hooks/use-global-report";
@@ -198,6 +199,8 @@ export function MyClocksPage() {
           <Skeleton aria-busy="true" className="h-40 w-full rounded-lg" />
         )}
       </ReportPanel>
+
+      <TimesheetPanel />
 
       <DeclareDepartureDialog
         clock={declaring}
