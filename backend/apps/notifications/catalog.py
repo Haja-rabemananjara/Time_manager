@@ -84,6 +84,14 @@ MESSAGES = {
         "title": "Nouvelle demande de télétravail",
         "body": "{employee_name} demande à télétravailler le {date}.",
     },
+    Type.LEAVE_REQUESTED: {
+        "title": "Nouvelle demande de congé",
+        "body": "{employee_name} demande un congé {period}.",
+    },
+    Type.LEAVE_DECIDED: {
+        "title": "Votre demande de congé a été traitée",
+        "body": "Votre demande de congé {period} a été {decision}.",
+    },
     Type.FEEDBACK_RECEIVED: {
         "title": "Nouvel avis : {category}",
         "body": "{author_name} a écrit : « {excerpt} »",
