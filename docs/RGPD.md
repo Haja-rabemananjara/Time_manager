@@ -21,6 +21,7 @@
 | IP address and clock justification | Erased | They identify the person or reveal private life |
 | Reason and comment of a correction | Erased | Free text |
 | Sick leave, family leave | Become "Other" | Health and family life |
+| Comment on a leave request | Erased | Free text |
 | Feedback sent | Kept without an author | It is about the application |
 | Notifications, devices | Deleted | No longer useful |
 | Audit log | Kept | Contains only identifiers, never names |
