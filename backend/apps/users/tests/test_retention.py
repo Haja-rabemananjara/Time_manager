@@ -53,6 +53,16 @@ def former():
     WorkContract.objects.create(user=user, weekly_hours=35, start_date=DAY)
     for kind in ("sick", "paid_leave"):
         Absence.objects.create(user=user, created_by=admin, type=kind, start_date=DAY, end_date=DAY)
+    LeaveRequest.objects.create(
+        requester=user,
+        reviewer=admin,
+        type="family",
+        start_date=DAY,
+        end_date=DAY,
+        status="rejected",
+        decided_at=start,
+        decision_comment="Courage Karim",
+    )
     Schedule.objects.create(
         user=user,
         created_by=admin,
@@ -65,16 +75,6 @@ def former():
     Session.objects.create(user=user, device="Chrome sur Windows")
     notify(user, Notification.Type.ROLE_CHANGED, {"role": "Manager"})
     return user
-LeaveRequest.objects.create(
-    requester=user,
-    reviewer=admin,
-    type="family",
-    start_date=DAY,
-    end_date=DAY,
-    status="rejected",
-    decided_at=start,
-    decision_comment="Courage Karim",
-)
 
 
 def test_the_hours_and_the_contract_are_kept(former):
