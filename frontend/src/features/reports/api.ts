@@ -90,11 +90,25 @@ export async function downloadExport(
   const params = new URLSearchParams({ from, to });
   if (target) params.set("target", target);
   const response = await apiFetch(`/v1/reports/export/${format}/?${params}`);
+  await saveFile(response, `rapport-${from}-${to}.${format}`);
+}
+
+/** Downloads GET /v1/reports/timesheet/: one's own, or `user`'s. month is YYYY-MM. */
+export async function downloadTimesheet(
+  month: string,
+  user?: string,
+): Promise<void> {
+  const params = new URLSearchParams({ month, ...(user ? { user } : {}) });
+  const response = await apiFetch(`/v1/reports/timesheet/?${params}`);
+  await saveFile(response, `releve-heures-${month}.pdf`);
+}
+
+async function saveFile(response: Response, name: string): Promise<void> {
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
   link.href = url;
-  link.download = `rapport-${from}-${to}.${format}`;
+  link.download = name;
   link.click();
   URL.revokeObjectURL(url);
 }
