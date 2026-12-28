@@ -261,6 +261,35 @@ describe("UsersPage", () => {
     );
   });
 
+  it("keeps the list on screen while it is read again", async () => {
+    let lists = 0;
+    mockedFetch.mockImplementation(async (_path, init) => {
+      if (init?.method === "DELETE") return new Response(null, { status: 204 });
+      lists += 1;
+      // The second reading never ends: what stays on screen is the first one.
+      return lists === 1
+        ? json(page([marie]))
+        : new Promise<Response>(() => {});
+    });
+    renderPage();
+    await screen.findByText("Marie Dupont");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Actions pour Marie Dupont" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Désactiver/ }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Désactiver",
+      }),
+    );
+
+    await waitFor(() => expect(lists).toBe(2));
+    expect(screen.getByText("Marie Dupont")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Chargement")).not.toBeInTheDocument();
+  });
+
   it("edits a user without changing the e-mail", async () => {
     mockedFetch.mockImplementation(async (_path, init) =>
       init?.method === "PATCH"

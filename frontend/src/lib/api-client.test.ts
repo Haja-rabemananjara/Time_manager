@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "./api-client";
+import { SESSION_EXPIRED } from "./session";
 
 const ACCESS_KEY = "tm.access";
 const REFRESH_KEY = "tm.refresh";
@@ -10,6 +11,12 @@ function jsonResponse(body: unknown, status = 200): Response {
     status,
     headers: { "Content-Type": "application/json" },
   });
+}
+
+function listenForExpiry() {
+  const listener = vi.fn();
+  window.addEventListener(SESSION_EXPIRED, listener, { once: true });
+  return listener;
 }
 
 describe("apiFetch", () => {
@@ -72,32 +79,27 @@ describe("apiFetch", () => {
     expect(localStorage.getItem(ACCESS_KEY)).toBe("new-access");
   });
 
-  it("redirects to /connexion when refresh fails", async () => {
-    const assignMock = vi.fn();
-    vi.stubGlobal("location", { pathname: "/accueil", assign: assignMock });
-
+  it("ends the session when the refresh fails, without reloading", async () => {
+    const expired = listenForExpiry();
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(jsonResponse({ detail: "expired" }, 401)) // requête -> 401
       .mockResolvedValueOnce(jsonResponse({ detail: "invalid" }, 401)); // refresh -> 401 aussi
 
     await apiFetch("/v1/users/");
 
-    expect(assignMock).toHaveBeenCalledWith("/connexion");
+    expect(expired).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(ACCESS_KEY)).toBeNull(); // tokens vidés
   });
 
-  it("redirects when there is no refresh token at all", async () => {
+  it("ends the session when there is no refresh token at all", async () => {
     localStorage.removeItem(REFRESH_KEY);
-    sessionStorage.removeItem(REFRESH_KEY);
-    const assignMock = vi.fn();
-    vi.stubGlobal("location", { pathname: "/accueil", assign: assignMock });
-
+    const expired = listenForExpiry();
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       jsonResponse({ detail: "expired" }, 401),
     );
 
     await apiFetch("/v1/users/");
 
-    expect(assignMock).toHaveBeenCalledWith("/connexion");
+    expect(expired).toHaveBeenCalledTimes(1);
   });
 });

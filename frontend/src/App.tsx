@@ -1,4 +1,5 @@
-import { lazy } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { lazy, useEffect } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -9,6 +10,7 @@ import {
 } from "react-router-dom";
 
 import { AppLayout } from "@/components/shared/AppLayout";
+import { OutsideNavigation } from "@/components/shared/OutsideNavigation";
 import { IdleLogout } from "@/features/auth/components/IdleLogout";
 import type { LogoutState } from "@/features/auth/hooks/use-logout";
 import { LoginPage } from "@/features/auth/LoginPage";
@@ -72,7 +74,16 @@ const TeamFormPage = lazy(() => import("@/features/teams/pages/TeamFormPage"));
 function LoginRoute() {
   const navigate = useNavigate();
   const state = useLocation().state as LogoutState | null;
-  if (getCurrentUser()) return <Navigate to="/accueil" replace />;
+  const queryClient = useQueryClient();
+  const signedIn = getCurrentUser() !== null;
+
+  // The page is not reloaded between two sessions: without this, the next
+  // person would see the data kept for the previous one.
+  useEffect(() => {
+    if (!signedIn) queryClient.clear();
+  }, [signedIn, queryClient]);
+
+  if (signedIn) return <Navigate to="/accueil" replace />;
   return (
     <LoginPage
       expired={state?.reason === "idle"}
@@ -87,6 +98,7 @@ function LoginRoute() {
 function App() {
   return (
     <BrowserRouter>
+      <OutsideNavigation />
       <Routes>
         <Route path="/connexion" element={<LoginRoute />} />
         <Route

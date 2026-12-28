@@ -64,10 +64,12 @@ export function useUsers(
     };
   }, [page, ordering, settled, role, only, version]);
 
+  /** Reads the list again; the current one stays on screen meanwhile. */
   const reload = useCallback(() => {
-    setState({ status: "loading" });
+    setState((current) =>
+      current.status === "ready" ? current : { status: "loading" },
+    );
     setVersion((value) => value + 1);
   }, []);
-
   return { state, reload };
 }
