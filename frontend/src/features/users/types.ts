@@ -30,7 +30,8 @@ export type UserCounts = {
   by_role: Record<Role, number>;
 };
 
-export type UserListPage = Page<User> & { counts: UserCounts };
+/** The counters describe a list: a single account opened by a link has none. */
+export type UserListPage = Page<User> & { counts?: UserCounts };
 
 export const POLE_LABELS: Record<Pole, string> = {
   it: "IT",

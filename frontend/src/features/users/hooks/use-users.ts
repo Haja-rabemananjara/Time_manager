@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Role } from "@/features/auth/jwt";
 import { apiFetch } from "@/lib/api-client";
 
-import type { UserListPage } from "../types";
+import type { User, UserListPage } from "../types";
 
 type State =
   | { status: "loading" }
@@ -19,11 +19,29 @@ function useDebounced<T>(value: T, delay = 300) {
   return settled;
 }
 
+async function getPage(query: URLSearchParams): Promise<UserListPage> {
+  const response = await apiFetch(`/v1/users/?${query}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return (await response.json()) as UserListPage;
+}
+
+/** One account as a page of one line, or an empty page when it is not found. */
+async function getOnly(id: string): Promise<UserListPage> {
+  const response = await apiFetch(`/v1/users/${encodeURIComponent(id)}/`);
+  if (!response.ok && response.status !== 404) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  const results = response.ok ? [(await response.json()) as User] : [];
+  return { count: results.length, next: null, previous: null, results };
+}
+
+/** The users list, or the single account `only` when an id is given. */
 export function useUsers(
   page: number,
   ordering = "last_name",
   search = "",
   role: Role | "all" = "all",
+  only: string | null = null,
 ) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [version, setVersion] = useState(0);
@@ -34,10 +52,8 @@ export function useUsers(
     const query = new URLSearchParams({ page: String(page), ordering });
     if (settled) query.set("search", settled);
     if (role !== "all") query.set("role", role);
-    apiFetch(`/v1/users/?${query}`)
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = (await response.json()) as UserListPage;
+    (only ? getOnly(only) : getPage(query))
+      .then((data) => {
         if (!cancelled) setState({ status: "ready", page: data });
       })
       .catch(() => {
@@ -46,7 +62,7 @@ export function useUsers(
     return () => {
       cancelled = true;
     };
-  }, [page, ordering, settled, role, version]);
+  }, [page, ordering, settled, role, only, version]);
 
   const reload = useCallback(() => {
     setState({ status: "loading" });
