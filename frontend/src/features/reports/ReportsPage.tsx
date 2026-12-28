@@ -54,6 +54,7 @@ import { POLE_LABELS } from "@/features/users/types";
 import { ReportPanel } from "./components/ReportPanel";
 import { ScrollBox } from "./components/ScrollBox";
 import { TeamTrendsPanel } from "./components/TeamTrendsPanel";
+import { TimesheetPanel } from "./components/TimesheetPanel";
 import { TimeSplitChart } from "./components/TimeSplitChart";
 import { WeeklyHoursChart } from "./components/WeeklyHoursChart";
 import { kpiHints } from "./kpiConfig";
@@ -564,6 +565,7 @@ export function ReportsPage() {
                   {() => <OvertimeLeaders people={sections?.overtime ?? []} />}
                 </Pending>
               </ReportPanel>
+              {sections && <TimesheetPanel people={sections.rows} />}
               <ReportPanel
                 title="Détail par collaborateur"
                 description={filterLabel}

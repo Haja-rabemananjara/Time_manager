@@ -182,6 +182,13 @@ MATRIX = [
     ("GET", "reports/export/csv/" + PERIOD, None, 401, 403, 200, 200, 200),
     ("GET", "reports/export/csv/" + OF_TARGET, None, 401, 403, 403, 200, 200),
     ("GET", "reports/export/pdf/" + OF_TEAM, None, 401, 403, 403, 200, 200),
+    ("GET", "reports/timesheet/?month={last_month}", None, 401, 200, 200, 200, 200),
+    (
+        "GET",
+        "reports/timesheet/?month={last_month}&user={target}",
+        None,
+        *(401, 403, 403, 200, 200),
+    ),
     # Account and devices: another person's session does not exist for anyone
     ("POST", "auth/logout", {"refresh": "invalid"}, 401, 400, 400, 400, 400),
     ("GET", "auth/sessions", None, 401, 200, 200, 200, 200),
@@ -229,6 +236,7 @@ def world():
     """One target, their team, one object of each kind that belongs to them."""
     today = timezone.localdate()
     yesterday, tomorrow = (today + datetime.timedelta(days=n) for n in (-1, 1))
+    long_ago = today.replace(day=1) - datetime.timedelta(days=1)
     now = timezone.now()
     hours = {"planned_start": "09:00", "planned_end": "17:00"}
 
@@ -238,7 +246,7 @@ def world():
     empty_team = Team.objects.create(name="Empty", manager=manager)
     Team.objects.create(name="Finance", manager=other)
     for member in (employee, target):
-        TeamMembership.objects.create(team=team, user=member, joined_at=yesterday)
+        TeamMembership.objects.create(team=team, user=member, joined_at=long_ago)
     planned = {"user": target, "created_by": admin}
 
     return SimpleNamespace(
@@ -251,6 +259,7 @@ def world():
         team=team,
         empty_team=empty_team,
         yesterday=yesterday,
+        last_month=f"{long_ago:%Y-%m}",
         later=today + datetime.timedelta(days=10),
         contract=WorkContract.objects.create(user=target, weekly_hours=39, start_date=yesterday),
         slot=Schedule.objects.create(date=tomorrow, **hours, **planned),
