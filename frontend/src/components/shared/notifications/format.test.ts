@@ -32,6 +32,8 @@ describe("routeFor", () => {
   it("opens the page the notification is about", () => {
     expect(routeFor("feedback_received")).toBe("/feedback");
     expect(routeFor("remote_requested")).toBe("/manager");
+    expect(routeFor("leave_requested")).toBe("/manager");
+    expect(routeFor("leave_decided")).toBe("/planning");
     expect(routeFor("long_shift_warning")).toBe("/pointages");
     expect(routeFor("incomplete_clock")).toBe("/pointages");
     expect(routeFor("clock_needs_review")).toBe("/manager");
