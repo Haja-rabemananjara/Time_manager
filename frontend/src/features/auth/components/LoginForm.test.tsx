@@ -106,6 +106,14 @@ describe("LoginForm", () => {
     );
     expect(password).toHaveAttribute("type", "text");
   });
+  
+  it("offers Microsoft first, before the e-mail form", async () => {
+    renderForm();
+    await userEvent.tab();
+    expect(microsoftButton()).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByLabelText("Adresse e-mail")).toHaveFocus();
+  });
 
   it("signs in with Microsoft and keeps the remember choice", async () => {
     mockedIdToken.mockResolvedValue("microsoft-id-token");
