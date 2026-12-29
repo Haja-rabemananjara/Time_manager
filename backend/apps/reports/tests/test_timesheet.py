@@ -81,6 +81,7 @@ class TestFigures:
     def test_every_day_of_the_month_has_its_line(self, people):
         sheet = sheet_of(people["member"])
         assert len(sheet["days"]) == 31
+        assert line(sheet, 1)["note"] == "Jour férié (Jour de l'an)"
         assert line(sheet, 3)["note"] == "Week-end"
         assert line(sheet, 5)["note"] == ""
 
@@ -98,11 +99,18 @@ class TestFigures:
         clock(member, 5, 9, 17)
         absence(member, 9, 12, "paid_leave")  # Friday to Monday: two working days
         sheet = sheet_of(member)
-        # 22 working days in January 2026, minus the two days off.
-        assert (sheet["due_hours"], sheet["gap_hours"]) == (140.0, -132.0)
+        # 21 working days in January 2026 without New Year's Day, minus the two days off.
+        assert (sheet["due_hours"], sheet["gap_hours"]) == (133.0, -125.0)
         assert (sheet["total_hours"], sheet["worked_days"], sheet["absence_days"]) == (8.0, 1, 2)
         assert line(sheet, 12)["note"] == "Congés payés"
 
+    def test_a_public_holiday_inside_a_leave_is_not_a_day_of_absence(self, people):
+        absence(people["member"], 1, 2, "paid_leave")
+        sheet = sheet_of(people["member"])
+        assert sheet["absence_days"] == 1
+        assert line(sheet, 1)["note"] == "Jour férié (Jour de l'an)"
+        assert line(sheet, 2)["note"] == "Congés payés"
+        
     def test_the_gap_is_the_printed_subtraction(self):
         # 141h28 minus 140h00: the reports round it to 1.5 h, a reader expects 1h28.
         assert timesheet._clock(timesheet._gap(141.47, 140.0), signed=True) == "+1h28"

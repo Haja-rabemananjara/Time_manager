@@ -19,6 +19,7 @@ from apps.absences.selectors import absence_labels
 from apps.clocks.selectors import LOCAL_TZ
 from apps.reports import kpis, selectors
 from apps.reports.exports import BRAND, STRIPE, _clock
+from core.holidays import holiday_name, is_workday
 
 WEEKDAYS = ("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")
 MONTHS = (
@@ -62,6 +63,8 @@ def _day(day, clocks, hours, absence, is_off):
     note = ""
     if len(closed) < len(clocks):
         note = TO_FIX
+    elif holiday := holiday_name(day):
+        note = f"Jour férié ({holiday})"
     elif absence or is_off:
         note = absence or "Absence"
     elif day.weekday() >= kpis.WORKDAYS_PER_WEEK and not clocks:
@@ -94,8 +97,8 @@ def build(user, first_day, *, show_sensitive):
         "due_hours": stats["due_hours"],
         "gap_hours": _gap(stats["total_hours"], stats["due_hours"]),
         "worked_days": stats["worked_days"],
-        # A day off on a week-end takes no working day.
-        "absence_days": sum(day.weekday() < kpis.WORKDAYS_PER_WEEK for day in days_off),
+        # A day off on a week-end or a public holiday takes no working day.
+        "absence_days": sum(is_workday(day) for day in days_off),
         "days": [
             _day(day, clocks.get(day, []), worked.get(day, 0.0), absences.get(day), day in days_off)
             for day in (first_day + timedelta(days=n) for n in range(last_day.day))
