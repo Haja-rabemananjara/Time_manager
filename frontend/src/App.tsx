@@ -30,6 +30,11 @@ const PlanningPage = lazy(() =>
     default: m.PlanningPage,
   })),
 );
+const RequestsPage = lazy(() =>
+  import("@/features/requests/RequestsPage").then((m) => ({
+    default: m.RequestsPage,
+  })),
+);
 const ManagerPage = lazy(() =>
   import("@/features/manager/ManagerPage").then((m) => ({
     default: m.ManagerPage,
@@ -112,6 +117,7 @@ function App() {
           <Route path="/accueil" element={<HomePage />} />
           <Route path="/pointages" element={<MyClocksPage />} />
           <Route path="/planning" element={<PlanningPage />} />
+          <Route path="/demandes" element={<RequestsPage />} />
           <Route
             path="/manager"
             element={
