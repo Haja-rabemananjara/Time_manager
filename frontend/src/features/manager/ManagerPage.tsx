@@ -45,6 +45,7 @@ import {
   managerKeys,
   useAbsences,
   useAlerts,
+  HORIZON_DAYS,
   useManagedTeams,
   usePendingRemote,
   useSchedules,
@@ -58,9 +59,6 @@ import {
   weekRange,
   type Range,
 } from "./insights";
-
-/** Days ahead read for pending requests and upcoming returns. */
-const HORIZON_DAYS = 30;
 
 type QueryLike = {
   isPending: boolean;
