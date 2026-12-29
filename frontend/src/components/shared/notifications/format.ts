@@ -29,6 +29,8 @@ const ROUTES: Record<string, string> = {
   clock_needs_review: "/manager",
   missing_setup: "/profil",
   setup_needs_review: "/utilisateurs",
+  leave_requested: "/manager",
+  leave_decided: "/planning",
   correction_submitted: "/manager",
   corrections_reminder: "/manager",
   correction_decided: "/pointages",

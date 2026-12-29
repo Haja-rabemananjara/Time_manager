@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { clockKeys } from "@/features/clocks/hooks";
 
@@ -12,11 +17,14 @@ export const correctionKeys = {
   closing: (until: string) => ["corrections", "closing", until] as const,
 };
 
-export const usePendingCorrections = (scope: "mine" | "team") =>
-  useQuery({
+export const pendingCorrectionsQuery = (scope: "mine" | "team") =>
+  queryOptions({
     queryKey: correctionKeys.pending(scope),
     queryFn: () => api.listCorrections(scope, "pending"),
   });
+
+export const usePendingCorrections = (scope: "mine" | "team") =>
+  useQuery(pendingCorrectionsQuery(scope));
 
 export function useCreateCorrection() {
   const client = useQueryClient();

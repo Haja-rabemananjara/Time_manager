@@ -1,4 +1,4 @@
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 
 import {
@@ -14,11 +14,12 @@ import { getCurrentUser } from "@/features/auth/token-storage";
 import { NativeNotifications } from "@/features/push/NativeNotifications";
 import { useAppearanceSync } from "@/features/settings/hooks";
 import { useWallpaper } from "@/features/settings/use-wallpaper";
+import { preloadWhenIdle } from "@/lib/pages";
 import { cn } from "@/lib/utils";
 
 import { AppSidebar } from "./AppSidebar";
 import { AppTopbar } from "./AppTopbar";
-import { titleForPath } from "./nav-config";
+import { sectionsForRole, titleForPath } from "./nav-config";
 
 const wave = (index: number) => ({ animationDelay: `${index * 0.15}s` });
 
@@ -64,6 +65,18 @@ export function AppLayout() {
   const user = getCurrentUser();
   useAppearanceSync();
   const wallpaper = useWallpaper();
+  const role = user?.role;
+
+  // Once the page on screen is shown: the other pages of the menu, for instant clicks.
+  // Once per sign-in: the first page is enough to choose what to load.
+  const [firstPath] = useState(pathname);
+  useEffect(() => {
+    if (!role) return;
+    const paths = sectionsForRole(role).flatMap((section) =>
+      section.items.flatMap((item) => (item.to ? [item.to] : [])),
+    );
+    preloadWhenIdle([...paths, "/profil", "/parametres"], firstPath);
+  }, [role, firstPath]);
 
   if (!user) return <Navigate to="/connexion" replace />;
 

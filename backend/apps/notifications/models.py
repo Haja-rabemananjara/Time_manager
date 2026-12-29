@@ -22,6 +22,8 @@ class Notification(models.Model):
         SCHEDULE_MISMATCH = "schedule_mismatch", "Schedule mismatch"
         REMOTE_REQUESTED = "remote_requested", "Remote requested"
         REMOTE_DECIDED = "remote_decided", "Remote decided"
+        LEAVE_REQUESTED = "leave_requested", "Leave requested"
+        LEAVE_DECIDED = "leave_decided", "Leave decided"
         CORRECTION_SUBMITTED = "correction_submitted", "Correction submitted"
         CORRECTION_DECIDED = "correction_decided", "Correction decided"
         CORRECTIONS_REMINDER = "corrections_reminder", "Corrections reminder"

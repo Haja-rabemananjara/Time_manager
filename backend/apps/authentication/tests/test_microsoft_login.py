@@ -185,6 +185,39 @@ def test_the_keys_are_fetched_once(entra):
     assert entra.urls == [JWKS_URL]
 
 
+@pytest.fixture
+def clock(monkeypatch):
+    """The clock PyJWT's key cache reads, moved by hand (in seconds)."""
+    now = [time.monotonic()]
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    return now
+
+
+def test_the_keys_are_kept_for_a_day(entra, clock):
+    UserFactory(email="lauren@primebank.com")
+    for _ in range(24):
+        assert sign_in(id_token()).status_code == status.HTTP_200_OK
+        clock[0] += 59 * 60
+    assert entra.urls == [JWKS_URL]
+    clock[0] += 60 * 60
+    sign_in(id_token())
+    assert entra.urls == [JWKS_URL, JWKS_URL]
+
+
+def test_a_new_microsoft_key_is_fetched_at_once(entra, clock):
+    UserFactory(email="lauren@primebank.com")
+    sign_in(id_token())
+    new_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    jwk = RSAAlgorithm.to_jwk(new_key.public_key(), as_dict=True)
+    entra.jwks["keys"].append({**jwk, "kid": "microsoft-key-2", "use": "sig", "alg": "RS256"})
+    clock[0] += 60
+
+    response = sign_in(id_token(key=new_key, kid="microsoft-key-2"))
+
+    assert response.status_code == status.HTTP_200_OK
+    assert entra.urls == [JWKS_URL, JWKS_URL]
+
+
 def test_microsoft_out_of_reach_is_a_503(entra):
     UserFactory(email="lauren@primebank.com")
     entra.down = True

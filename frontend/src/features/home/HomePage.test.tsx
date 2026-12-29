@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { apiFetch } from "@/lib/api-client";
 import { checkA11y } from "@/test/axe";
+import { fakeToken } from "@/test/fake-token";
 
 import { HomePage } from "./HomePage";
 
@@ -94,6 +95,54 @@ describe("HomePage", () => {
     vi.useRealTimers();
     vi.clearAllMocks();
     mockedFetch.mockReset();
+    sessionStorage.clear();
+  });
+
+  it("draws the day as the course of the sun, with the time clocked in", async () => {
+    serve();
+    renderPage();
+    expect(
+      await screen.findByRole("figure", {
+        name: "Ma journée, de 8 h à 18 h (horaires habituels). Arrivée à 8 h 32 · Fin prévue à 18 h · 4 h pointées.",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("follows today's slot, and shows no course on a day off", async () => {
+    sessionStorage.setItem(
+      "tm.access",
+      fakeToken("employee", "lauren@primebank.fr", { user_id: "u1" }),
+    );
+    const slot = {
+      id: "s1",
+      date: "2026-10-20",
+      planned_start: "09:30:00",
+      planned_end: "17:30:00",
+      type: "work",
+    };
+    serve();
+    const answer = mockedFetch.getMockImplementation()!;
+    let type = "work";
+    mockedFetch.mockImplementation(async (path, init) =>
+      String(path).includes("/schedules/")
+        ? json({ next: null, results: [{ ...slot, type }] })
+        : String(path).includes("/absences/")
+          ? json({ next: null, results: [] })
+          : answer(path, init),
+    );
+    const { unmount } = renderPage();
+    expect(
+      await screen.findByRole("figure", {
+        name: /^Ma journée, de 9 h 30 à 17 h 30\./,
+      }),
+    ).toBeInTheDocument();
+    unmount();
+
+    type = "leave";
+    renderPage();
+    expect(await screen.findByText(/, Lauren$/)).toBeInTheDocument();
+    await waitFor(() => expect(calls("/absences/").length).toBeGreaterThan(1));
+    expect(screen.queryByRole("figure", { name: /^Ma journée/ })).toBeNull();
   });
 
   it("greets the user by first name", async () => {
@@ -172,7 +221,7 @@ describe("HomePage", () => {
     serve(/clocks\/me\/current/);
     renderPage();
     expect(
-      await screen.findByText("Vous n'avez pas encore pointé aujourd'hui"),
+      await screen.findByText("Aucun pointage en cours"),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Pointer mon arrivée" }),

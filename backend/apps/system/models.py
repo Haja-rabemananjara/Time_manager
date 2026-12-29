@@ -25,7 +25,10 @@ class SystemSettings(models.Model):
     default_clock_out_reminder_min = models.PositiveSmallIntegerField(default=15)
     anonymize_after_years = models.PositiveSmallIntegerField(
         default=5,
-        help_text="Années de conservation d'un compte désactivé avant anonymisation.",
+        help_text=(
+            "Années de conservation d'un compte désactivé avant anonymisation, de 1 (Code du "
+            "travail) à 5 (CNIL). Durée à valider avec le DPO."
+        ),
     )
     # Labour law thresholds (French law by default). A company agreement may
     # only move them within the ranges the Code du travail allows.
@@ -61,6 +64,10 @@ class SystemSettings(models.Model):
             models.CheckConstraint(
                 condition=models.Q(remote_max_days_per_week__lte=5),
                 name="systemsettings_remote_max_days_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(anonymize_after_years__gte=1, anonymize_after_years__lte=5),
+                name="systemsettings_anonymize_after_range",
             ),
             models.CheckConstraint(
                 condition=Q(daily_max_hours__gte=1, daily_max_hours__lte=12),

@@ -4,6 +4,7 @@ import {
   CalendarCheckIcon,
   CalendarDaysIcon,
   ClockIcon,
+  InboxIcon,
   LayoutGridIcon,
   MessageSquareTextIcon,
   ScrollTextIcon,
@@ -40,6 +41,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Tableau de bord", icon: LayoutGridIcon, to: "/accueil" },
       { label: "Mes pointages", icon: ClockIcon, to: "/pointages" },
       { label: "Planning", icon: CalendarDaysIcon, to: "/planning" },
+      { label: "Mes demandes", icon: InboxIcon, to: "/demandes" },
     ],
   },
   {

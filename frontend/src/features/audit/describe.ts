@@ -1,6 +1,7 @@
 import { ROLE_LABELS, type Role } from "@/features/auth/jwt";
 
 import type { AuditEntry } from "./types";
+import { formatParis } from "./format";
 
 /** One line of the details panel: "Personne : Alan Turing". */
 export type DetailLine = { label: string; value: string };
@@ -67,9 +68,17 @@ function labelFor(entry: AuditEntry, key: string): string {
   }[entry.entity_type];
   if (fromTo && key === "from") return fromTo[0];
   if (fromTo && key === "to") return fromTo[1];
+  // A refused correction changed nothing: these times were only asked for.
+  const after = entry.details.decision === "rejected" ? "demandé" : "après";
+  if (key === "after_in") {
+    return after === "après" ? "Arrivée après" : "Arrivée demandée";
+  }
+  if (key === "after_out") return `Départ ${after}`;
   return (
     {
       user: "Personne",
+      before_in: "Arrivée avant",
+      before_out: "Départ avant",
       manager: "Manager",
       role: "Rôle",
       change: "Changement",
@@ -88,6 +97,11 @@ function labelFor(entry: AuditEntry, key: string): string {
 function valueFor(entry: AuditEntry, key: string, value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   switch (key) {
+    case "before_in":
+    case "before_out":
+    case "after_in":
+    case "after_out":
+      return formatParis(text(value));
     case "user":
     case "manager":
       return named(entry, value);
@@ -129,6 +143,10 @@ const KEY_ORDER = [
   "role",
   "change",
   "decision",
+  "before_in",
+  "before_out",
+  "after_in",
+  "after_out",
   "is_active",
   "fields",
   "format",
@@ -156,15 +174,36 @@ export function describeDetails(entry: AuditEntry): DetailLine[] {
     }));
 }
 
+/** The target when it still has a name, else the person the line concerns. */
+function targetId(entry: AuditEntry): string | null {
+  const ids = [entry.entity_id, entry.details?.user];
+  const known = ids.find((id) => id && entry.names[String(id)]);
+  return known ? String(known) : null;
+}
+
 /**
  * Who or what the line is about: the target by name ("Équipe démo 03"), else
  * the person it concerns (the owner of an absence or a planning slot), else null.
  */
 export function targetName(entry: AuditEntry): string | null {
-  const ids = [entry.entity_id, entry.details?.user];
-  for (const id of ids) {
-    const name = id ? entry.names[String(id)] : undefined;
-    if (name) return name;
+  const id = targetId(entry);
+  return id ? entry.names[id] : null;
+}
+
+/**
+ * Page that shows the target, or null when there is nothing left to open.
+ * The address carries the identifier only, never a name or an e-mail.
+ */
+export function targetPath(entry: AuditEntry): string | null {
+  const id = targetId(entry);
+  if (!id) return null;
+  const scope = entry.details?.scope;
+  const isOwner = id !== entry.entity_id;
+  if (isOwner || entry.entity_type === "User" || scope === "user") {
+    return `/utilisateurs?compte=${id}`;
+  }
+  if (entry.entity_type === "Team" || scope === "team") {
+    return `/equipes?equipe=${id}`;
   }
   return null;
 }

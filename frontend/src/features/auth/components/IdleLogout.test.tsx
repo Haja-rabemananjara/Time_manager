@@ -25,7 +25,9 @@ describe("IdleLogout", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     await wait(MINUTE + 1000);
-    const dialog = screen.getByRole("dialog", { name: "Toujours là ?" });
+    const dialog = screen.getByRole("dialog", {
+      name: "Votre session va se fermer",
+    });
     expect(dialog).toHaveTextContent("déconnecté(e) dans 59 s");
     expect(dialog).toHaveTextContent("Votre pointage en cours reste ouvert.");
     await wait(10_000);

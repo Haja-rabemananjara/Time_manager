@@ -17,7 +17,7 @@ export function isMicrosoftLoginEnabled(): boolean {
 
 let client: Promise<PublicClientApplication> | null = null;
 
-/** One MSAL client per page, created on the first sign-in only. */
+/** One MSAL client per page, kept once it is ready. */
 function msal(): Promise<PublicClientApplication> {
   client ??= (async () => {
     const { clientId, tenantId } = env();
@@ -31,8 +31,22 @@ function msal(): Promise<PublicClientApplication> {
     });
     await app.initialize();
     return app;
-  })();
+  })().catch((error: unknown) => {
+    // Forget the failed client, so the next click tries again.
+    client = null;
+    throw error;
+  });
   return client;
+}
+
+/**
+ * Gets the MSAL client ready while the login page is open, so the click
+ * opens the Microsoft window without waiting for it. A failure here is
+ * silent: the click tries again and shows the error.
+ */
+export function prepareMicrosoftLogin(): void {
+  if (!isMicrosoftLoginEnabled()) return;
+  msal().catch(() => undefined);
 }
 
 /**

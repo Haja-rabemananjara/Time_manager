@@ -167,7 +167,7 @@ export function UserFormDialog({
           <DialogDescription>
             {isEdit
               ? "Les changements s'appliquent dès l'enregistrement."
-              : "Un e-mail d'invitation lui permettra de choisir son mot de passe."}
+              : "La personne sera prévenue par e-mail de la création de son compte."}
           </DialogDescription>
         </DialogHeader>
 
@@ -219,7 +219,8 @@ export function UserFormDialog({
               >
                 Générez-le ou saisissez-le (12 caractères minimum), puis
                 transmettez-le à la personne : elle pourra le changer depuis «
-                Mon profil ».
+                Mon profil ». Sans mot de passe, elle ne pourra se connecter
+                qu'avec son compte Microsoft.
               </p>
             </div>
           )}

@@ -11,6 +11,7 @@ from apps.reports.views import (
     KpiHistoryView,
     TeamReportView,
     TeamTrendsView,
+    TimesheetView,
 )
 
 urlpatterns = [
@@ -29,6 +30,7 @@ urlpatterns = [
     path("reports/arrivals/", ArrivalsReportView.as_view(), name="report-arrivals"),
     path("reports/alerts/", AlertsView.as_view(), name="report-alerts"),
     path("reports/history/", KpiHistoryView.as_view(), name="report-history"),
+    path("reports/timesheet/", TimesheetView.as_view(), name="report-timesheet"),
     path(
         "reports/export/csv/",
         ExportReportView.as_view(),

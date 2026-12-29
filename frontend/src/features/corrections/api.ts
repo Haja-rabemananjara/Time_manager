@@ -49,7 +49,7 @@ async function send<T = Correction>(path: string, body: unknown): Promise<T> {
 }
 
 /** The server's own message: it says why the request was refused. */
-async function failure(response: Response): Promise<Error> {
+export async function failure(response: Response): Promise<Error> {
   try {
     const body = (await response.json()) as { error?: { message?: string } };
     if (body.error?.message) return new Error(body.error.message);

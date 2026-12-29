@@ -72,6 +72,33 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
         </div>
       )}
 
+      {isMicrosoftLoginEnabled() && (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 w-full"
+            disabled={isPending || microsoft.isPending}
+            onClick={onMicrosoftLogin}
+          >
+            {microsoft.isPending ? (
+              <Loader2Icon className="animate-spin" aria-hidden />
+            ) : (
+              <img src={microsoftLogo} alt="" className="size-4" />
+            )}
+            Continuer avec Microsoft
+          </Button>
+
+          <div className="flex items-center gap-4" role="presentation">
+            <span className="h-px flex-1 bg-border" />
+            <span className="text-xs text-muted-foreground">
+              ou avec votre e-mail
+            </span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
+        </>
+      )}
+
       <div className="space-y-2">
         <Label htmlFor="email">Adresse e-mail</Label>
         <div className="relative">
@@ -95,15 +122,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label htmlFor="password">Mot de passe</Label>
-          <a
-            href="/mot-de-passe-oublie"
-            className="rounded-sm text-xs font-medium text-primary transition-colors duration-150 hover:text-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            Mot de passe oublié ?
-          </a>
-        </div>
+        <Label htmlFor="password">Mot de passe</Label>
         <div className="relative">
           <LockKeyholeIcon className={iconClass} aria-hidden />
           <Input
@@ -174,31 +193,6 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           </>
         )}
       </Button>
-
-      {isMicrosoftLoginEnabled() && (
-        <>
-          <div className="flex items-center gap-4" role="presentation">
-            <span className="h-px flex-1 bg-border" />
-            <span className="text-xs text-muted-foreground">ou</span>
-            <span className="h-px flex-1 bg-border" />
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 w-full"
-            disabled={isPending || microsoft.isPending}
-            onClick={onMicrosoftLogin}
-          >
-            {microsoft.isPending ? (
-              <Loader2Icon className="animate-spin" aria-hidden />
-            ) : (
-              <img src={microsoftLogo} alt="" className="size-4" />
-            )}
-            Continuer avec Microsoft
-          </Button>
-        </>
-      )}
     </form>
   );
 }

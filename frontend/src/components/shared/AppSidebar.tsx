@@ -1,5 +1,7 @@
 import { NavLink } from "react-router-dom";
 
+import { preloadPage } from "@/lib/pages";
+
 import primebankLogo from "@/assets/primebank-logo-black.png";
 import primebankLogoWhite from "@/assets/primebank-logo-white.png";
 import {
@@ -50,6 +52,10 @@ function SidebarItem({
     <NavLink
       to={item.to}
       onClick={onNavigate}
+      // The pointer or the focus on the link: the page starts loading before the click.
+      onPointerEnter={() => preloadPage(item.to as string)}
+      onFocus={() => preloadPage(item.to as string)}
+      onTouchStart={() => preloadPage(item.to as string)}
       className={({ isActive }) =>
         isActive
           ? `${ITEM_CLASS} bg-primary-soft text-primary before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r before:bg-primary`

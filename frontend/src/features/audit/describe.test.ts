@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { entry } from "@/test/fixtures/audit";
 
-import { describeDetails, targetName } from "./describe";
+import { describeDetails, targetName, targetPath } from "./describe";
 
 const ALAN = "33333333-aaaa-bbbb-cccc-000000000003";
 const GRACE = "44444444-aaaa-bbbb-cccc-000000000004";
@@ -189,5 +189,28 @@ describe("targetName", () => {
   it("is null without a target, or when the target has no name", () => {
     expect(targetName(entry({ entity_id: null }))).toBeNull();
     expect(targetName(entry({ names: {} }))).toBeNull();
+  });
+});
+
+describe("targetPath", () => {
+  const names = { [ALAN]: "Alan Turing", [TEAM]: "Support" };
+
+  it.each([
+    ["User", ALAN, {}, `/utilisateurs?compte=${ALAN}`],
+    ["Team", TEAM, { user: ALAN }, `/equipes?equipe=${TEAM}`],
+    ["Report", TEAM, { scope: "team" }, `/equipes?equipe=${TEAM}`],
+    ["Report", ALAN, { scope: "user" }, `/utilisateurs?compte=${ALAN}`],
+    ["Assistant", TEAM, { scope: "team" }, `/equipes?equipe=${TEAM}`],
+    ["Absence", GRACE, { user: ALAN }, `/utilisateurs?compte=${ALAN}`],
+  ])("opens the page behind a %s line (%s)", (type, id, details, path) => {
+    const line = entry({ entity_type: type, entity_id: id, details, names });
+    expect(targetPath(line)).toBe(path);
+  });
+
+  it("is null when the target is gone or has no page", () => {
+    expect(targetPath(entry({ names: {} }))).toBeNull();
+    expect(targetPath(entry({ entity_id: null, details: {} }))).toBeNull();
+    const unknown = entry({ entity_type: "Gizmo", entity_id: ALAN, names });
+    expect(targetPath(unknown)).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { useReportQuery } from "./use-report-query";
+import { reportQuery, useReportQuery } from "./use-report-query";
 
 /** GET /v1/reports/arrivals/: first arrivals by gap to the planned start. */
 export type ArrivalsReport = {
@@ -9,6 +9,10 @@ export type ArrivalsReport = {
 };
 
 const hasBuckets = (report: ArrivalsReport) => Array.isArray(report.buckets);
+
+/** Arrivals for a query string. Shared with the menu, which loads it ahead. */
+export const arrivalsQuery = (query: string) =>
+  reportQuery<ArrivalsReport>("/v1/reports/arrivals/", query, hasBuckets);
 
 /** Arrivals of a team or a person; `enabled` skips the call for employees. */
 export function useArrivals(

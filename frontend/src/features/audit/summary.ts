@@ -80,6 +80,8 @@ export function summarize(entry: AuditEntry): string {
         ] ?? "changé";
       return `${who} a ${verb} une absence de ${person}${period}.`;
     }
+    case "leave_decided":
+      return `${who} a ${d.decision === "approved" ? "accepté" : "refusé"} la demande de congé de ${person}${period}.`;
     case "schedule_changed":
     case "remote_decided": {
       const verb = {
@@ -97,7 +99,7 @@ export function summarize(entry: AuditEntry): string {
     case "clock_marked_incomplete":
       return `Un pointage a été marqué incomplet : il manque une arrivée ou un départ.`;
     case "correction_decided":
-      return `${who} a ${d.decision === "approved" ? "accepté" : "refusé"} une demande de correction de pointage.`;
+      return `${who} a ${d.decision === "approved" ? "accepté" : "refusé"} une demande de correction de pointage${d.user ? ` de ${person}` : ""}.`;
     case "data_exported": {
       const what = d.scope === "user" ? "de" : "de l'équipe";
       return `${who} a exporté le rapport ${what} ${target} en ${String(d.format).toUpperCase()}, du ${day(d.from)} au ${day(d.to)}.`;

@@ -43,6 +43,7 @@ const team = {
 function backend(people: unknown[] = []) {
   mockedFetch.mockImplementation(async (path: string) => {
     if (path.startsWith("/v1/schedules/")) return page([slot]);
+    if (path.startsWith("/v1/leave-requests/")) return page([]);
     if (path.startsWith("/v1/absences/")) return page([absence]);
     const members = /^\/v1\/teams\/([^/]+)\/members\/$/.exec(path);
     if (members) {

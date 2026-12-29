@@ -1,11 +1,25 @@
 import uuid
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.reports.kpis import COMPARISONS
 from apps.users.models import User
 
 MAX_PERIOD_DAYS = 366
+
+
+class TimesheetParamsSerializer(serializers.Serializer):
+    month = serializers.DateField(
+        input_formats=["%Y-%m"],
+        error_messages={"invalid": "Indiquez un mois, par exemple 2026-11."},
+    )
+    user = serializers.UUIDField(required=False)
+
+    def validate_month(self, value):
+        if value >= timezone.localdate().replace(day=1):
+            raise serializers.ValidationError("Le relevé est disponible une fois le mois terminé.")
+        return value
 
 
 class ReportPeriodSerializer(serializers.Serializer):

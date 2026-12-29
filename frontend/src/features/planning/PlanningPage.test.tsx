@@ -84,6 +84,7 @@ function backend({
     if (path.startsWith("/v1/schedules/")) {
       return failSchedules ? new Response(null, { status: 500 }) : page(slots);
     }
+    if (path.startsWith("/v1/leave-requests/")) return page([]);
     if (path.startsWith("/v1/absences/")) return page(absences);
     const members = /^\/v1\/teams\/([^/]+)\/members\/$/.exec(path);
     if (members) {
@@ -118,6 +119,19 @@ describe("PlanningPage", () => {
     sessionStorage.clear();
   });
 
+  it.each([
+    ["employee", true],
+    ["manager", true],
+    ["admin", false],
+  ] as const)("offers to ask for a leave: %s, %s", async (role, offered) => {
+    signIn(role, "u2");
+    backend({ slots: [slot] });
+    render(<PlanningPage />);
+    await screen.findByText("09:00-17:00");
+    expect(
+      screen.queryAllByRole("button", { name: "Demander un congé" }),
+    ).toHaveLength(offered ? 1 : 0);
+  });
   it("shows an employee their own week, read only", async () => {
     signIn("employee", "u2");
     backend({ slots: [slot], absences: [absence] });

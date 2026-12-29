@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 
 import { fakeToken } from "@/test/fake-token";
+import { LEAVE } from "@/test/fixtures/leaves";
+
 import {
   backend,
   mockedFetch,
@@ -63,6 +65,17 @@ describe("ManagerPage", () => {
     expect(mockedFetch).not.toHaveBeenCalledWith(
       expect.stringContaining("/v1/contracts/"),
     );
+  });
+
+  it("counts the leave requests with the remote days to answer", async () => {
+    backend({ leaves: [LEAVE, { ...LEAVE, id: "l2" }] });
+    renderPage();
+    expect(
+      await screen.findByText("1 télétravail, 2 congés"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: /^Accepter le congé/ }),
+    ).toHaveLength(2);
   });
 
   it("keeps the large panels closed until they are opened", async () => {
