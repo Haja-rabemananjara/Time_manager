@@ -9,6 +9,7 @@ export const PAGE_LOADERS = {
   "/pointages": () => import("@/features/clocks/MyClocksPage"),
   "/planning": () => import("@/features/planning/PlanningPage"),
   "/demandes": () => import("@/features/requests/RequestsPage"),
+  "/bureau": () => import("@/features/office/OfficePage"),
   "/manager": () => import("@/features/manager/ManagerPage"),
   "/equipes": () => import("@/features/teams/pages/TeamsListPage"),
   "/utilisateurs": () => import("@/features/users/UsersPage"),

@@ -425,6 +425,24 @@ health and family reasons from managers, and is not a payslip: the application
 holds no pay. Reading someone else's statement is recorded in the audit log.
 The API is `/api/v1/reports/timesheet/?month=2026-11&user=<id>`.
 
+## 3D office view
+
+The "Plan du bureau" screen (`/bureau`, visible to every role) draws the head
+office in 3D with three.js: one floor per department, up to 12 desks per floor
+(36 in total). Desks are filled from the users API, which only returns what the
+caller may see; the demo plan appears when no account is returned. Each
+employee is a figure at their desk, coloured by today's status from
+`GET /api/v1/presence/today` (`backend/apps/presence/`). People at the office
+walk in from the street; remote workers sit at once; absent people (leave,
+unavailable, absent) sit faded, with their status next to their name. The
+toolbar shows everyone, the present people (office and remote) or the absent
+ones, with a count on each button. The presence list beside the scene gives
+arrival times and filters. Sensitive absence reasons are never returned.
+
+Demo data stops before today, so in development run
+`python manage.py seed_presence_today` (DEBUG only, local database) to give the
+demo accounts a status for today; `--reset` removes it.
+
 ## Clock corrections
 
 An employee can ask to correct one of their clocks, or to add a forgotten
