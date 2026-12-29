@@ -20,6 +20,7 @@ from apps.clocks.models import Clock
 from apps.clocks.selectors import LOCAL_TZ, period_bounds, split_by_local_day
 from apps.schedules.models import Schedule
 from apps.users.models import WorkContract
+from core.holidays import holiday_name, is_workday
 
 PUNCTUALITY_WINDOW_MIN = 10
 WORKDAYS_PER_WEEK = 5
@@ -71,7 +72,7 @@ def period_data(users, start, end, today=None) -> PeriodData:
     for schedule in Schedule.objects.filter(user_id__in=ids, date__range=(start, end)).order_by(
         "date", "planned_start"
     ):
-        if schedule.type == Schedule.Type.WORK:
+        if schedule.type == Schedule.Type.WORK and holiday_name(schedule.date) is None:
             schedules[schedule.user_id].append(schedule)
         elif schedule.type in NON_WORKING_TYPES:
             days_off[schedule.user_id].add(schedule.date)
@@ -220,7 +221,7 @@ def _contract_hours(data, user):
     due = 0.0
     day = data.start
     while day <= data.end:
-        if day < data.today and day.weekday() < WORKDAYS_PER_WEEK and day not in days_off:
+        if day < data.today and is_workday(day) and day not in days_off:
             for contract in contracts:
                 if contract.start_date <= day and (
                     contract.end_date is None or day <= contract.end_date
