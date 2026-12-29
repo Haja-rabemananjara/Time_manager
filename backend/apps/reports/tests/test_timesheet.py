@@ -110,7 +110,7 @@ class TestFigures:
         assert sheet["absence_days"] == 1
         assert line(sheet, 1)["note"] == "Jour férié (Jour de l'an)"
         assert line(sheet, 2)["note"] == "Congés payés"
-        
+
     def test_the_gap_is_the_printed_subtraction(self):
         # 141h28 minus 140h00: the reports round it to 1.5 h, a reader expects 1h28.
         assert timesheet._clock(timesheet._gap(141.47, 140.0), signed=True) == "+1h28"

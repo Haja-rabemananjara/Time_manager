@@ -194,7 +194,7 @@ class TestTeamReport:
             team_url(data["team"]), {"from": "2026-12-21", "to": "2027-01-03"}
         )
         assert response.data["holidays"] == ["2026-12-25", "2027-01-01"]
-        
+
     def test_each_member_carries_the_hours_owed(self, data):
         """The table reads the same hours owed as the KPI and the alerts."""
         WorkContract.objects.create(

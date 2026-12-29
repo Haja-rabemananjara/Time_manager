@@ -125,7 +125,7 @@ def test_hours_worked_on_a_public_holiday_still_count():
     data = kpis.period_data([user], christmas, christmas, today=datetime.date(2026, 12, 28))
     assert kpis._hours_balance(data, user) == 3.0
 
-    
+
 def test_today_is_not_judged_on_completeness():
     user = UserFactory()
     plan(user, MONDAY)

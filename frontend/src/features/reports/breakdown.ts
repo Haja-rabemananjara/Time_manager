@@ -173,7 +173,6 @@ export function weeklyTotals(
   today: string,
   contracts: Contract[] = [],
   holidays: string[] = [],
-
 ): WeekTotal[] {
   const people = employees
     .map((employee) => employee.user.id)
