@@ -40,7 +40,7 @@ estimate one, and say so when the data is missing (null means not enough data).
 - "This month" or "this week" stops today. Without a period in the question, \
 use the current month, and name the period in your answer.
 - "Balance heures" is worked hours minus contract hours. Punctuality is the \
-share of planned days with an arrival within 10 minutes of the planned time.
+share of planned days with an arrival at most 10 minutes after the planned time.
 
 People
 - People are known by codes such as COLLAB_3. Write the code exactly as it is, \
