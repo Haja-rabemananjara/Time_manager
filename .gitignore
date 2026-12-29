@@ -4,8 +4,11 @@ __pycache__/
 *.py[cod]
 db.sqlite3
 
-# Environment
+# Environment: every env file stays local, except the shared examples
 .env
+.env.*
+!.env.example
+!.env.prod.example
 .venv/
 venv/
 
@@ -39,20 +42,12 @@ backend/loadtests/accounts.txt
 backend/loadtests/tokens.json
 backend/loadtests/*.csv
 backend/loadtests/report.html
-logs_backend_rush_etendu.txt
-.env.local
-.env.bak
-
-# Prod
-.env.prod
-
-frontend/playwright-report/
-frontend/test-results/
-
-frontend/playwright-report/
-frontend/test-results/
-
-backup-*.sql
-
-backup-*.sql
 backend/loadtests/results/
+logs_backend_rush_etendu.txt
+
+# Playwright
+frontend/playwright-report/
+frontend/test-results/
+
+# Database dumps
+backup-*.sql
