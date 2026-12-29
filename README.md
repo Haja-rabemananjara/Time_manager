@@ -206,10 +206,92 @@ What differs from the local stack:
 - **Mailjet** replaces MailHog. The sender address must be verified in
   Mailjet, or every send is rejected.
 
-TLS is terminated upstream, by the cloud load balancer, so no certificate
-lives in Compose and nginx serves plain HTTP on port 80.
+nginx serves plain HTTP on port 80. Online, Caddy sits in front of it,
+obtains the Let's Encrypt certificate by itself and terminates TLS (see below).
 
-To put it online on a single Azure machine, with HTTPS: [docs/AZURE.md](docs/AZURE.md).
+### Online
+
+**Live demo: <https://timemanager.hajalab.fr>**
+
+```
+timemanager.hajalab.fr (DNS A record, OVH)
+  -> Elastic IP of one AWS EC2 machine (t3.small, Ubuntu 24.04, Stockholm)
+  -> Caddy (HTTPS) -> nginx -> backend / frontend -> PostgreSQL, Redis
+```
+
+The machine runs `docker-compose.prod.yml` plus `docker-compose.azure.yml`,
+which adds Caddy (the name is historical, nothing in it is specific to Azure).
+Images are built on a PC and sent over SSH: nothing is built on the server.
+
+**Once, before the first deployment**
+
+- EC2 instance: Ubuntu 24.04 x86, 20 GB disk, user data =
+  [docs/azure-init.yml](docs/azure-init.yml) (installs Docker, adds 2 GB of swap).
+- Security group: 22 from your own IPv4 only (`x.x.x.x/32`), 80 and 443 open.
+- An Elastic IP on the instance, and a DNS `A` record pointing to it.
+- `.env.prod` from `.env.prod.example`: new secrets, `SITE_ADDRESS` and
+  `DJANGO_ALLOWED_HOSTS` = the host name, `FRONTEND_URL` = `https://` + the host
+  name, `AZURE_CLIENT_ID` / `AZURE_TENANT_ID`, `ASSISTANT_API_KEY` (Groq, `gsk_`).
+  Never `DEMO_PASSWORD`.
+- Microsoft Entra ID, *Authentication*: add `https://<host>/redirect.html` as a
+  single-page application address. Every new address of the site needs it.
+
+**Session variables** (in zsh, write `${=PROD}` where bash takes `$PROD`)
+
+```bash
+HOST=timemanager.hajalab.fr
+KEY=~/.ssh/timemanager.pem
+PROD="docker compose --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.azure.yml"
+IMAGES=ghcr.io/epitechmscpropromo2028/time-manager
+export APP_VERSION=$(git rev-parse --short HEAD)   # or a tag: vX.Y.Z
+```
+
+**Deploy or update the application** (from a clean working tree)
+
+```bash
+${=PROD} build backend frontend
+docker save $IMAGES-backend:$APP_VERSION $IMAGES-frontend:$APP_VERSION | gzip \
+  | ssh -i $KEY ubuntu@$HOST 'gunzip | sudo docker load'
+tar cz docker-compose.prod.yml docker-compose.azure.yml caddy nginx .env.prod \
+  | ssh -i $KEY ubuntu@$HOST 'mkdir -p app && tar xz -C app && chmod 600 app/.env.prod'
+ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD up -d --no-build"
+```
+
+`init`, `backend` and `scheduler` share one image: build only `backend` and
+`frontend`, or the three builds collide. The previous image stays on the
+machine, so going back is the last command with the old `APP_VERSION`.
+
+**Change settings only** (`.env.prod`): send the file again (the `tar` line),
+then recreate the backend. If the site answers 502 afterwards, restart nginx.
+
+```bash
+ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD up -d --no-build --force-recreate backend"
+ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD restart nginx"
+```
+
+The Microsoft client and tenant IDs are written into the frontend when it is built: after changing them, rebuild and send the frontend too.
+
+**Demo data** (the password is typed on the server and differs from the local one)
+
+```bash
+ssh -t -i $KEY ubuntu@$HOST "cd app && read -rsp 'Demo password: ' DEMO_PASSWORD && echo && export DEMO_PASSWORD && \
+  sudo --preserve-env=DEMO_PASSWORD APP_VERSION=$APP_VERSION $PROD run --rm -e DEMO_PASSWORD -e POSTGRES_HOST=db \
+  -e DJANGO_SETTINGS_MODULE=config.settings.dev backend python manage.py seed_demo --reset --weeks 12"
+```
+
+`--reset` only removes the `@demoprimebank.test` accounts. Real accounts stay,
+but the demo teams are created again: give them back to their managers.
+
+**Logs and state**
+
+```bash
+ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD ps -a"
+ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD logs backend --tail 50"
+```
+
+Data lives in Docker volumes (`tm-prod_pg_data`, `tm-prod_media_data`,
+`tm-prod_caddy_data`) and survives every command above. Never run `down -v`
+on the server: it deletes the database.
 
 ### Scheduled jobs
 
@@ -409,8 +491,9 @@ contract, how punctuality evolves, what to look at first.
   `ASSISTANT_MODEL` point to another OpenAI-compatible API (Mistral, Groq, or
   Ollama), without a change in the code. One call has 40 s to answer: too short
   for Ollama on a laptop without a graphics card.
-- **Online, Groq.** The Azure server uses Groq's free tier, which may be opened
-  to other users: see [docs/AZURE.md](docs/AZURE.md#5-ai-assistant).
+- **Online, Groq.** The online server uses Groq's free tier, which may be opened
+  to other users: see [docs/AZURE.md](docs/AZURE.md#5-ai-assistant). The key
+  starts with `gsk_`: a Google key sent to Groq is refused (401, shown as 503).
 - **Read only, same rights as the reports.** The team is checked by the API and
   is not something the model can choose. Figures come from the services behind
   the reports page; the list under each answer shows what was read.
@@ -444,10 +527,11 @@ The code is in `backend/apps/assistant/`: `pseudonyms.py` (names), `tools.py`
 python manage.py seed_demo --reset --users 120
 ```
 
-Creates accounts on `@demoprimebank.test`, password.
+Creates accounts on `@demoprimebank.test`. They all share one password: the
+value of `DEMO_PASSWORD` in your `.env`, also printed at the end of the command.
 Every employee gets a realistic profile (regular, late, remote, part time,
 long absence…), so the KPIs and manager alerts have something to show.
-The command prints the nine demo accounts and what each one demonstrates.
+The command prints the eighteen demo accounts and what each one demonstrates.
 Development only: it refuses to run with `DEBUG=False`.
 
 ---
@@ -482,13 +566,15 @@ Accessibility rules and the dark patterns list are in [docs/UI_GUIDELINES.md](do
 Format: `vMAJOR.MINOR.PATCH` (e.g. `v0.1.0`). An `-rc.1` does not move `latest`.
 
 | Tag | When |
-|---|---|
+| --- | --- |
 | `v0.1.0` | End of Milestone 0 (DevOps groundwork) |
 | `v0.x.0` | End of each milestone |
 | `v1.0.0` | Final defence |
 
 To publish: `git tag -a vX.Y.Z -m "message"` then `git push origin vX.Y.Z`.
-The `release.yml` workflow publishes the images `ghcr.io/<owner>/time-manager-backend|frontend:vX.Y.Z` and `latest`.
+There is no release workflow: the school repository cannot publish to GHCR.
+To put a tag online, `git checkout vX.Y.Z`, set `APP_VERSION=vX.Y.Z` and follow
+[Online](#online).
 
 ---
 
@@ -501,6 +587,7 @@ The `release.yml` workflow publishes the images `ghcr.io/<owner>/time-manager-ba
 Academic project
 
 ## Notifications push
+
 - Set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in the `.env` file (one key pair per environment).
 - After changing the keys, recreate the `backend` and `scheduler` services, then re-enable push notifications.
 - Only compliance alerts are automatically sent as push notifications.
