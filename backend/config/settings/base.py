@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "apps.administration",
     "apps.system",
     "apps.absences",
+    "apps.presence",
     "apps.assistant",
     "apps.feedback",
 ]

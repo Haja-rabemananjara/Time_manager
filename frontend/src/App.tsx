@@ -29,6 +29,7 @@ const HomePage = page("/accueil", "HomePage");
 const MyClocksPage = page("/pointages", "MyClocksPage");
 const PlanningPage = page("/planning", "PlanningPage");
 const RequestsPage = page("/demandes", "RequestsPage");
+const OfficePage = page("/bureau", "OfficePage");
 const ManagerPage = page("/manager", "ManagerPage");
 const ReportsPage = page("/rapports", "ReportsPage");
 const AssistantPage = page("/assistant", "AssistantPage");
@@ -82,6 +83,7 @@ function App() {
           <Route path="/pointages" element={<MyClocksPage />} />
           <Route path="/planning" element={<PlanningPage />} />
           <Route path="/demandes" element={<RequestsPage />} />
+          <Route path="/bureau" element={<OfficePage />} />
           <Route
             path="/manager"
             element={

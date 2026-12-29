@@ -113,6 +113,7 @@ MATRIX = [
     ("GET", "clocks/me/review", None, 401, 200, 200, 200, 200),
     ("GET", "clocks/me/current", None, 401, 200, 200, 200, 200),
     ("GET", "presence", None, 401, 200, 200, 200, 200),
+    ("GET", "presence/today", None, 401, 200, 200, 200, 200),
     # Teams
     ("GET", "teams/", None, 401, 200, 200, 200, 200),
     ("POST", "teams/", {"name": "New", "manager_id": "{manager}"}, 401, 403, 403, 403, 201),
