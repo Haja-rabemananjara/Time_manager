@@ -13,6 +13,7 @@ import { useMe } from "@/features/account/hooks/use-me";
 import { useNow } from "@/features/auth/hooks/use-now";
 import { AdminCorrections } from "@/features/corrections/AdminCorrections";
 import { ClockCard } from "@/features/dashboard/components/ClockCard";
+import { DayCourseCard } from "@/features/dashboard/components/DayCourseCard";
 import { RecentHistory } from "@/features/dashboard/components/RecentHistory";
 import { StatTile } from "@/features/dashboard/components/StatTile";
 import { WeekHoursChart } from "@/features/dashboard/components/WeekHoursChart";
@@ -22,6 +23,7 @@ import { formatDay, isoWeek, minutesOfDay, today as dayOf } from "@/lib/day";
 import { useClock, type OpenClock } from "../dashboard/hooks/use-clock";
 import { punchMessage } from "../dashboard/punch";
 import { useDashboard } from "../dashboard/hooks/use-dashboard";
+import { useDayCourse } from "../dashboard/hooks/use-day-course";
 
 const NO_VALUE = "--";
 
@@ -79,6 +81,7 @@ export function HomePage() {
   const today = dayOf(now);
   const data = useDashboard(today);
   const { figures } = data;
+  const course = useDayCourse(today, now);
 
   const hour = minutesOfDay(now) / 60;
   const greeting = hour >= 18 || hour < 5 ? "Bonsoir" : "Bonjour";
@@ -106,30 +109,37 @@ export function HomePage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <header>
-        {state.status === "loading" && (
-          <span className="sr-only" role="status">
-            Chargement du profil…
-          </span>
-        )}
-        <h1
-          aria-busy={state.status === "loading"}
-          className="flex items-center gap-2 text-2xl font-bold tracking-tight"
-        >
-          {state.status === "loading" ? (
-            <>
-              {greeting},
-              <Skeleton aria-hidden className="h-7 w-28" style={wave(0)} />
-            </>
-          ) : firstName ? (
-            `${greeting}, ${firstName}`
-          ) : (
-            greeting
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          {state.status === "loading" && (
+            <span className="sr-only" role="status">
+              Chargement du profil…
+            </span>
           )}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground first-letter:uppercase">
-          {date} · Semaine {week}
-        </p>
+          <h1
+            aria-busy={state.status === "loading"}
+            className="flex items-center gap-2 text-2xl font-bold tracking-tight"
+          >
+            {state.status === "loading" ? (
+              <>
+                {greeting},
+                <Skeleton aria-hidden className="h-7 w-28" style={wave(0)} />
+              </>
+            ) : firstName ? (
+              `${greeting}, ${firstName}`
+            ) : (
+              greeting
+            )}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground first-letter:uppercase">
+            {date} · Semaine {week}
+          </p>
+        </div>
+        {course === undefined ? (
+          <div aria-hidden className="aspect-[424/182] w-full max-w-xs" />
+        ) : (
+          course && <DayCourseCard course={course} />
+        )}
       </header>
 
       {clockState.status === "loading" ? (
