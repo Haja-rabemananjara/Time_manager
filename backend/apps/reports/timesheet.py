@@ -37,7 +37,8 @@ MONTHS = (
 )
 TO_FIX = "Départ à régulariser"
 NOTICE = (
-    "Ce relevé récapitule les heures pointées. Ce n'est pas un bulletin de paie. "
+    "Ce relevé récapitule les heures pointées, sans les pauses entre deux pointages. "
+    "Ce n'est pas un bulletin de paie. "
     "Une correction validée après cette date n'y figure pas : téléchargez-le à nouveau."
 )
 
@@ -48,6 +49,11 @@ def month_end(first_day):
 
 def month_label(first_day):
     return f"{MONTHS[first_day.month - 1]} {first_day.year}"
+
+
+def _gap(total, due):
+    """Total minus due, to the minute: the reader can check the subtraction."""
+    return None if due is None else (round(total * 60) - round(due * 60)) / 60
 
 
 def _day(day, clocks, hours, absence, is_off):
@@ -86,7 +92,7 @@ def build(user, first_day, *, show_sensitive):
         "contracts": [float(contract.weekly_hours) for contract in data.contracts.get(user.pk, ())],
         "total_hours": stats["total_hours"],
         "due_hours": stats["due_hours"],
-        "gap_hours": stats["gap_hours"],
+        "gap_hours": _gap(stats["total_hours"], stats["due_hours"]),
         "worked_days": stats["worked_days"],
         # A day off on a week-end takes no working day.
         "absence_days": sum(day.weekday() < kpis.WORKDAYS_PER_WEEK for day in days_off),
