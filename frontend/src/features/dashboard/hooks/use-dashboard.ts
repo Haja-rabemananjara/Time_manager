@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { clockKeys, useMyClocks, useMySummary } from "@/features/clocks/hooks";
 import type { ArrivalsReport } from "@/features/reports/hooks/use-arrivals";
@@ -29,18 +29,31 @@ async function getMonthFigures(today: Day) {
   return monthFigures(report, arrivals);
 }
 
-/** Everything the home page shows besides the clock card. Undefined while loading. */
-export function useDashboard(today: Day) {
-  const queryClient = useQueryClient();
-  const monday = startOfWeek(today);
-  const summary = useMySummary({ from: monday, to: addDays(monday, 6) });
-  // Seven days: further back, a weekday alone would not say which week.
-  const clocks = useMyClocks({ from: addDays(today, -6), to: today });
-  const figures = useQuery({
+/** Month figures of the home page. Shared with the menu, which loads it ahead. */
+export const monthFiguresQuery = (today: Day) =>
+  queryOptions({
     // Under the clocks' key: a clock in or out refreshes these figures too.
     queryKey: [...clockKeys.all, "figures", today],
     queryFn: () => getMonthFigures(today),
   });
+
+/** The week and the last seven days the home page reads. */
+export const homeRanges = (today: Day) => {
+  const monday = startOfWeek(today);
+  return {
+    week: { from: monday, to: addDays(monday, 6) },
+    // Seven days: further back, a weekday alone would not say which week.
+    recent: { from: addDays(today, -6), to: today },
+  };
+};
+
+/** Everything the home page shows besides the clock card. Undefined while loading. */
+export function useDashboard(today: Day) {
+  const queryClient = useQueryClient();
+  const ranges = homeRanges(today);
+  const summary = useMySummary(ranges.week);
+  const clocks = useMyClocks(ranges.recent);
+  const figures = useQuery(monthFiguresQuery(today));
 
   const week = summary.data && weekHours(today, summary.data);
   const day = summary.data?.days.find(({ date }) => date === today);
