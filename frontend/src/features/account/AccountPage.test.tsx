@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
+import { queryWrapper } from "@/test/query";
 
 import { AccountPage } from "./AccountPage";
 
@@ -31,6 +32,7 @@ const renderPage = () =>
         <Route path="/connexion" element={<p>Page de connexion</p>} />
       </Routes>
     </MemoryRouter>,
+    { wrapper: queryWrapper() },
   );
 
 const json = (body: unknown, status = 200) =>

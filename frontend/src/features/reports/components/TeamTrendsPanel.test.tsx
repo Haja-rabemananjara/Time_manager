@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
+import { queryWrapper } from "@/test/query";
 import { checkA11y } from "@/test/axe";
 
 import { TeamTrendsPanel, type TeamTrends } from "./TeamTrendsPanel";
@@ -42,6 +43,7 @@ const WEEK = {
 const show = () =>
   render(
     <TeamTrendsPanel team={{ id: "t1", name: "Support" }} to="2026-03-18" />,
+    { wrapper: queryWrapper() },
   );
 
 describe("TeamTrendsPanel", () => {

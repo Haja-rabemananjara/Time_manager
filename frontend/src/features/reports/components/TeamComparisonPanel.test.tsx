@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
+import { queryWrapper } from "@/test/query";
 
 import { TeamComparisonPanel } from "./TeamComparisonPanel";
 
@@ -35,7 +36,9 @@ const report = (remoteLimit: number | null) => ({
 });
 
 const show = () =>
-  render(<TeamComparisonPanel from="2026-03-02" to="2026-03-06" />);
+  render(<TeamComparisonPanel from="2026-03-02" to="2026-03-06" />, {
+    wrapper: queryWrapper(),
+  });
 
 describe("TeamComparisonPanel", () => {
   beforeEach(() => vi.clearAllMocks());

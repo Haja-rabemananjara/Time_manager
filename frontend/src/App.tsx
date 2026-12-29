@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, useEffect } from "react";
+import { lazy, useEffect, type ComponentType } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -16,59 +16,27 @@ import type { LogoutState } from "@/features/auth/hooks/use-logout";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { getCurrentUser, saveTokens } from "@/features/auth/token-storage";
+import { PAGE_LOADERS, type PagePath } from "@/lib/pages";
 
-const HomePage = lazy(() =>
-  import("@/features/home/HomePage").then((m) => ({ default: m.HomePage })),
-);
-const MyClocksPage = lazy(() =>
-  import("@/features/clocks/MyClocksPage").then((m) => ({
-    default: m.MyClocksPage,
-  })),
-);
-const PlanningPage = lazy(() =>
-  import("@/features/planning/PlanningPage").then((m) => ({
-    default: m.PlanningPage,
-  })),
-);
-const ManagerPage = lazy(() =>
-  import("@/features/manager/ManagerPage").then((m) => ({
-    default: m.ManagerPage,
-  })),
-);
-const ReportsPage = lazy(() =>
-  import("@/features/reports/ReportsPage").then((m) => ({
-    default: m.ReportsPage,
-  })),
-);
-const AssistantPage = lazy(() =>
-  import("@/features/assistant/AssistantPage").then((m) => ({
-    default: m.AssistantPage,
-  })),
-);
-const UsersPage = lazy(() =>
-  import("@/features/users/UsersPage").then((m) => ({ default: m.UsersPage })),
-);
-const AuditPage = lazy(() =>
-  import("@/features/audit/AuditPage").then((m) => ({ default: m.AuditPage })),
-);
-const FeedbackPage = lazy(() =>
-  import("@/features/feedback/FeedbackPage").then((m) => ({
-    default: m.FeedbackPage,
-  })),
-);
-const AccountPage = lazy(() =>
-  import("@/features/account/AccountPage").then((m) => ({
-    default: m.AccountPage,
-  })),
-);
-const SettingsPage = lazy(() =>
-  import("@/features/settings/SettingsPage").then((m) => ({
-    default: m.SettingsPage,
-  })),
-);
-const TeamsListPage = lazy(
-  () => import("@/features/teams/pages/TeamsListPage"),
-);
+const page = <K extends string>(path: PagePath, name: K) =>
+  lazy(() =>
+    PAGE_LOADERS[path]().then((module) => ({
+      default: (module as Record<K, ComponentType>)[name],
+    })),
+  );
+
+const HomePage = page("/accueil", "HomePage");
+const MyClocksPage = page("/pointages", "MyClocksPage");
+const PlanningPage = page("/planning", "PlanningPage");
+const ManagerPage = page("/manager", "ManagerPage");
+const ReportsPage = page("/rapports", "ReportsPage");
+const AssistantPage = page("/assistant", "AssistantPage");
+const UsersPage = page("/utilisateurs", "UsersPage");
+const AuditPage = page("/audit", "AuditPage");
+const FeedbackPage = page("/feedback", "FeedbackPage");
+const AccountPage = page("/profil", "AccountPage");
+const SettingsPage = page("/parametres", "SettingsPage");
+const TeamsListPage = page("/equipes", "default");
 const TeamFormPage = lazy(() => import("@/features/teams/pages/TeamFormPage"));
 
 function LoginRoute() {
