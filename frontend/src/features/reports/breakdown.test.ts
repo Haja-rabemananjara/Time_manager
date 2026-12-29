@@ -45,6 +45,7 @@ const team = (
   date_to: "2026-10-18",
   daily_avg: 0,
   weekly_avg: 0,
+  holidays: [],
   per_member: people.map(([user, total_hours, due_hours, weeks, slots]) => ({
     user,
     total_hours,
@@ -200,6 +201,19 @@ describe("weeklyTotals", () => {
     );
     // Two 35 h contracts: a full week, then Monday to Thursday.
     expect(weeks.map((week) => week.planned)).toEqual([70, 56]);
+  });
+
+  it("plans nothing on a public holiday", () => {
+    const [week] = weeklyTotals(
+      members(DATA),
+      null,
+      WEEK,
+      "2026-10-22",
+      DATA.contracts,
+      ["2026-10-14"],
+    );
+    // Two 35 h contracts over four days.
+    expect(week.planned).toBe(56);
   });
 
   it("plans nothing without contract", () => {

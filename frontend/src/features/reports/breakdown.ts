@@ -172,6 +172,8 @@ export function weeklyTotals(
   range: Range,
   today: string,
   contracts: Contract[] = [],
+  holidays: string[] = [],
+
 ): WeekTotal[] {
   const people = employees
     .map((employee) => employee.user.id)
@@ -191,7 +193,7 @@ export function weeklyTotals(
     const first = weekStart < range.from ? range.from : weekStart;
     const lastKey = [sunday, range.to, today].sort(byDate)[0];
     const workdays = daysOf({ from: first, to: lastKey }).filter(
-      isWeekday,
+      (day) => isWeekday(day) && !holidays.includes(day),
     ).length;
     const weekly = people
       .map((id) => weeklyContract(contracts, id, lastKey))
