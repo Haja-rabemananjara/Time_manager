@@ -124,19 +124,6 @@ VITE_API_URL=/api
 VITE_PROXY_TARGET=http://localhost:8000
 ```
 
-#### Demo accounts
-
-Password for every account: `Demo-PrimeBank-2026`
-
-| Account                                  | Role     | What it shows                          |
-| ---------------------------------------- | -------- | -------------------------------------- |
-| `manager.it.001@demoprimebank.test`      | Manager  | A 19-member team, dashboards and KPIs  |
-| `user.demo.001` … `009@demoprimebank.test` | Employee | One case each: late arrivals, remote work, long absence, no schedule, overtime |
-
-`seed_demo` prints the full list and what each account demonstrates. Useful
-options: `--reset` wipes the demo data first, `--users 120` changes the
-headcount. Development only: the command refuses to run with `DEBUG=False`.
-
 ### Full stack in Docker
 
 Everything in containers behind nginx, on a single port:
@@ -457,7 +444,7 @@ The code is in `backend/apps/assistant/`: `pseudonyms.py` (names), `tools.py`
 python manage.py seed_demo --reset --users 120
 ```
 
-Creates accounts on `@demoprimebank.test`, password `Demo-PrimeBank-2026`.
+Creates accounts on `@demoprimebank.test`, password.
 Every employee gets a realistic profile (regular, late, remote, part time,
 long absence…), so the KPIs and manager alerts have something to show.
 The command prints the nine demo accounts and what each one demonstrates.
