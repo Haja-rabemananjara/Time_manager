@@ -14,8 +14,19 @@ from apps.notifications.catalog import render_message
 from apps.notifications.emails import send_notification_email
 from apps.notifications.models import Notification
 from apps.notifications.push import PUSH_TYPES, send_push
+from apps.users.models import UserPreferences
 
 DEFAULT_CHANNELS = ("in_app", "email")
+
+# Sent by e-mail whatever the person chose: they cannot sign in without it.
+MANDATORY_EMAIL = {Notification.Type.ACCOUNT_CREATED}
+
+
+def _wants_email(user, type):
+    if type in MANDATORY_EMAIL:
+        return True
+    preferences = UserPreferences.objects.filter(user=user).only("channel_email").first()
+    return preferences is None or preferences.channel_email
 
 
 def notify(user, type, payload=None, *, channels=None, dedup_key=None):
@@ -38,6 +49,8 @@ def notify(user, type, payload=None, *, channels=None, dedup_key=None):
     channels = list(channels) if channels is not None else list(DEFAULT_CHANNELS)
     if type in PUSH_TYPES and "push" not in channels:
         channels.append("push")
+    if "email" in channels and not _wants_email(user, type):
+        channels.remove("email")
     title, body = render_message(type, payload)
     idempotent = dedup_key is not None
     key = dedup_key if idempotent else uuid.uuid4().hex

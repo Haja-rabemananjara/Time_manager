@@ -24,6 +24,11 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       rollupOptions: {
+        // redirect.html receives the Microsoft sign-in popup (MSAL redirect bridge).
+        input: {
+          main: path.resolve(import.meta.dirname, "index.html"),
+          redirect: path.resolve(import.meta.dirname, "redirect.html"),
+        },
         output: {
           manualChunks(id) {
             if (
@@ -41,7 +46,8 @@ export default defineConfig(({ mode }) => {
       environment: "jsdom",
       globals: true,
       setupFiles: "./src/test/setup.ts",
-      env: { VITE_API_URL: "/api" },
+      // The CI runs in UTC: so do local runs, unless TZ asks for another zone.
+      env: { VITE_API_URL: "/api", TZ: process.env.TZ ?? "UTC" },
       testTimeout: 20000,
       maxWorkers: 4,
       coverage: {
@@ -51,6 +57,7 @@ export default defineConfig(({ mode }) => {
         exclude: [
           "src/components/ui/**",
           "src/main.tsx",
+          "src/microsoft-redirect.ts",
           "src/test/**",
           "src/**/*.d.ts",
           "src/features/dashboard/types.ts",

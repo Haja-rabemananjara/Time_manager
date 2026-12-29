@@ -14,9 +14,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { formatTime } from "@/lib/day";
 
 import type { WorkMode } from "../hooks/use-clock";
-import { formatMinutes, formatTime } from "../format";
+import { formatMinutes } from "../format";
 
 type ClockCardProps = {
   now: Date;
@@ -38,7 +39,7 @@ export function ClockCard({
   unavailable = false,
   onClockIn,
   onClockOut,
-}: ClockCardProps) {
+}: Readonly<ClockCardProps>) {
   const working = clockedInAt !== null;
   const elapsedMinutes =
     working && clockedInAt
@@ -52,18 +53,21 @@ export function ClockCard({
     ? "Enregistrement en cours…"
     : "Pointage indisponible pour le moment";
   const [workMode, setWorkMode] = useState<WorkMode>("office");
-  const time = now.toLocaleTimeString("fr-FR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const time = formatTime(now);
+
+  const handleClick = () => {
+    if (disabled) return;
+    if (working) onClockOut();
+    else onClockIn(workMode);
+  };
 
   const actionButton = (
     <Button
       size="lg"
       variant={working ? "destructive" : "default"}
-      disabled={disabled}
-      onClick={working ? onClockOut : () => onClockIn(workMode)}
-      className="w-full sm:w-auto"
+      aria-disabled={disabled}
+      onClick={handleClick}
+      className="w-full sm:w-auto aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
     >
       {pending ? (
         <Loader2Icon aria-hidden className="animate-spin" />
@@ -97,7 +101,7 @@ export function ClockCard({
             />
             {working
               ? `En service depuis ${formatTime(clockedInAt)} · ${formatMinutes(elapsedMinutes)}`
-              : "Vous n'avez pas encore pointé aujourd'hui"}
+              : "Aucun pointage en cours"}
           </p>
         </div>
 
@@ -123,11 +127,7 @@ export function ClockCard({
 
           {disabled ? (
             <Tooltip>
-              <TooltipTrigger asChild>
-                <span tabIndex={0} className="inline-flex">
-                  {actionButton}
-                </span>
-              </TooltipTrigger>
+              <TooltipTrigger asChild>{actionButton}</TooltipTrigger>
               <TooltipContent>{tooltipMessage}</TooltipContent>
             </Tooltip>
           ) : (

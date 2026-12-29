@@ -13,6 +13,9 @@ export type ReportPerson = {
 
 export type WeekHours = { week_start: string; hours: number };
 
+/** Planned work slots of one weekday (0 = Monday); a refused remote day is on site. */
+export type PlannedSlots = { weekday: number; on_site: number; remote: number };
+
 /** One member of GET /v1/reports/team/{id}/. Hours are decimal. */
 export type MemberStats = {
   user: ReportPerson;
@@ -26,6 +29,8 @@ export type MemberStats = {
   gap_hours: number | null;
   /** Hours week by week, so the charts need no call per member. */
   weeks: WeekHours[];
+  /** Counted by the server: a large company has too many slots to download. */
+  planned_slots: PlannedSlots[];
 };
 
 /** GET /v1/reports/team/{id}/?from=&to= */
@@ -85,11 +90,48 @@ export async function downloadExport(
   const params = new URLSearchParams({ from, to });
   if (target) params.set("target", target);
   const response = await apiFetch(`/v1/reports/export/${format}/?${params}`);
+  await saveFile(response, `rapport-${from}-${to}.${format}`);
+}
+
+/** Downloads GET /v1/reports/timesheet/: one's own, or `user`'s. month is YYYY-MM. */
+export async function downloadTimesheet(
+  month: string,
+  user?: string,
+): Promise<void> {
+  const params = new URLSearchParams({ month, ...(user ? { user } : {}) });
+  const response = await apiFetch(`/v1/reports/timesheet/?${params}`);
+  await saveFile(response, `releve-heures-${month}.pdf`);
+}
+
+async function saveFile(response: Response, name: string): Promise<void> {
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
   link.href = url;
-  link.download = `rapport-${from}-${to}.${format}`;
+  link.download = name;
   link.click();
   URL.revokeObjectURL(url);
 }
+
+/** One KPI value, without trend: a point of the history. */
+export type KpiValue = {
+  key: string;
+  label: string;
+  unit: string;
+  value: number | null;
+};
+
+/** GET /v1/reports/history/?from=&to=&target=: KPIs month by month. */
+export type KpiHistory = {
+  target: string;
+  date_from: string;
+  date_to: string;
+  months: {
+    month: string;
+    date_from: string;
+    date_to: string;
+    /** At least one clock in the month: months without any are not drawn. */
+    has_data: boolean;
+    kpis: KpiValue[];
+  }[];
+};

@@ -1,7 +1,9 @@
 import { Trash2Icon, XIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { formatMinutes } from "@/features/dashboard/format";
+import { formatDay } from "@/lib/day";
 import { cn } from "@/lib/utils";
 
 import { KIND_STYLES } from "../kinds";
@@ -27,6 +29,8 @@ type SlotDetailProps = {
   onEdit: (slot: Schedule) => void;
   onDelete: (slot: Schedule) => void;
   onClose: () => void;
+  /** What the owner can do with their own slot, such as asking for remote work. */
+  actions?: ReactNode;
 };
 
 /** Side panel with the details of the selected slot. */
@@ -40,8 +44,9 @@ export function SlotDetail({
   onEdit,
   onDelete,
   onClose,
+  actions,
 }: SlotDetailProps) {
-  const day = new Date(`${slot.date}T00:00:00`);
+  const day = slot.date;
   const person =
     people.find((entry) => entry.id === slot.user.id) ??
     ({ ...slot.user, role: "employee" } as Person);
@@ -53,7 +58,7 @@ export function SlotDetail({
       slotsOn(slots, day, entry.id).length === 0 &&
       !absenceOn(absences, day, entry.id),
   );
-  const dateLabel = day.toLocaleDateString("fr-FR", {
+  const dateLabel = formatDay(day, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -127,6 +132,8 @@ export function SlotDetail({
           </ul>
         </div>
       )}
+
+      {actions && <div className="mt-6 space-y-2">{actions}</div>}
 
       {canEdit && (
         <div className="mt-6 space-y-2">

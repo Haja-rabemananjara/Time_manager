@@ -1,6 +1,9 @@
 import { NavLink } from "react-router-dom";
 
+import { preloadPage } from "@/lib/pages";
+
 import primebankLogo from "@/assets/primebank-logo-black.png";
+import primebankLogoWhite from "@/assets/primebank-logo-white.png";
 import {
   Tooltip,
   TooltipContent,
@@ -9,6 +12,7 @@ import {
 import { ROLE_LABELS, type TokenClaims } from "@/features/auth/jwt";
 
 import { initialsFromEmail, sectionsForRole, type NavItem } from "./nav-config";
+import { PresenceDot } from "./PresenceDot";
 
 const ITEM_CLASS =
   "relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150";
@@ -48,6 +52,10 @@ function SidebarItem({
     <NavLink
       to={item.to}
       onClick={onNavigate}
+      // The pointer or the focus on the link: the page starts loading before the click.
+      onPointerEnter={() => preloadPage(item.to as string)}
+      onFocus={() => preloadPage(item.to as string)}
+      onTouchStart={() => preloadPage(item.to as string)}
       className={({ isActive }) =>
         isActive
           ? `${ITEM_CLASS} bg-primary-soft text-primary before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r before:bg-primary`
@@ -70,7 +78,16 @@ export function AppSidebar({ user, onNavigate }: AppSidebarProps) {
   return (
     <div className="flex h-full flex-col border-r border-sidebar-border bg-sidebar">
       <div className="relative border-b border-sidebar-border px-5 py-5">
-        <img src={primebankLogo} alt="PrimeBank" className="h-7 w-auto" />
+        <img
+          src={primebankLogo}
+          alt="PrimeBank"
+          className="h-7 w-auto dark:hidden"
+        />
+        <img
+          src={primebankLogoWhite}
+          alt="PrimeBank"
+          className="hidden h-7 w-auto dark:block"
+        />
         <p className="mt-1.5 pl-px text-xs text-sidebar-foreground">
           Time Manager
         </p>
@@ -99,9 +116,10 @@ export function AppSidebar({ user, onNavigate }: AppSidebarProps) {
       <div className="relative flex items-center gap-3 border-t border-sidebar-border p-4">
         <span
           aria-hidden
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-semibold text-primary-foreground"
+          className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-semibold text-primary-foreground"
         >
           {initialsFromEmail(user.email)}
+          <PresenceDot userId={user.user_id} />
         </span>
         <div className="min-w-0 leading-tight">
           <p className="truncate text-[13px] font-medium text-sidebar-foreground-strong">

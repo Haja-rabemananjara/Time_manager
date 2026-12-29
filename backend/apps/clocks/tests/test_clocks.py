@@ -40,6 +40,27 @@ class ClockInTests(APITestCase):
         self.assertEqual(first.data["id"], second.data["id"])
         self.assertEqual(Clock.objects.filter(user=self.user).count(), 1)
 
+    def test_second_clock_in_keeps_the_first_arrival(self):
+        self.client.force_authenticate(self.user)
+        self.client.post(self.url, {"work_mode": "office"}, format="json")
+        first = Clock.objects.get(user=self.user)
+
+        self.client.post(self.url, {"work_mode": "remote"}, format="json")
+
+        again = Clock.objects.get(user=self.user)
+        self.assertEqual(again.clock_in, first.clock_in)
+        self.assertEqual(again.work_mode, "office")
+
+    def test_clock_in_after_departure_opens_a_new_clock(self):
+        self.client.force_authenticate(self.user)
+        first = self.client.post(self.url, {"work_mode": "office"}, format="json")
+        self.client.post(reverse("clock-out"))
+
+        second = self.client.post(self.url, {"work_mode": "office"}, format="json")
+
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED)
+        self.assertNotEqual(second.data["id"], first.data["id"])
+
     def test_clock_in_invalid_work_mode_returns_400(self):
         self.client.force_authenticate(self.user)
         response = self.client.post(self.url, {"work_mode": "beach"}, format="json")

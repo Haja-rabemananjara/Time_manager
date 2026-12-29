@@ -126,6 +126,24 @@ describe("AppLayout", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows the feedback in the sidebar to admins only", () => {
+    const entry = () =>
+      within(
+        screen.getByRole("navigation", { name: "Navigation principale" }),
+      ).queryByRole("link", { name: "Feedback" });
+
+    renderLayout("admin");
+    expect(entry()).toHaveAttribute("href", "/feedback");
+    cleanup();
+
+    renderLayout("manager");
+    expect(entry()).not.toBeInTheDocument();
+    cleanup();
+
+    renderLayout("employee");
+    expect(entry()).not.toBeInTheDocument();
+  });
+
   it("shows the audit log in the sidebar to admins only", () => {
     const entry = () =>
       within(

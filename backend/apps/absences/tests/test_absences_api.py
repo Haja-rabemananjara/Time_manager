@@ -80,6 +80,13 @@ class TestList:
         assert response.data["count"] == 1
         assert response.data["results"][0]["start_date"] == MONDAY.isoformat()
 
+    def test_filters_by_team(self, data):
+        for user in data.values():
+            make_absence(user)
+        team = Team.objects.get(name="Support")
+        response = client_for(data["admin"]).get(URL, {"team": team.id})
+        assert [row["user"]["id"] for row in response.data["results"]] == [str(data["member"].id)]
+
     def test_invalid_filter_gets_400(self, data):
         response = client_for(data["manager"]).get(URL, {"date_to": "demain"})
         assert response.status_code == status.HTTP_400_BAD_REQUEST

@@ -1,3 +1,4 @@
+import { PresenceDot } from "@/components/shared/PresenceDot";
 import {
   Table,
   TableBody,
@@ -61,9 +62,10 @@ export function CollaboratorTable({ rows }: { rows: CollaboratorRow[] }) {
                 <div className="flex items-center gap-3">
                   <span
                     aria-hidden
-                    className="hidden size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground sm:flex"
+                    className="relative hidden size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground sm:flex"
                   >
                     {row.initials}
+                    <PresenceDot userId={row.id} />
                   </span>
                   <div className="min-w-0">
                     <p className="truncate font-medium">{row.name}</p>

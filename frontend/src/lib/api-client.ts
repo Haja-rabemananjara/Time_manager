@@ -4,16 +4,15 @@ import {
   getRefreshToken,
   saveTokens,
 } from "@/features/auth/token-storage";
+import { announceSessionExpired } from "@/lib/session";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "/api";
 
 let refreshPromise: Promise<string | null> | null = null;
 
-function redirectToLogin(): void {
+function endSession(): void {
   clearTokens();
-  if (window.location.pathname !== "/connexion") {
-    window.location.assign("/connexion");
-  }
+  announceSessionExpired();
 }
 
 function wasRemembered(): boolean {
@@ -44,7 +43,9 @@ export async function apiFetch(
   const makeRequest = (token: string | null): Promise<Response> => {
     const headers = new Headers(options.headers);
     if (token) headers.set("Authorization", `Bearer ${token}`);
-    if (options.body && !headers.has("Content-Type")) {
+    // A file upload (FormData) needs the browser's own multipart type.
+    const isForm = options.body instanceof FormData;
+    if (options.body && !isForm && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
     return fetch(`${API_URL}${path}`, { ...options, headers });
@@ -61,7 +62,7 @@ export async function apiFetch(
     const newAccess = await refreshPromise;
 
     if (!newAccess) {
-      redirectToLogin();
+      endSession();
       return response;
     }
     response = await makeRequest(newAccess);

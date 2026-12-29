@@ -71,6 +71,11 @@ class CorrectionRequest(models.Model):
                 condition=models.Q(resulting_clock__isnull=True) | models.Q(status="approved"),
                 name="correction_resulting_clock_only_if_approved",
             ),
+            models.UniqueConstraint(
+                fields=["original_clock"],
+                condition=models.Q(status="pending"),
+                name="correction_one_pending_per_clock",
+            ),
         ]
 
     def __str__(self):

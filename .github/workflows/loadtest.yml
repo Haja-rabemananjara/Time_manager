@@ -1,0 +1,91 @@
+# Load tests of ticket #74, started by hand from the Actions tab.
+# Runs the scenarios of backend/loadtests/run.sh against a throwaway stack.
+name: Load test
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: "Scénario"
+        type: choice
+        options: [doublon, pic, etendu, tous]
+        default: doublon
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loadtest
+  cancel-in-progress: false
+
+jobs:
+  loadtest:
+    name: "Locust"
+    runs-on: self-hosted
+    timeout-minutes: 60
+    env:
+      # Its own project, so the job never touches a stack already on the runner.
+      LOADTEST_PROJECT: tm-loadtest-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Throwaway .env
+        # Random values, made for this run and gone with it: no secret needed.
+        run: |
+          secret() { openssl rand -hex 24; }
+          db_password="$(secret)"
+          {
+            echo "DJANGO_SECRET_KEY=$(secret)"
+            echo "DJANGO_DEBUG=True"
+            echo "DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1"
+            echo "POSTGRES_DB=primebank"
+            echo "POSTGRES_USER=primebank"
+            echo "POSTGRES_PASSWORD=$db_password"
+            echo "POSTGRES_HOST=db"
+            echo "POSTGRES_PORT=5432"
+            echo "DEMO_PASSWORD=$(secret)"
+          } > .env
+
+      - name: Run
+        run: |
+          if [ "${{ inputs.scenario }}" = tous ]; then
+            set -- doublon pic etendu
+          else
+            set -- "${{ inputs.scenario }}"
+          fi
+          status=0
+          for scenario in "$@"; do
+            echo "::group::$scenario"
+            sh backend/loadtests/run.sh "$scenario" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+
+      - name: Summary
+        if: always()
+        run: |
+          for file in backend/loadtests/results/*_stats.csv; do
+            [ -f "$file" ] || continue
+            echo "### $(basename "$file" _stats.csv)"
+            echo
+            echo "| Requête | Nombre | Échecs | Médiane (ms) | p95 (ms) |"
+            echo "|---|---|---|---|---|"
+            # Type,Name,Request Count,Failure Count,Median,...,95%: columns 1,2,3,4,5,17
+            tail -n +2 "$file" | awk -F, '{printf "| %s %s | %s | %s | %s | %s |\n", $1, $2, $3, $4, $5, $17}'
+            echo
+          done >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: loadtest-results
+          path: backend/loadtests/results
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Tear down
+        if: always()
+        run: |
+          docker compose -p "$LOADTEST_PROJECT" -f docker-compose.yml \
+            -f docker-compose.loadtest.yml --profile loadtest down -v --remove-orphans
+          rm -f .env

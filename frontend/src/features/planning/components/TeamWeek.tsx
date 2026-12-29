@@ -1,7 +1,8 @@
 import { PlusIcon } from "lucide-react";
 
 import { ROLE_LABELS } from "@/features/auth/jwt";
-import { formatMinutes, toDateKey } from "@/features/dashboard/format";
+import { formatMinutes } from "@/features/dashboard/format";
+import type { Day } from "@/lib/day";
 import { cn } from "@/lib/utils";
 
 import type { Viewer } from "../labels";
@@ -11,14 +12,14 @@ import { Avatar } from "./DayView";
 import { AbsenceChip, SlotChip } from "./SlotChip";
 
 type TeamWeekProps = {
-  days: Date[];
-  today: Date;
+  days: Day[];
+  today: Day;
   people: Person[];
   slots: Schedule[];
   absences: Absence[];
   viewer: Viewer;
   selectedId?: string;
-  onAdd: (person: Person, day: Date) => void;
+  onAdd: (person: Person, day: Day) => void;
   onSelect: (slot: Schedule) => void;
 };
 
@@ -37,8 +38,6 @@ export function TeamWeek({
   onAdd,
   onSelect,
 }: TeamWeekProps) {
-  const todayKey = toDateKey(today);
-
   return (
     <div role="table" aria-label="Planning de l'équipe">
       <div role="row" className={cn(ROW, "border-b border-border")}>
@@ -50,10 +49,10 @@ export function TeamWeek({
         </div>
         {days.map((day) => {
           const labels = dayLabels(day);
-          const isToday = toDateKey(day) === todayKey;
+          const isToday = day === today;
           return (
             <div
-              key={day.toISOString()}
+              key={day}
               role="columnheader"
               aria-label={labels.long}
               className="border-l border-border px-3 py-2.5"
@@ -111,11 +110,11 @@ export function TeamWeek({
             const absence = absenceOn(absences, day, person.id);
             return (
               <div
-                key={day.toISOString()}
+                key={day}
                 role="cell"
                 className={cn(
                   "group flex min-h-18 flex-col gap-1 border-l border-border p-1.5",
-                  toDateKey(day) === todayKey && "bg-primary/[0.03]",
+                  day === today && "bg-primary/[0.03]",
                 )}
               >
                 {absence && <AbsenceChip absence={absence} compact />}
@@ -162,7 +161,7 @@ export function TeamWeek({
           const count = new Set(work.map((slot) => slot.user.id)).size;
           return (
             <div
-              key={day.toISOString()}
+              key={day}
               role="cell"
               className="border-l border-border px-3 py-2.5"
             >

@@ -1,17 +1,8 @@
 import { Trash2Icon } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 
 import { TeamError } from "../api";
@@ -23,10 +14,12 @@ type Props = { team: Team; onDeleted: () => void };
 /** Asks for confirmation, then deletes the team (admins only). */
 export function DeleteTeamDialog({ team, onDeleted }: Props) {
   const remove = useDeleteTeam();
+  const [open, setOpen] = useState(false);
 
   const confirm = () =>
     remove.mutate(team.id, {
       onSuccess: () => {
+        setOpen(false);
         toast.success("Équipe supprimée");
         onDeleted();
       },
@@ -39,30 +32,26 @@ export function DeleteTeamDialog({ team, onDeleted }: Props) {
     });
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-destructive hover:text-destructive"
-        >
-          <Trash2Icon aria-hidden />
-          Supprimer l'équipe
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Supprimer « {team.name} » ?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Retirez d'abord tous les membres de l'équipe. Les comptes ne sont
-            pas supprimés, seulement l'équipe.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Annuler</AlertDialogCancel>
-          <AlertDialogAction onClick={confirm}>Supprimer</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-destructive hover:text-destructive"
+        onClick={() => setOpen(true)}
+      >
+        <Trash2Icon aria-hidden />
+        Supprimer l'équipe
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={`Supprimer « ${team.name} » ?`}
+        description="Retirez d'abord tous les membres de l'équipe. Les comptes ne sont pas supprimés, seulement l'équipe."
+        confirmLabel="Supprimer"
+        destructive
+        isPending={remove.isPending}
+        onConfirm={confirm}
+      />
+    </>
   );
 }

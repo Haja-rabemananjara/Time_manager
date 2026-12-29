@@ -89,6 +89,15 @@ class UserPreferences(models.Model):
         H24 = "h24", "24 h"
         H12 = "h12", "12 h"
 
+    class Wallpaper(models.TextChoices):
+        NONE = "none", "Aucun"
+        AURORA = "aurora", "Aurore"
+        FOREST = "forest", "Forêt"
+        LAGOON = "lagoon", "Lagon"
+        DUNE = "dune", "Dune"
+        NIGHT = "night", "Nuit"
+        CUSTOM = "custom", "Mon image"
+
     user = models.OneToOneField(
         User,
         on_delete=models.CASCADE,
@@ -98,6 +107,18 @@ class UserPreferences(models.Model):
     theme = models.CharField(max_length=10, choices=Theme.choices, default=Theme.SYSTEM)
     font_scale = models.PositiveSmallIntegerField(default=100)
     reduce_motion = models.BooleanField(default=False)
+    wallpaper = models.CharField(
+        max_length=20,
+        choices=Wallpaper.choices,
+        default=Wallpaper.NONE,
+        help_text="Fond d'écran choisi dans le catalogue, ou custom pour l'image importée.",
+    )
+    wallpaper_image = models.ImageField(
+        upload_to="wallpapers/",
+        null=True,
+        blank=True,
+        help_text="Image importée : relue et réenregistrée en WebP, 2560 px de large max.",
+    )
     high_contrast = models.BooleanField(default=False)
     density = models.CharField(
         max_length=15,
@@ -143,7 +164,7 @@ class UserPreferences(models.Model):
                 name="userpreferences_at_least_one_channel",
             ),
             models.CheckConstraint(
-                condition=models.Q(font_scale__in=[100, 115, 130]),
+                condition=models.Q(font_scale__in=[90, 100, 115, 130]),
                 name="userpreferences_font_scale_valid",
             ),
             models.CheckConstraint(

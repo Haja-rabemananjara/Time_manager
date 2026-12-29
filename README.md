@@ -71,6 +71,7 @@ Employees clock in/out and track their hours. Managers supervise teams through K
 | gitleaks                            | Secret detection across the full git history                |
 | commitlint / pre-commit             | Commit message and formatting enforcement before push       |
 | Mailjet                             | Production SMTP provider (free tier: 6 000 mails/month)     |
+| SonarQube Cloud                     | Bugs, security, duplication: [report and decisions](docs/QUALITY.md) |
 
 ---
 
@@ -122,19 +123,6 @@ backend, the same way nginx does in production. Both ends are set in
 VITE_API_URL=/api
 VITE_PROXY_TARGET=http://localhost:8000
 ```
-
-#### Demo accounts
-
-Password for every account: `Demo-PrimeBank-2026`
-
-| Account                                  | Role     | What it shows                          |
-| ---------------------------------------- | -------- | -------------------------------------- |
-| `manager.it.001@demoprimebank.test`      | Manager  | A 19-member team, dashboards and KPIs  |
-| `user.demo.001` … `009@demoprimebank.test` | Employee | One case each: late arrivals, remote work, long absence, no schedule, overtime |
-
-`seed_demo` prints the full list and what each account demonstrates. Useful
-options: `--reset` wipes the demo data first, `--users 120` changes the
-headcount. Development only: the command refuses to run with `DEBUG=False`.
 
 ### Full stack in Docker
 
@@ -218,8 +206,136 @@ What differs from the local stack:
 - **Mailjet** replaces MailHog. The sender address must be verified in
   Mailjet, or every send is rejected.
 
-TLS is terminated upstream, by the cloud load balancer, so no certificate
-lives in Compose and nginx serves plain HTTP on port 80.
+nginx serves plain HTTP on port 80. Online, Caddy sits in front of it,
+obtains the Let's Encrypt certificate by itself and terminates TLS (see below).
+
+### Online
+
+**Live demo: <https://timemanager.hajalab.fr>**
+
+```
+timemanager.hajalab.fr (DNS A record, OVH)
+  -> Elastic IP of one AWS EC2 machine (t3.small, Ubuntu 24.04, Stockholm)
+  -> Caddy (HTTPS) -> nginx -> backend / frontend -> PostgreSQL, Redis
+```
+
+The machine runs `docker-compose.prod.yml` plus `docker-compose.azure.yml`,
+which adds Caddy (the name is historical, nothing in it is specific to Azure).
+Images are built on a PC and sent over SSH: nothing is built on the server.
+
+**Once, before the first deployment**
+
+- EC2 instance: Ubuntu 24.04 x86, 20 GB disk, user data =
+  [docs/azure-init.yml](docs/azure-init.yml) (installs Docker, adds 2 GB of swap).
+- Security group: 22 from your own IPv4 only (`x.x.x.x/32`), 80 and 443 open.
+- An Elastic IP on the instance, and a DNS `A` record pointing to it.
+- `.env.prod` from `.env.prod.example`: new secrets, `SITE_ADDRESS` and
+  `DJANGO_ALLOWED_HOSTS` = the host name, `FRONTEND_URL` = `https://` + the host
+  name, `AZURE_CLIENT_ID` / `AZURE_TENANT_ID`, `ASSISTANT_API_KEY` (Groq, `gsk_`).
+  Never `DEMO_PASSWORD`.
+- Microsoft Entra ID, *Authentication*: add `https://<host>/redirect.html` as a
+  single-page application address. Every new address of the site needs it.
+
+**Session variables** (in zsh, write `${=PROD}` where bash takes `$PROD`)
+
+```bash
+HOST=timemanager.hajalab.fr
+KEY=~/.ssh/timemanager.pem
+PROD="docker compose --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.azure.yml"
+IMAGES=ghcr.io/epitechmscpropromo2028/time-manager
+export APP_VERSION=$(git rev-parse --short HEAD)   # or a tag: vX.Y.Z
+```
+
+**Deploy or update the application** (from a clean working tree)
+
+```bash
+${=PROD} build backend frontend
+docker save $IMAGES-backend:$APP_VERSION $IMAGES-frontend:$APP_VERSION | gzip \
+  | ssh -i $KEY ubuntu@$HOST 'gunzip | sudo docker load'
+tar cz docker-compose.prod.yml docker-compose.azure.yml caddy nginx .env.prod \
+  | ssh -i $KEY ubuntu@$HOST 'mkdir -p app && tar xz -C app && chmod 600 app/.env.prod'
+ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD up -d --no-build"
+```
+
+`init`, `backend` and `scheduler` share one image: build only `backend` and
+`frontend`, or the three builds collide. The previous image stays on the
+machine, so going back is the last command with the old `APP_VERSION`.
+
+**Change settings only** (`.env.prod`): send the file again (the `tar` line),
+then recreate the backend. If the site answers 502 afterwards, restart nginx.
+
+```bash
+ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD up -d --no-build --force-recreate backend"
+ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD restart nginx"
+```
+
+The Microsoft client and tenant IDs are written into the frontend when it is built: after changing them, rebuild and send the frontend too.
+
+**Demo data** (the password is typed on the server and differs from the local one)
+
+```bash
+ssh -t -i $KEY ubuntu@$HOST "cd app && read -rsp 'Demo password: ' DEMO_PASSWORD && echo && export DEMO_PASSWORD && \
+  sudo --preserve-env=DEMO_PASSWORD APP_VERSION=$APP_VERSION $PROD run --rm -e DEMO_PASSWORD -e POSTGRES_HOST=db \
+  -e DJANGO_SETTINGS_MODULE=config.settings.dev backend python manage.py seed_demo --reset --weeks 12"
+```
+
+`--reset` only removes the `@demoprimebank.test` accounts. Real accounts stay,
+but the demo teams are created again: give them back to their managers.
+
+**Logs and state**
+
+```bash
+ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD ps -a"
+ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD logs backend --tail 50"
+```
+
+Data lives in Docker volumes (`tm-prod_pg_data`, `tm-prod_media_data`,
+`tm-prod_caddy_data`) and survives every command above. Never run `down -v`
+on the server: it deletes the database.
+
+### Scheduled jobs
+
+The `scheduler` service (in both `docker-compose.yml` and
+`docker-compose.prod.yml`) runs two loops:
+
+| When | Command | What it does |
+| --- | --- | --- |
+| Every 5 minutes | `send_reminders` | Clock-in and clock-out reminders, in the app and by push |
+| Every 5 minutes | `mark_forgotten_clocks` | Marks clocks left open since a previous day as incomplete |
+| Every 5 minutes | `send_alerts` | Long day and forgotten clock-out alerts, in the app and by push |
+| Every night at 1:00 (Paris) | `check_compliance`, `anonymize_expired_users` | Working-time alerts, account anonymization |
+
+A person gets a clock-in reminder before their first planned slot of the day
+if they have not clocked in, and a clock-out reminder before their last slot
+ends while their clock is open. The delays are theirs (Paramètres >
+Notifications) or the company's. A reminder is never sent twice, so the
+command can run again at any time. To try it at another moment:
+
+```bash
+docker compose exec scheduler python manage.py send_reminders --at 2026-12-16T08:45:00+01:00
+```
+
+Alerts are about a clock still open. A person whose clock has been open for
+9 h 30 gets a "long day" alert; a clock from a previous day still open after
+14 hours sends a "forgotten clock-out" alert. Both limits come from the
+company settings (`long_shift_warning_min`, `incomplete_after_hours`). Each
+clock gets each alert once, only clocks from the last 7 days are checked, and
+turning reminders off does not stop alerts. The managers of the person's
+teams get a "clock to fix" notification for a forgotten clock-out.
+
+Just before the alerts, a forgotten clock is marked incomplete. No departure
+time is invented: it counts zero hours until a correction is approved, the
+person can clock in again, and nobody can close yesterday's clock today. The
+system signs an audit line for each one. Try it the same way:
+
+```bash
+docker compose exec scheduler python manage.py send_alerts --at 2026-12-16T18:00:00+01:00
+```
+
+After changing the scheduler, recreate it on the server: `up -d` does it.
+
+What is kept after a departure, for how long, and what anonymization erases:
+[docs/RGPD.md](docs/RGPD.md). Durations are to be confirmed by the DPO.
 
 ### Emails
 
@@ -288,8 +404,108 @@ Sensitive actions (role changes, account and team changes, failed logins...)
 are recorded in an append-only log: lines can be read, never edited or deleted.
 Admins read it on the audit screen, <http://localhost:5173/audit> in
 development, from the sidebar. Lines come newest first, in Paris time, and can
-be filtered by actor, action type and period; click a line to see its JSON
-payload. The API behind it is `GET /api/v1/audit`, documented in Swagger.
+be filtered by actor, action type and period. The target of a line links to the
+person (`/utilisateurs?compte=<id>`) or the team (`/equipes?equipe=<id>`): the
+address holds an identifier, never a name. A deleted target has no link, and
+following one writes nothing to the log. The API behind it is
+`GET /api/v1/audit`, documented in Swagger.
+
+## Clocking rules
+
+- One open clock per person: a second clock-in creates nothing and returns the open one (HTTP 200), so a double click or a retry is harmless. A partial unique index in the database enforces it.
+- Night shifts are not part of the company's organisation. If a clock still crosses midnight, reports split its hours by calendar day, while legal checks count them on the day it started.
+
+## Monthly statement of hours
+
+« Mes pointages » offers a PDF of any finished month among the last twelve:
+hours worked and due, gap to the contract, absences, then every day of the
+month. A manager or an admin finds the one of a team member in « Rapports »,
+with the detail per person. It uses the same figures as the reports, hides
+health and family reasons from managers, and is not a payslip: the application
+holds no pay. Reading someone else's statement is recorded in the audit log.
+The API is `/api/v1/reports/timesheet/?month=2026-11&user=<id>`.
+
+## Clock corrections
+
+An employee can ask to correct one of their clocks, or to add a forgotten
+arrival, with a reason (up to 30 days back, never in the future). A manager of
+the team, or an admin, approves or rejects it; nobody decides their own
+request, so a manager's request goes to an admin. Approving never edits the
+original clock: it creates a new one linked through `replaces` and marks the
+original `superseded`, in one transaction, so hours are counted once. Only one
+request can be pending per clock. For a forgotten arrival, the approver gives
+the work mode. The API is `/api/v1/corrections/` (`scope=mine|team`, `approve`,
+`reject`), documented in Swagger. Every decision is recorded in the audit log.
+
+In the web app, a clock marked incomplete shows "Déclarer mon départ" in
+« Mes pointages ». The person gives the time they left and a reason; the
+request goes to their managers, who see it on the manager page under
+« Pointages à corriger ». A person without a manager notifies the admins
+instead, who find the same list on their home page while a request waits. A
+refusal always
+carries a comment, sent back to the person. Both sides are notified.
+
+## Leave requests
+
+An employee asks for a leave in « Mon planning » and withdraws it while nobody
+has answered. Their managers decide on the manager page; a person without a
+manager notifies the admins, who find the request on their home page. Accepting
+records the absence and closes the request in one transaction, so a pending
+request never counts in the KPIs. A refusal always carries a comment, and
+nobody decides on their own request. A sick leave is declared, not requested.
+The API is `/api/v1/leave-requests/` (`scope=mine|team`, `approve`, `reject`).
+
+## Signed-in devices
+
+Each login opens a session for the device, named from its browser
+("Chrome sur Windows", "Safari sur iPhone"). No IP address is kept. The
+session id travels in the tokens (claim `sid`), so it survives the rotation of
+the refresh token. In Paramètres > « Appareils connectés » a person sees their
+devices and signs one, or all the others, out. A closed session is refused on
+its next request, without waiting for the access token to expire. Logging out
+closes the session too. A session unused for 7 days is deleted at the next
+login. API: `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/<id>`,
+`DELETE /api/v1/auth/sessions/others`.
+
+## Idle logout
+
+A session with no click, key or scroll for 30 minutes shows a warning with a
+60 second countdown. Without "Rester connecté", the app revokes the refresh
+token and goes back to the login page, which says why. Activity in another tab
+of the same browser counts. This is a security measure only: an open clock is
+never closed by it. The delays are in `frontend/src/features/auth/idle.ts`.
+
+## AI assistant
+
+Managers and admins can question the hours of a team in plain French, from
+"Assistant IA" in the sidebar: a summary of the month, who is over their
+contract, how punctuality evolves, what to look at first.
+
+- **Off by default.** Set `ASSISTANT_API_KEY` in `.env` (never in Git) and
+  restart the backend. The key comes from <https://aistudio.google.com/apikey>.
+- **Free for development only.** Google's
+  [terms](https://ai.google.dev/gemini-api/terms) ask for a project with billing
+  on as soon as the application is open to users in Europe, and for no personal
+  data on the free tier: use the demo accounts.
+- **Any service.** Gemini is the default. `ASSISTANT_API_URL` and
+  `ASSISTANT_MODEL` point to another OpenAI-compatible API (Mistral, Groq, or
+  Ollama), without a change in the code. One call has 40 s to answer: too short
+  for Ollama on a laptop without a graphics card.
+- **Online, Groq.** The online server uses Groq's free tier, which may be opened
+  to other users: see [docs/AZURE.md](docs/AZURE.md#5-ai-assistant). The key
+  starts with `gsk_`: a Google key sent to Groq is refused (401, shown as 503).
+- **Read only, same rights as the reports.** The team is checked by the API and
+  is not something the model can choose. Figures come from the services behind
+  the reports page; the list under each answer shows what was read.
+- **Names stay here.** The model reads codes (`COLLAB_3`); the backend puts the
+  names back in the answer. E-mails, identifiers and reasons of absence are
+  never sent. Hours are, under those codes. A name typed with a spelling
+  mistake, or of someone outside the team, is not recognised and is sent as is.
+- **Nothing is stored.** The conversation lives in the page. The audit log keeps
+  who asked about which team, without the question. 30 questions per hour each.
+
+The code is in `backend/apps/assistant/`: `pseudonyms.py` (names), `tools.py`
+(what can be read), `agent.py` (the conversation with the AI service).
 
 ## Project Structure
 
@@ -311,10 +527,11 @@ payload. The API behind it is `GET /api/v1/audit`, documented in Swagger.
 python manage.py seed_demo --reset --users 120
 ```
 
-Creates accounts on `@demoprimebank.test`, password `Demo-PrimeBank-2026`.
+Creates accounts on `@demoprimebank.test`. They all share one password: the
+value of `DEMO_PASSWORD` in your `.env`, also printed at the end of the command.
 Every employee gets a realistic profile (regular, late, remote, part time,
 long absence…), so the KPIs and manager alerts have something to show.
-The command prints the nine demo accounts and what each one demonstrates.
+The command prints the eighteen demo accounts and what each one demonstrates.
 Development only: it refuses to run with `DEBUG=False`.
 
 ---
@@ -338,6 +555,29 @@ The frontend follows [UI_GUIDELINES.md](./UI_GUIDELINES.md) - palette, typograph
 
 ---
 
+### Accessibility and dark patterns
+
+Accessibility rules and the dark patterns list are in [docs/UI_GUIDELINES.md](docs/UI_GUIDELINES.md) (sections 8 and 9). Each main page has an axe test (`*.a11y.test.tsx`) that runs in CI and blocks the PR on a violation. Two wording tests refuse guilt-tripping phrases in the pages, notifications and e-mails.
+
+---
+
+## Versions and releases (SemVer)
+
+Format: `vMAJOR.MINOR.PATCH` (e.g. `v0.1.0`). An `-rc.1` does not move `latest`.
+
+| Tag | When |
+| --- | --- |
+| `v0.1.0` | End of Milestone 0 (DevOps groundwork) |
+| `v0.x.0` | End of each milestone |
+| `v1.0.0` | Final defence |
+
+To publish: `git tag -a vX.Y.Z -m "message"` then `git push origin vX.Y.Z`.
+There is no release workflow: the school repository cannot publish to GHCR.
+To put a tag online, `git checkout vX.Y.Z`, set `APP_VERSION=vX.Y.Z` and follow
+[Online](#online).
+
+---
+
 ## Authors
 
 ---
@@ -346,6 +586,8 @@ The frontend follows [UI_GUIDELINES.md](./UI_GUIDELINES.md) - palette, typograph
 
 Academic project
 
-### Accessibility and dark patterns
+## Notifications push
 
-Every front-end PR ticks the checklist of the PR template. Accessibility rules and the dark patterns list are in [docs/UI_GUIDELINES.md](docs/UI_GUIDELINES.md) (sections 8 and 9). Each main page has an axe test (`*.a11y.test.tsx`) that runs in CI and blocks the PR on a violation.
+- Set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in the `.env` file (one key pair per environment).
+- After changing the keys, recreate the `backend` and `scheduler` services, then re-enable push notifications.
+- Only compliance alerts are automatically sent as push notifications.

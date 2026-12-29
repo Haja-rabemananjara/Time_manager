@@ -96,6 +96,22 @@ class TestScheduleList:
         assert response.data["count"] == 1
         assert response.data["results"][0]["date"] == DAY.isoformat()
 
+    def test_filters_by_team(self, data):
+        """An admin reads one team, not the slots of the whole company."""
+        team = Team.objects.get(name="Support")
+        TeamMembership.objects.create(team=team, user=data["outsider"], joined_at=DAY, left_at=DAY)
+        for user in data.values():
+            make_slot(user)
+        response = client_for(data["admin"]).get(SCHEDULES, {"team": team.id})
+        assert users_in(response) == {str(data["member"].id)}
+
+    def test_team_filter_does_not_open_another_team(self, data):
+        other = Team.objects.create(name="Finance", manager=data["admin"])
+        TeamMembership.objects.create(team=other, user=data["outsider"], joined_at=DAY)
+        make_slot(data["outsider"])
+        response = client_for(data["manager"]).get(SCHEDULES, {"team": other.id})
+        assert response.data["count"] == 0
+
     def test_invalid_filter_gets_400(self, data):
         response = client_for(data["manager"]).get(SCHEDULES, {"date_from": "lundi"})
         assert response.status_code == status.HTTP_400_BAD_REQUEST

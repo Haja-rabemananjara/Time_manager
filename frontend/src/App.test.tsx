@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   afterEach,
@@ -11,6 +11,8 @@ import {
 } from "vitest";
 
 import type { Role } from "@/features/auth/jwt";
+import { apiFetch } from "@/lib/api-client";
+import { announceSessionExpired } from "@/lib/session";
 
 import App from "./App";
 import { fakeToken } from "./test/fake-token";
@@ -42,11 +44,21 @@ const me = {
   date_joined: "2026-10-01T08:00:00Z",
 };
 
-/** Fake backend: login, current user and weather. */
+/** Fake backend: login, current user, preferences and weather. */
 function fakeBackend(url: string) {
   if (url.includes("/auth/login")) {
     return new Response(
       JSON.stringify({ access: fakeToken("manager"), refresh: "refresh" }),
+    );
+  }
+  if (url.includes("/users/me/preferences/")) {
+    return new Response(
+      JSON.stringify({
+        theme: "light",
+        font_scale: 100,
+        reduce_motion: false,
+        wallpaper: "none",
+      }),
     );
   }
   if (url.includes("/users/me/")) return new Response(JSON.stringify(me));
@@ -72,7 +84,32 @@ function openAt(path: string) {
   );
 }
 
+/**
+ * Pages are loaded on demand. Compiling one for the first time can take
+ * seconds on a busy machine, which made these routing tests fail at random:
+ * load them once here, so each test only measures the routing.
+ */
+const PAGES = [
+  () => import("@/features/home/HomePage"),
+  () => import("@/features/clocks/MyClocksPage"),
+  () => import("@/features/planning/PlanningPage"),
+  () => import("@/features/manager/ManagerPage"),
+  () => import("@/features/reports/ReportsPage"),
+  () => import("@/features/users/UsersPage"),
+  () => import("@/features/audit/AuditPage"),
+  () => import("@/features/feedback/FeedbackPage"),
+  () => import("@/features/account/AccountPage"),
+  () => import("@/features/assistant/AssistantPage"),
+  () => import("@/features/settings/SettingsPage"),
+  () => import("@/features/teams/pages/TeamsListPage"),
+  () => import("@/features/teams/pages/TeamFormPage"),
+];
+
 describe("App routes", () => {
+  beforeAll(async () => {
+    await Promise.all(PAGES.map((load) => load()));
+  }, 120_000);
+
   beforeAll(() => {
     vi.stubGlobal(
       "matchMedia",
@@ -120,6 +157,55 @@ describe("App routes", () => {
     ).toBeInTheDocument();
   });
 
+  it("says on the login page that the session expired", async () => {
+    // React Router keeps the navigation state under "usr".
+    window.history.pushState({ usr: { reason: "idle" } }, "", "/connexion");
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <App />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("note")).toHaveTextContent(
+      "Session terminée",
+    );
+    // An answer that comes late must not erase the explanation.
+    act(() => announceSessionExpired());
+    expect(screen.getByRole("note")).toBeInTheDocument();
+  });
+
+  it("shows the login page without reloading when the session is refused", async () => {
+    sessionStorage.setItem("tm.access", fakeToken("manager"));
+    openAt("/accueil");
+    await screen.findByText(/^(Bonjour|Bonsoir)/);
+    // A full reload would lose this mark.
+    const mark = Symbol("same page");
+    Object.assign(window, { mark });
+
+    vi.mocked(fetch).mockImplementation(
+      async () => new Response(null, { status: 401 }),
+    );
+    await apiFetch("/v1/users/me/");
+
+    expect(
+      await screen.findByRole("heading", { name: "Connexion" }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/connexion");
+    expect(window).toHaveProperty("mark", mark);
+  });
+
+  it("forgets the data of the previous session on the login page", async () => {
+    window.history.pushState({}, "", "/connexion");
+    const client = new QueryClient();
+    client.setQueryData(["teams"], ["Support"]);
+    render(
+      <QueryClientProvider client={client}>
+        <App />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("heading", { name: "Connexion" });
+    expect(client.getQueryData(["teams"])).toBeUndefined();
+  });
+
   it("skips the login page when already signed in", async () => {
     sessionStorage.setItem("tm.access", fakeToken("manager"));
     openAt("/connexion");
@@ -153,6 +239,16 @@ describe("App routes", () => {
     },
   );
 
+  it.each<Role>(["employee", "manager"])(
+    "keeps a %s out of the feedback page",
+    async (role) => {
+      sessionStorage.setItem("tm.access", fakeToken(role));
+      openAt("/feedback");
+      expect(await screen.findByText(/^(Bonjour|Bonsoir)/)).toBeInTheDocument();
+      expect(window.location.pathname).toBe("/accueil");
+    },
+  );
+
   it("keeps an admin out of the team page", async () => {
     sessionStorage.setItem("tm.access", fakeToken("admin"));
     openAt("/manager");
@@ -170,6 +266,7 @@ describe("App routes", () => {
     ["/equipes/t1/modifier", "admin"],
     ["/utilisateurs", "admin"],
     ["/audit", "admin"],
+    ["/feedback", "admin"],
   ])("loads %s for a %s and stays there", async (path, role) => {
     sessionStorage.setItem("tm.access", fakeToken(role));
     openAt(path);

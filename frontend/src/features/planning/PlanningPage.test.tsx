@@ -11,15 +11,21 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Role } from "@/features/auth/jwt";
-import { apiFetch } from "@/lib/api-client";
-import { fakeToken } from "@/test/fake-token";
+import {
+  absence,
+  ana,
+  body,
+  leo,
+  mockedFetch,
+  page,
+  signIn,
+  slot,
+} from "@/test/fixtures/planning";
 
 import { PlanningPage } from "./PlanningPage";
 import type { Absence, Schedule } from "./types";
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
-const mockedFetch = vi.mocked(apiFetch);
 
 /** A fresh cache per render: no test inherits another one's team. */
 const render = (ui: ReactNode) =>
@@ -34,45 +40,6 @@ const render = (ui: ReactNode) =>
       </QueryClientProvider>
     </MemoryRouter>,
   );
-
-const ana = {
-  id: "u2",
-  email: "ana@primebank.fr",
-  first_name: "Ana",
-  last_name: "Bello",
-};
-const leo = {
-  id: "u3",
-  email: "leo@primebank.fr",
-  first_name: "Léo",
-  last_name: "Diallo",
-};
-
-const slot: Schedule = {
-  id: "s1",
-  user: ana,
-  date: "2026-10-19",
-  planned_start: "09:00:00",
-  planned_end: "17:00:00",
-  type: "work",
-  work_mode: "office",
-  remote_status: "",
-  created_by: "u1",
-  created_at: "",
-  updated_at: "",
-};
-
-const absence: Absence = {
-  id: "a1",
-  user: ana,
-  type: "paid_leave",
-  start_date: "2026-10-21",
-  end_date: "2026-10-21",
-};
-
-const page = (results: unknown[]) =>
-  new Response(JSON.stringify({ count: results.length, next: null, results }));
-const body = (value: unknown) => new Response(JSON.stringify(value));
 
 const team = (id: string, name: string) => ({
   id,
@@ -117,6 +84,7 @@ function backend({
     if (path.startsWith("/v1/schedules/")) {
       return failSchedules ? new Response(null, { status: 500 }) : page(slots);
     }
+    if (path.startsWith("/v1/leave-requests/")) return page([]);
     if (path.startsWith("/v1/absences/")) return page(absences);
     const members = /^\/v1\/teams\/([^/]+)\/members\/$/.exec(path);
     if (members) {
@@ -132,13 +100,6 @@ function backend({
     if (path.startsWith("/v1/teams/")) return page(owned);
     return new Response(null, { status: 404 });
   });
-}
-
-function signIn(role: Role, id = "u1") {
-  sessionStorage.setItem(
-    "tm.access",
-    fakeToken(role, "lauren@primebank.fr", { user_id: id }),
-  );
 }
 
 const calledPaths = () => mockedFetch.mock.calls.map(([path]) => path);
@@ -158,6 +119,19 @@ describe("PlanningPage", () => {
     sessionStorage.clear();
   });
 
+  it.each([
+    ["employee", true],
+    ["manager", true],
+    ["admin", false],
+  ] as const)("offers to ask for a leave: %s, %s", async (role, offered) => {
+    signIn(role, "u2");
+    backend({ slots: [slot] });
+    render(<PlanningPage />);
+    await screen.findByText("09:00-17:00");
+    expect(
+      screen.queryAllByRole("button", { name: "Demander un congé" }),
+    ).toHaveLength(offered ? 1 : 0);
+  });
   it("shows an employee their own week, read only", async () => {
     signIn("employee", "u2");
     backend({ slots: [slot], absences: [absence] });
@@ -246,6 +220,10 @@ describe("PlanningPage", () => {
     await user.click(await screen.findByRole("link", { name: "Mon équipe" }));
     await screen.findByRole("table", { name: "Planning de l'équipe" });
     expect(calledPaths()).toContain("/v1/teams/t1/members/");
+    // Nor for the slots of the whole company: they would not fit in a page.
+    expect(calledPaths()).toContain(
+      "/v1/schedules/?date_from=2026-10-19&date_to=2026-10-25&team=t1&page=1&page_size=100",
+    );
     expect(calledPaths().some((path) => path.startsWith("/v1/users/"))).toBe(
       false,
     );
@@ -272,6 +250,7 @@ describe("PlanningPage", () => {
     await waitFor(() =>
       expect(calledPaths()).toContain("/v1/teams/t2/members/"),
     );
+    expect(calledPaths().some((path) => path.includes("&team=t2&"))).toBe(true);
   });
 
   it("lets a manager add a slot for a team member", async () => {
@@ -604,5 +583,187 @@ describe("PlanningPage", () => {
     );
     expect(screen.getByText("1 en poste")).toBeInTheDocument();
     expect(screen.getByText("Sans créneau")).toBeInTheDocument();
+  });
+
+  describe("remote work asked by the viewer", () => {
+    const later = (fields: Partial<Schedule>): Schedule => ({
+      ...slot,
+      date: "2026-10-22",
+      user: ana,
+      ...fields,
+    });
+
+    it("asks for a remote day on a free day from today on", async () => {
+      signIn("employee", "u2");
+      backend({ absences: [absence] });
+      const user = userEvent.setup();
+      render(<PlanningPage />);
+
+      await screen.findAllByText("Rien de prévu");
+      // Monday is over and Wednesday is a day off: nothing to ask there.
+      expect(
+        screen.queryByRole("button", {
+          name: "Demander le télétravail le lundi 19 octobre",
+        }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", {
+          name: "Demander le télétravail le mercredi 21 octobre",
+        }),
+      ).not.toBeInTheDocument();
+
+      await user.click(
+        screen.getByRole("button", {
+          name: "Demander le télétravail le jeudi 22 octobre",
+        }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Demander le télétravail",
+      });
+      expect(within(dialog).queryByText("Type")).not.toBeInTheDocument();
+      await user.click(
+        within(dialog).getByRole("button", { name: "Envoyer la demande" }),
+      );
+
+      await waitFor(() =>
+        expect(mockedFetch).toHaveBeenCalledWith("/v1/schedules/", {
+          method: "POST",
+          body: JSON.stringify({
+            date: "2026-10-22",
+            planned_start: "09:00",
+            planned_end: "17:00",
+            type: "work",
+            work_mode: "remote",
+            user_id: "u2",
+          }),
+        }),
+      );
+    });
+
+    it("turns a day at the office into a request", async () => {
+      signIn("employee", "u2");
+      backend({ slots: [later({})] });
+      const user = userEvent.setup();
+      render(<PlanningPage />);
+
+      await user.click(
+        await screen.findByRole("button", {
+          name: "Bureau, de 09:00 à 17:00",
+        }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Demander le télétravail ?",
+      });
+      expect(dialog).toHaveTextContent("jeudi 22 octobre (09:00-17:00)");
+      await user.click(
+        within(dialog).getByRole("button", { name: "Envoyer la demande" }),
+      );
+
+      await waitFor(() =>
+        expect(mockedFetch).toHaveBeenCalledWith(
+          "/v1/schedules/s1/remote-request/",
+          { method: "POST", body: undefined },
+        ),
+      );
+    });
+
+    it("withdraws a pending request", async () => {
+      signIn("employee", "u2");
+      backend({
+        slots: [later({ work_mode: "remote", remote_status: "pending" })],
+      });
+      const user = userEvent.setup();
+      render(<PlanningPage />);
+
+      await user.click(
+        await screen.findByRole("button", {
+          name: "Télétravail (en attente), de 09:00 à 17:00",
+        }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Retirer cette demande ?",
+      });
+      await user.click(
+        within(dialog).getByRole("button", { name: "Retirer la demande" }),
+      );
+
+      await waitFor(() =>
+        expect(mockedFetch).toHaveBeenCalledWith(
+          "/v1/schedules/s1/remote-request/",
+          { method: "DELETE", body: undefined },
+        ),
+      );
+    });
+
+    it("keeps the page when the request is refused", async () => {
+      signIn("manager");
+      backend({
+        slots: [later({ user: { ...ana, id: "u1" } })],
+        write: () =>
+          new Response(
+            JSON.stringify({ error: { message: "Limite atteinte." } }),
+            { status: 400 },
+          ),
+      });
+      const user = userEvent.setup();
+      render(<PlanningPage />);
+
+      await user.click(
+        await screen.findByRole("button", {
+          name: "Bureau, de 09:00 à 17:00",
+        }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Demander le télétravail ?",
+      });
+      await user.click(
+        within(dialog).getByRole("button", { name: "Envoyer la demande" }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("dialog", { name: "Demander le télétravail ?" }),
+        ).not.toBeInTheDocument(),
+      );
+    });
+
+    it("offers the request in the side panel on wide screens", async () => {
+      vi.spyOn(window, "matchMedia").mockImplementation(
+        (query: string) =>
+          ({
+            matches: true,
+            media: query,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+          }) as unknown as MediaQueryList,
+      );
+      signIn("employee", "u2");
+      backend({ slots: [later({}), later({ id: "s2", date: "2026-10-19" })] });
+      const user = userEvent.setup();
+      render(<PlanningPage />);
+
+      // A day already over offers nothing.
+      const [past, coming] = await screen.findAllByRole("button", {
+        name: "Bureau, de 09:00 à 17:00",
+      });
+      await user.click(past);
+      let panel = screen.getByRole("complementary", {
+        name: "Détail du créneau",
+      });
+      expect(
+        within(panel).queryByRole("button", { name: /télétravail/ }),
+      ).toBeNull();
+
+      await user.click(coming);
+      panel = screen.getByRole("complementary", { name: "Détail du créneau" });
+      await user.click(
+        within(panel).getByRole("button", { name: "Demander le télétravail" }),
+      );
+      expect(
+        await screen.findByRole("dialog", {
+          name: "Demander le télétravail ?",
+        }),
+      ).toBeInTheDocument();
+      vi.mocked(window.matchMedia).mockRestore();
+    });
   });
 });

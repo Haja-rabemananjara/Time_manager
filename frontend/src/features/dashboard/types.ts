@@ -2,17 +2,11 @@ export type ClockEvent = { type: "in" | "out"; at: string };
 
 export type DayHours = { date: string; minutes: number };
 
-/** Everything the employee dashboard shows. Durations are in minutes. */
-export type EmployeeDashboard = {
-  /** Start of the current shift, or null when the employee is not clocked in. */
-  clockedInAt: string | null;
-  breakLabel: string | null;
-  todayMinutes: number;
-  weekMinutes: number;
-  /** Share of on-time arrivals this month, from 0 to 100. Null without data. */
+/** Key figures of the month, as the reports compute them. Null without data. */
+export type MonthFigures = {
+  /** Share of on-time arrivals, from 0 to 100. */
   punctualityRate: number | null;
   lateCount: number;
-  overtimeMinutes: number;
-  week: DayHours[];
-  history: ClockEvent[];
+  /** Time above the contract, 0 when below; null without contract. */
+  overtimeMinutes: number | null;
 };

@@ -27,15 +27,32 @@ def _hours(value):
     return "" if value is None else f"{value:.2f}".replace(".", ",")
 
 
-def rows(per_member):
-    """One line per member, in the column order of HEADER."""
+def _clock(value, signed=False):
+    """Hours and minutes for reading, 98.25 gives 98h15; empty when unknown."""
+    if value is None:
+        return ""
+    minutes = round(abs(value) * 60)
+    sign = ""
+    if signed and minutes:
+        sign = "-" if value < 0 else "+"
+    return f"{sign}{minutes // 60}h{minutes % 60:02d}"
+
+
+def rows(per_member, readable=False):
+    """One line per member, in the column order of HEADER.
+
+    A spreadsheet needs decimals to add hours up; a printed report is read
+    by people, who count in hours and minutes.
+    """
+    hours = _clock if readable else _hours
+    gap = (lambda value: _clock(value, signed=True)) if readable else _hours
     return [
         [
             f"{m['user'].first_name} {m['user'].last_name}".strip(),
             m["user"].get_pole_display() or "",
-            _hours(m["total_hours"]),
-            _hours(m["due_hours"]),
-            _hours(m["gap_hours"]),
+            hours(m["total_hours"]),
+            hours(m["due_hours"]),
+            gap(m["gap_hours"]),
             str(m["worked_days"]),
             str(m["late_count"]),
         ]
@@ -60,7 +77,7 @@ def to_pdf(per_member, date_from, date_to, subject):
     document = SimpleDocTemplate(buffer, pagesize=landscape(A4), title=f"{title}, {subject}")
     styles = getSampleStyleSheet()
     centered = ParagraphStyle("Centered", parent=styles["Normal"], alignment=TA_CENTER)
-    table = Table([HEADER, *rows(per_member)], repeatRows=1)
+    table = Table([HEADER, *rows(per_member, readable=True)], repeatRows=1)
     table.setStyle(
         TableStyle(
             [

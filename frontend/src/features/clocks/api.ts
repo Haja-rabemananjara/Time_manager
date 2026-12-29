@@ -2,6 +2,7 @@ import type { OpenClock } from "@/features/dashboard/hooks/use-clock";
 import type { Range } from "@/features/manager/insights";
 import { fetchAll } from "@/features/planning/api";
 import { apiFetch } from "@/lib/api-client";
+import { addDays, instantAt } from "@/lib/day";
 
 /** GET /v1/clocks/me/summary: finished clocks only, hours are decimal. */
 export type ClockSummary = {
@@ -9,13 +10,14 @@ export type ClockSummary = {
   days: { date: string; hours: number }[];
 };
 
-/** The API takes instants: from the first midnight to the one after the last day. */
+/**
+ * The API takes instants: from the first midnight in Paris to the one after
+ * the last day, whatever the zone of the browser.
+ */
 export function rangeBounds({ from, to }: Range) {
-  const end = new Date(`${to}T00:00:00`);
-  end.setDate(end.getDate() + 1);
   return {
-    date_from: new Date(`${from}T00:00:00`).toISOString(),
-    date_to: end.toISOString(),
+    date_from: instantAt(from),
+    date_to: instantAt(addDays(to, 1)),
   };
 }
 

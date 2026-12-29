@@ -10,11 +10,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { toDateKey } from "@/features/dashboard/format";
+import { fromPickerDate, toPickerDate, type Day } from "@/lib/day";
 
 import { monthRange, rangeLabel, weekRange, type Range } from "../insights";
-
-const parse = (iso: string) => new Date(`${iso}T00:00:00`);
 
 /** Period picker: quick choices plus a range calendar (shared Popover and Calendar). */
 export function DateRangeFilter({
@@ -23,7 +21,7 @@ export function DateRangeFilter({
   onChange,
 }: {
   value: Range;
-  today: Date;
+  today: Day;
   onChange: (range: Range) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -83,12 +81,20 @@ export function DateRangeFilter({
           locale={fr}
           weekStartsOn={1}
           numberOfMonths={1}
-          defaultMonth={parse(value.from)}
-          selected={draft ?? { from: parse(value.from), to: parse(value.to) }}
+          defaultMonth={toPickerDate(value.from)}
+          selected={
+            draft ?? {
+              from: toPickerDate(value.from),
+              to: toPickerDate(value.to),
+            }
+          }
           onSelect={(range) => {
             setDraft(range);
             if (range?.from && range.to && range.from < range.to) {
-              pick({ from: toDateKey(range.from), to: toDateKey(range.to) });
+              pick({
+                from: fromPickerDate(range.from),
+                to: fromPickerDate(range.to),
+              });
             }
           }}
         />

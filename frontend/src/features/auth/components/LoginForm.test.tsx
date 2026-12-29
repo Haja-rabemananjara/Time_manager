@@ -2,18 +2,26 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { getMicrosoftIdToken, isMicrosoftLoginEnabled } from "../microsoft";
 import { LoginForm } from "./LoginForm";
+
+vi.mock("../microsoft", () => ({
+  isMicrosoftLoginEnabled: vi.fn(() => true),
+  getMicrosoftIdToken: vi.fn(),
+  prepareMicrosoftLogin: vi.fn(),
+}));
+const mockedIdToken = vi.mocked(getMicrosoftIdToken);
 
 const tokens = { access: "access-token", refresh: "refresh-token" };
 
 function renderForm() {
   const onSuccess = vi.fn();
-  const onMicrosoftLogin = vi.fn();
-  render(
-    <LoginForm onSuccess={onSuccess} onMicrosoftLogin={onMicrosoftLogin} />,
-  );
-  return { onSuccess, onMicrosoftLogin };
+  render(<LoginForm onSuccess={onSuccess} />);
+  return { onSuccess };
 }
+
+const microsoftButton = () =>
+  screen.getByRole("button", { name: /Continuer avec Microsoft/ });
 
 async function fillAndSubmit(
   email = "lauren@primebank.fr",
@@ -25,7 +33,10 @@ async function fillAndSubmit(
 }
 
 describe("LoginForm", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.mocked(isMicrosoftLoginEnabled).mockReturnValue(true);
+  });
 
   it("asks for the e-mail and the password", async () => {
     renderForm();
@@ -97,11 +108,90 @@ describe("LoginForm", () => {
     expect(password).toHaveAttribute("type", "text");
   });
 
-  it("starts the Microsoft sign-in", async () => {
-    const { onMicrosoftLogin } = renderForm();
-    await userEvent.click(
-      screen.getByRole("button", { name: /Continuer avec Microsoft/ }),
+  it("offers Microsoft first, before the e-mail form", async () => {
+    renderForm();
+    await userEvent.tab();
+    expect(microsoftButton()).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByLabelText("Adresse e-mail")).toHaveFocus();
+  });
+
+  it("submits the e-mail form with Enter, not the Microsoft sign-in", async () => {
+    mockedIdToken.mockClear();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify(tokens), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { onSuccess } = renderForm();
+    await userEvent.type(
+      screen.getByLabelText("Adresse e-mail"),
+      "lauren@primebank.fr",
     );
-    expect(onMicrosoftLogin).toHaveBeenCalled();
+    await userEvent.type(
+      screen.getByLabelText("Mot de passe"),
+      "secret{Enter}",
+    );
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(tokens, false));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/auth/login",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(mockedIdToken).not.toHaveBeenCalled();
+  });
+
+  it("signs in with Microsoft and keeps the remember choice", async () => {
+    mockedIdToken.mockResolvedValue("microsoft-id-token");
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify(tokens), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { onSuccess } = renderForm();
+    await userEvent.click(
+      screen.getByLabelText("Rester connecté sur cet appareil"),
+    );
+    await userEvent.click(microsoftButton());
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(tokens, true));
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/auth/microsoft",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ id_token: "microsoft-id-token" }),
+      }),
+    );
+  });
+
+  it("refuses a Microsoft account PrimeBank does not know", async () => {
+    mockedIdToken.mockResolvedValue("microsoft-id-token");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response(null, { status: 401 })),
+    );
+    const { onSuccess } = renderForm();
+    await userEvent.click(microsoftButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Ce compte Microsoft n'est pas autorisé.",
+    );
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the Microsoft window is closed", async () => {
+    mockedIdToken.mockResolvedValue(null);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { onSuccess } = renderForm();
+    await userEvent.click(microsoftButton());
+    await waitFor(() => expect(microsoftButton()).toBeEnabled());
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("hides the Microsoft button when it is not set up", () => {
+    vi.mocked(isMicrosoftLoginEnabled).mockReturnValue(false);
+    renderForm();
+    expect(
+      screen.queryByRole("button", { name: /Continuer avec Microsoft/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("ou avec votre e-mail")).not.toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -107,10 +107,59 @@ describe("PendingRequests", () => {
         name: "Refuser le télétravail de Lucas Girard, jeudi 22 octobre",
       }),
     );
+    const dialog = screen.getByRole("dialog", {
+      name: "Refuser le télétravail de Lucas Girard ?",
+    });
+    expect(dialog).toHaveTextContent("refusé pour le jeudi 22 octobre");
+    expect(mutateAsync).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Refuser" }),
+    );
     expect(mutateAsync).toHaveBeenCalledTimes(1);
     expect(mutateAsync.mock.calls[0][0]).toEqual({
       id: "s2",
       status: "rejected",
     });
+  });
+
+  it("asks before refusing every day, and Annuler keeps them waiting", async () => {
+    render(
+      <PendingRequests
+        requests={[
+          slot("s1", "2026-10-21", "09:00:00", "17:00:00"),
+          slot("s2", "2026-10-22", "09:00:00", "17:00:00"),
+        ]}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Refuser les 2 jours de Lucas Girard",
+      }),
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("les 2 jours demandés");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Annuler" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(mutateAsync).not.toHaveBeenCalled();
+
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Refuser les 2 jours de Lucas Girard",
+      }),
+    );
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Refuser",
+      }),
+    );
+    expect(mutateAsync).toHaveBeenCalledTimes(2);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
   });
 });

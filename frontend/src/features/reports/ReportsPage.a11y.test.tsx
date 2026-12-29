@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
@@ -25,12 +25,16 @@ const REPORT: GlobalReport = {
   target: "user:u1",
   date_from: "2026-10-01",
   date_to: "2026-10-22",
+  compare: "previous",
+  compare_from: "2026-09-09",
+  compare_to: "2026-09-30",
   kpis: [
     {
       key: "punctuality",
       label: "Taux de ponctualité",
       value: 94,
       unit: "%",
+      previous: null,
       trend: "up",
     },
     {
@@ -38,6 +42,7 @@ const REPORT: GlobalReport = {
       label: "Heures supplémentaires",
       value: 3,
       unit: "j",
+      previous: null,
       trend: "flat",
     },
   ],
@@ -93,6 +98,7 @@ function managerBackend() {
             due_hours: 35,
             gap_hours: 5,
             weeks: [{ week_start: "2026-10-05", hours: 40 }],
+            planned_slots: [{ weekday: 0, on_site: 2, remote: 0 }],
           },
         ],
       });
@@ -140,6 +146,11 @@ describe("ReportsPage accessibility", () => {
     await screen.findByRole("heading", {
       name: "Taux de réalisation par direction",
     });
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Afficher le détail par collaborateur",
+      }),
+    );
     await screen.findByRole("cell", { name: "Lucas Martin l@pb.fr" });
 
     expect(await checkA11y(container)).toHaveNoViolations();

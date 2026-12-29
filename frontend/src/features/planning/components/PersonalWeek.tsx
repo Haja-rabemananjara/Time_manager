@@ -1,6 +1,6 @@
 import { PlusIcon } from "lucide-react";
 
-import { toDateKey } from "@/features/dashboard/format";
+import type { Day } from "@/lib/day";
 import { cn } from "@/lib/utils";
 
 import type { Absence, Schedule } from "../types";
@@ -9,14 +9,20 @@ import type { Viewer } from "../labels";
 import { AbsenceChip, SlotChip } from "./SlotChip";
 
 type PersonalWeekProps = {
-  days: Date[];
-  today: Date;
+  days: Day[];
+  today: Day;
   slots: Schedule[];
   absences: Absence[];
   viewer: Viewer;
   /** Given only when the viewer may plan this person (an admin for himself). */
-  onAdd?: (day: Date) => void;
+  onAdd?: (day: Day) => void;
   onEdit?: (slot: Schedule) => void;
+  /** Days that get the add button; every day by default. */
+  canAdd?: (day: Day) => boolean;
+  /** Text of the add button, "Ajouter" by default. */
+  addLabel?: string;
+  /** Spoken name of the add button, completed with the day. */
+  addAriaLabel?: string;
 };
 
 /** One person's week: 7 columns on a wide screen, one row per day on a phone. */
@@ -28,9 +34,10 @@ export function PersonalWeek({
   viewer,
   onAdd,
   onEdit,
+  canAdd = () => true,
+  addLabel = "Ajouter",
+  addAriaLabel = "Ajouter un créneau le",
 }: PersonalWeekProps) {
-  const todayKey = toDateKey(today);
-
   return (
     <ol
       aria-label="Semaine jour par jour"
@@ -38,14 +45,15 @@ export function PersonalWeek({
     >
       {days.map((day) => {
         const labels = dayLabels(day);
-        const isToday = toDateKey(day) === todayKey;
+        const isToday = day === today;
         const daySlots = slotsOn(slots, day);
         const absence = absenceOn(absences, day);
         const isEmpty = daySlots.length === 0 && !absence;
+        const addable = Boolean(onAdd) && canAdd(day);
 
         return (
           <li
-            key={day.toISOString()}
+            key={day}
             aria-current={isToday ? "date" : undefined}
             className={cn(
               "group flex gap-4 p-3 md:min-h-64 md:flex-col md:gap-3",
@@ -82,20 +90,20 @@ export function PersonalWeek({
                   onSelect={onEdit}
                 />
               ))}
-              {isEmpty && !onAdd && (
+              {isEmpty && !addable && (
                 <p className="py-2 text-xs text-muted-foreground md:py-0">
                   Rien de prévu
                 </p>
               )}
-              {onAdd && (
+              {onAdd && addable && (
                 <button
                   type="button"
                   onClick={() => onAdd(day)}
-                  aria-label={`Ajouter un créneau le ${labels.long}`}
+                  aria-label={`${addAriaLabel} ${labels.long}`}
                   className="flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-border py-1.5 text-xs text-muted-foreground transition hover:border-border-strong hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:opacity-0 md:group-hover:opacity-100"
                 >
                   <PlusIcon className="size-3.5" aria-hidden />
-                  Ajouter
+                  {addLabel}
                 </button>
               )}
             </div>

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import type { Range } from "@/features/manager/insights";
 
@@ -11,14 +11,18 @@ export const clockKeys = {
   summary: ({ from, to }: Range) => ["my-clocks", "summary", from, to] as const,
 };
 
-export const useMyClocks = (range: Range) =>
-  useQuery({
+export const myClocksQuery = (range: Range) =>
+  queryOptions({
     queryKey: clockKeys.history(range),
     queryFn: () => api.getMyClocks(range),
   });
 
-export const useMySummary = (range: Range) =>
-  useQuery({
+export const mySummaryQuery = (range: Range) =>
+  queryOptions({
     queryKey: clockKeys.summary(range),
     queryFn: () => api.getMySummary(range),
   });
+
+export const useMyClocks = (range: Range) => useQuery(myClocksQuery(range));
+
+export const useMySummary = (range: Range) => useQuery(mySummaryQuery(range));

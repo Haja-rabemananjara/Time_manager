@@ -3,8 +3,12 @@ import {
   Building2Icon,
   CalendarDaysIcon,
   ClockIcon,
+  InboxIcon,
   LayoutGridIcon,
+  MessageSquareTextIcon,
   ScrollTextIcon,
+  SettingsIcon,
+  SparklesIcon,
   UserIcon,
   UsersIcon,
   UsersRoundIcon,
@@ -36,6 +40,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Tableau de bord", icon: LayoutGridIcon, to: "/accueil" },
       { label: "Mes pointages", icon: ClockIcon, to: "/pointages" },
       { label: "Planning", icon: CalendarDaysIcon, to: "/planning" },
+      { label: "Mes demandes", icon: InboxIcon, to: "/demandes" },
     ],
   },
   {
@@ -67,16 +72,31 @@ export const NAV_SECTIONS: NavSection[] = [
         roles: ["admin"],
       },
       {
+        label: "Feedback",
+        icon: MessageSquareTextIcon,
+        to: "/feedback",
+        roles: ["admin"],
+      },
+      {
         label: "Rapports",
         icon: BarChart3Icon,
         to: "/rapports",
+        roles: ["manager", "admin"],
+      },
+      {
+        label: "Assistant IA",
+        icon: SparklesIcon,
+        to: "/assistant",
         roles: ["manager", "admin"],
       },
     ],
   },
   {
     label: "Compte",
-    items: [{ label: "Mon profil", icon: UserIcon, to: "/profil" }],
+    items: [
+      { label: "Mon profil", icon: UserIcon, to: "/profil" },
+      { label: "Paramètres", icon: SettingsIcon, to: "/parametres" },
+    ],
   },
 ];
 

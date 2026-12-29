@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
+import { queryWrapper } from "@/test/query";
 
 import { AccountPage } from "./AccountPage";
 
@@ -31,6 +32,7 @@ const renderPage = () =>
         <Route path="/connexion" element={<p>Page de connexion</p>} />
       </Routes>
     </MemoryRouter>,
+    { wrapper: queryWrapper() },
   );
 
 const json = (body: unknown, status = 200) =>
@@ -60,6 +62,21 @@ function routeFetch(...responses: Response[]) {
     const next = responses.length > 1 ? responses.shift() : undefined;
     return next ?? responses[0].clone();
   });
+}
+
+async function fillPasswordForm(current: string, next: string, repeat: string) {
+  await userEvent.type(
+    await screen.findByLabelText("Mot de passe actuel"),
+    current,
+  );
+  await userEvent.type(screen.getByLabelText("Nouveau mot de passe"), next);
+  await userEvent.type(
+    screen.getByLabelText("Confirmer le nouveau mot de passe"),
+    repeat,
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Changer le mot de passe" }),
+  );
 }
 
 describe("AccountPage", () => {
@@ -123,20 +140,10 @@ describe("AccountPage", () => {
   it("checks that the new passwords match", async () => {
     routeFetch(json(me));
     renderPage();
-    await userEvent.type(
-      await screen.findByLabelText("Mot de passe actuel"),
+    await fillPasswordForm(
       "ancien",
-    );
-    await userEvent.type(
-      screen.getByLabelText("Nouveau mot de passe"),
       "un-nouveau-mot-de-passe",
-    );
-    await userEvent.type(
-      screen.getByLabelText("Confirmer le nouveau mot de passe"),
       "autre-chose-encore",
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Changer le mot de passe" }),
     );
     expect(
       await screen.findByText("Les deux mots de passe ne correspondent pas."),
@@ -149,20 +156,10 @@ describe("AccountPage", () => {
       json({ old_password: "Current password is incorrect." }, 400),
     );
     renderPage();
-    await userEvent.type(
-      await screen.findByLabelText("Mot de passe actuel"),
+    await fillPasswordForm(
       "faux",
-    );
-    await userEvent.type(
-      screen.getByLabelText("Nouveau mot de passe"),
       "un-nouveau-mot-de-passe",
-    );
-    await userEvent.type(
-      screen.getByLabelText("Confirmer le nouveau mot de passe"),
       "un-nouveau-mot-de-passe",
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Changer le mot de passe" }),
     );
     expect(
       await screen.findByText("Mot de passe actuel incorrect."),

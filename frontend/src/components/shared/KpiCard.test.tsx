@@ -72,4 +72,41 @@ describe("KpiCard", () => {
     expect(screen.getByText("Critique")).toBeInTheDocument();
     expect(screen.getByText("Une aide")).toBeInTheDocument();
   });
+
+  it("shows the value it is compared with and words the trend after it", () => {
+    render(
+      <KpiCard
+        label="X"
+        value={94}
+        unit="%"
+        trend="up"
+        comparison={{
+          short: "Même période N-1",
+          long: "la même période l'an dernier",
+          value: 90,
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Même période N-1 : 90 %")).toBeInTheDocument();
+    expect(
+      screen.getByText(/par rapport à la même période l'an dernier/),
+    ).toBeInTheDocument();
+  });
+
+  it("says when the compared period has no data", () => {
+    render(
+      <KpiCard
+        label="X"
+        value={94}
+        unit="%"
+        trend="flat"
+        comparison={{ short: "Période précédente", long: "", value: null }}
+      />,
+    );
+
+    expect(
+      screen.getByText("Période précédente : pas de données"),
+    ).toBeInTheDocument();
+  });
 });

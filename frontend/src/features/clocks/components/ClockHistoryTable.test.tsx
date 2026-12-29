@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 
 import { ClockHistoryTable } from "./ClockHistoryTable";
 
@@ -9,5 +10,47 @@ describe("ClockHistoryTable", () => {
     expect(
       screen.getByText("Aucun pointage sur cette période."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("ClockHistoryTable, a clock without departure", () => {
+  const row = {
+    id: "c1",
+    day: "mar. 15 déc.",
+    arrival: "08:02",
+    departure: "--:--",
+    minutes: null,
+    mode: "Bureau",
+    status: "À régulariser",
+    clockIn: "2026-12-15T07:02:00.000Z",
+    fixable: true,
+  };
+
+  it("offers to declare the departure", async () => {
+    const onDeclare = vi.fn();
+    render(<ClockHistoryTable rows={[row]} onDeclare={onDeclare} />);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Déclarer mon départ du mar. 15 déc.",
+      }),
+    );
+    expect(onDeclare).toHaveBeenCalledWith(row);
+  });
+
+  it("says a request is already waiting", () => {
+    render(
+      <ClockHistoryTable
+        rows={[row]}
+        pending={new Set(["c1"])}
+        onDeclare={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Demande envoyée")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("shows the empty departure when nothing can be declared", () => {
+    render(<ClockHistoryTable rows={[row]} />);
+    expect(screen.getByText("--:--")).toBeInTheDocument();
   });
 });

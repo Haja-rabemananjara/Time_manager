@@ -9,6 +9,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.schedules.selectors import visible_users
 from core.pagination import StandardPagination
 
 from .ratelimit import ClockRateLimitMixin, clock_ratelimit
@@ -17,12 +18,14 @@ from .selectors import (
     get_open_clock,
     get_review_clocks,
     get_summary,
+    presence,
 )
 from .serializers import (
     ClockInSerializer,
     ClockRangeQuerySerializer,
     ClockSerializer,
     ClockSummarySerializer,
+    PresenceSerializer,
 )
 from .services import clock_in, clock_out
 
@@ -180,3 +183,38 @@ class ClockCurrentView(APIView):
         clock = get_open_clock(request.user)
         data = ClockSerializer(clock).data if clock else None
         return Response(data)
+
+
+def shows_detail(actor, user) -> bool:
+    """Times and precisions are for the person, their manager and the admins."""
+    return actor.role != actor.Role.EMPLOYEE or actor.pk == user.pk
+
+
+class PresenceView(APIView):
+    """GET /presence -> today's presence of everyone the user may see."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Clocks"],
+        summary="Présence du jour",
+        description=(
+            "Une ligne par personne visible (admin : tout le monde ; manager : "
+            "lui-même et son équipe ; employé : lui-même). Statuts : office, "
+            "remote, absent, forgotten (pointage oublié), missing (prévu mais pas "
+            "pointé), idle. Le motif d'une absence n'est jamais donné."
+        ),
+        responses={200: PresenceSerializer(many=True), 401: None},
+    )
+    def get(self, request):
+        people = list(visible_users(request.user).filter(is_active=True))
+        rows = [
+            {
+                "user_id": row["user"].pk,
+                "status": row["status"],
+                "label": row["label"],
+                "detail": row["detail"] if shows_detail(request.user, row["user"]) else None,
+            }
+            for row in presence(people)
+        ]
+        return Response(PresenceSerializer(rows, many=True).data)

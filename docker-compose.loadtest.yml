@@ -1,0 +1,57 @@
+# Load test overlay (ticket #74), used by backend/loadtests/run.sh.
+#
+# Always run it under its own project name (run.sh uses -p tm-loadtest): it
+# then gets its own database volume and never reseeds or rebuilds the stack
+# you browse on http://localhost. Nothing publishes a port, Locust reaches it
+# inside the compose network.
+#
+# PgBouncer sits between Django and PostgreSQL, as in docker-compose.prod.yml:
+# prod.py opens a new connection per request (CONN_MAX_AGE = 0) because the
+# pooling is PgBouncer's job, so measuring without it measures neither the
+# local nor the production setup.
+
+services:
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.26.1-p0
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      POOL_MODE: transaction
+      AUTH_TYPE: scram-sha-256
+      MAX_CLIENT_CONN: "500"
+      DEFAULT_POOL_SIZE: "20"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    environment:
+      POSTGRES_HOST: pgbouncer
+    depends_on:
+      pgbouncer:
+        condition: service_started
+
+  nginx:
+    ports: !reset []
+
+  mailhog:
+    ports: !reset []
+
+  locust:
+    image: locustio/locust:2.47.0
+    profiles: ["loadtest"]
+    working_dir: /mnt/loadtests
+    volumes:
+      - ./backend/loadtests:/mnt/loadtests
+    environment:
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?DEMO_PASSWORD must be set in .env}
+      # nginx passes the Host on to Django: the locustfile sends "localhost",
+      # which DJANGO_ALLOWED_HOSTS accepts, instead of "nginx".
+      LOADTEST_HOST_HEADER: localhost
+    entrypoint: ["locust", "-f", "locustfile.py", "--headless", "--host", "http://nginx"]
+    depends_on:
+      - nginx

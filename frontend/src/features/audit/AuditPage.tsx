@@ -1,13 +1,8 @@
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  RefreshCwIcon,
-  ScrollTextIcon,
-  TriangleAlertIcon,
-} from "lucide-react";
+import { ScrollTextIcon } from "lucide-react";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/shared/ErrorState";
+import { PaginationBar } from "@/components/shared/PaginationBar";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { AuditFilterBar } from "./components/AuditFilterBar";
@@ -74,25 +69,11 @@ export function AuditPage() {
         )}
 
         {query.isError && (
-          <div className="flex flex-col items-center px-6 py-14 text-center">
-            <span className="flex size-10 items-center justify-center rounded-full bg-danger-soft text-danger">
-              <TriangleAlertIcon className="size-5" aria-hidden />
-            </span>
-            <p className="mt-3 font-medium">
-              Le journal n'a pas pu être chargé.
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Vérifiez votre connexion, puis réessayez.
-            </p>
-            <Button
-              variant="outline"
-              className="mt-4"
-              onClick={() => void query.refetch()}
-            >
-              <RefreshCwIcon aria-hidden />
-              Réessayer
-            </Button>
-          </div>
+          <ErrorState
+            title="Le journal n'a pas pu être chargé."
+            hint="Vérifiez votre connexion, puis réessayez."
+            onRetry={() => void query.refetch()}
+          />
         )}
 
         {!query.isError && data && data.results.length === 0 && (
@@ -116,35 +97,13 @@ export function AuditPage() {
         {!query.isError && data && data.results.length > 0 && (
           <>
             <AuditTable entries={data.results} />
-            <nav
-              aria-label="Pagination"
-              className="flex items-center justify-between border-t border-border p-4 text-sm"
-            >
-              <p role="status" className="text-muted-foreground">
-                {data.count} entrée{data.count > 1 ? "s" : ""} · page {page} sur{" "}
-                {pageCount}
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!data.previous}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  <ChevronLeftIcon aria-hidden />
-                  Précédent
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!data.next}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  Suivant
-                  <ChevronRightIcon aria-hidden />
-                </Button>
-              </div>
-            </nav>
+            <PaginationBar
+              label={`${data.count} entrée${data.count > 1 ? "s" : ""} · page ${page} sur ${pageCount}`}
+              hasPrevious={Boolean(data.previous)}
+              hasNext={Boolean(data.next)}
+              onPrevious={() => setPage((value) => value - 1)}
+              onNext={() => setPage((value) => value + 1)}
+            />
           </>
         )}
       </section>

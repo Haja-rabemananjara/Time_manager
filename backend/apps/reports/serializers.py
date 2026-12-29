@@ -1,10 +1,25 @@
 import uuid
 
+from django.utils import timezone
 from rest_framework import serializers
 
+from apps.reports.kpis import COMPARISONS
 from apps.users.models import User
 
 MAX_PERIOD_DAYS = 366
+
+
+class TimesheetParamsSerializer(serializers.Serializer):
+    month = serializers.DateField(
+        input_formats=["%Y-%m"],
+        error_messages={"invalid": "Indiquez un mois, par exemple 2026-11."},
+    )
+    user = serializers.UUIDField(required=False)
+
+    def validate_month(self, value):
+        if value >= timezone.localdate().replace(day=1):
+            raise serializers.ValidationError("Le relevé est disponible une fois le mois terminé.")
+        return value
 
 
 class ReportPeriodSerializer(serializers.Serializer):
@@ -36,6 +51,12 @@ class DayHoursSerializer(serializers.Serializer):
 class WeekHoursSerializer(serializers.Serializer):
     week_start = serializers.DateField(help_text="Lundi de la semaine.")
     hours = serializers.FloatField()
+
+
+class PlannedSlotsSerializer(serializers.Serializer):
+    weekday = serializers.IntegerField(help_text="0 = lundi, 6 = dimanche.")
+    on_site = serializers.IntegerField(help_text="Créneaux sur site, télétravail refusé compris.")
+    remote = serializers.IntegerField(help_text="Créneaux en télétravail.")
 
 
 class ViolationSerializer(serializers.Serializer):
@@ -76,6 +97,10 @@ class MemberStatsSerializer(serializers.Serializer):
     weeks = WeekHoursSerializer(
         many=True, help_text="Heures par semaine, pour éviter un appel par membre."
     )
+    planned_slots = PlannedSlotsSerializer(
+        many=True,
+        help_text="Créneaux planifiés par jour de la semaine, pour ne pas lire le planning.",
+    )
 
 
 class TeamReportSerializer(serializers.Serializer):
@@ -107,13 +132,43 @@ class GlobalReportParamsSerializer(ReportPeriodSerializer):
         return kind, target_id
 
 
+class CompareParamsSerializer(serializers.Serializer):
+    """?compare=previous (default), year (same dates a year earlier) or custom.
+
+    custom needs ?compare_from= and ?compare_to=, any past period chosen by the user.
+    """
+
+    compare = serializers.ChoiceField(choices=COMPARISONS, default="previous")
+    compare_from = serializers.DateField(required=False)
+    compare_to = serializers.DateField(required=False)
+
+    def validate(self, attrs):
+        if attrs["compare"] != "custom":
+            return attrs
+        start, end = attrs.get("compare_from"), attrs.get("compare_to")
+        if start is None or end is None:
+            raise serializers.ValidationError(
+                {"compare_from": "Une comparaison libre demande compare_from et compare_to."}
+            )
+        if end < start:
+            raise serializers.ValidationError({"compare_to": "La fin doit suivre le début."})
+        if (end - start).days >= MAX_PERIOD_DAYS:
+            raise serializers.ValidationError(
+                {"compare_to": "La période ne peut pas dépasser 366 jours."}
+            )
+        return attrs
+
+
 class KpiSerializer(serializers.Serializer):
     key = serializers.CharField()
     label = serializers.CharField()
     value = serializers.FloatField(allow_null=True, help_text="null = pas assez de données.")
     unit = serializers.CharField()
+    previous = serializers.FloatField(
+        allow_null=True, help_text="Valeur sur la période comparée, null sans données."
+    )
     trend = serializers.ChoiceField(
-        choices=["up", "down", "flat"], help_text="Comparé à la période précédente."
+        choices=["up", "down", "flat"], help_text="Comparé à la période comparée."
     )
 
 
@@ -121,6 +176,9 @@ class GlobalReportSerializer(serializers.Serializer):
     target = serializers.CharField(help_text="team:<id> ou user:<id>.")
     date_from = serializers.DateField()
     date_to = serializers.DateField()
+    compare = serializers.ChoiceField(choices=COMPARISONS)
+    compare_from = serializers.DateField(help_text="Premier jour de la période comparée.")
+    compare_to = serializers.DateField(help_text="Dernier jour de la période comparée.")
     kpis = KpiSerializer(many=True)
 
 
@@ -156,3 +214,58 @@ class ArrivalsReportSerializer(serializers.Serializer):
     total = serializers.IntegerField(help_text="Planned and clocked days.")
     late = serializers.IntegerField(help_text="Days beyond the tolerance.")
     buckets = ArrivalBucketSerializer(many=True)
+
+
+class KpiValueSerializer(serializers.Serializer):
+    key = serializers.CharField()
+    label = serializers.CharField()
+    unit = serializers.CharField()
+    value = serializers.FloatField(allow_null=True, help_text="null = pas assez de données.")
+
+
+class MonthKpisSerializer(serializers.Serializer):
+    month = serializers.DateField(help_text="Premier jour du mois.")
+    date_from = serializers.DateField()
+    date_to = serializers.DateField()
+    has_data = serializers.BooleanField(help_text="Au moins un pointage dans le mois.")
+    kpis = KpiValueSerializer(many=True)
+
+
+class KpiHistorySerializer(serializers.Serializer):
+    target = serializers.CharField(help_text="team:<id> ou user:<id>.")
+    date_from = serializers.DateField()
+    date_to = serializers.DateField()
+    months = MonthKpisSerializer(many=True)
+
+
+class TeamTrendWeekSerializer(serializers.Serializer):
+    week_start = serializers.DateField(help_text="Lundi de la semaine.")
+    hidden = serializers.BooleanField(help_text="Trop peu de personnes : aucun chiffre.")
+    avg_hours = serializers.FloatField(
+        allow_null=True, help_text="Heures par personne ayant pointé."
+    )
+    violations = serializers.IntegerField(
+        allow_null=True, help_text="Infractions aux seuils légaux."
+    )
+    gap_hours = serializers.FloatField(
+        allow_null=True, help_text="Écart moyen au contrat par personne, en heures."
+    )
+    remote_percent = serializers.FloatField(
+        allow_null=True, help_text="Part des jours pointés en télétravail."
+    )
+    alerts = serializers.ListField(
+        child=serializers.CharField(), help_text="Indicateurs qui dépassent leur seuil."
+    )
+
+
+class TrendThresholdsSerializer(serializers.Serializer):
+    violations = serializers.IntegerField()
+    gap_hours = serializers.FloatField()
+    remote_percent = serializers.FloatField(allow_null=True, help_text="null sans limite.")
+
+
+class TeamTrendsSerializer(serializers.Serializer):
+    team = serializers.DictField()
+    min_people = serializers.IntegerField(help_text="Une semaine sous ce nombre est masquée.")
+    thresholds = TrendThresholdsSerializer()
+    weeks = TeamTrendWeekSerializer(many=True)

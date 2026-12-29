@@ -1,7 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 
+import { Notice } from "@/components/shared/Notice";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -40,6 +41,25 @@ type UserFormDialogProps = {
   isPending: boolean;
 };
 
+/** What the new role changes, said once the admin picks it. */
+function roleChange(user: User, next: Role): string {
+  return `${roleEffect(user, next)} ${user.first_name} en sera prévenu(e).`;
+}
+
+function roleEffect(user: User, next: Role): string {
+  const move = `${user.first_name} passera de ${ROLE_LABELS[user.role]} à ${ROLE_LABELS[next]}.`;
+  if (next === "admin") {
+    return `${move} Un administrateur gère tous les comptes et les équipes, et lit le journal d'audit.`;
+  }
+  if (user.role === "admin") {
+    return `${move} Il ou elle perdra l'accès à l'administration.`;
+  }
+  if (next === "manager") {
+    return `${move} Un manager valide le télétravail et suit les heures de son équipe.`;
+  }
+  return `${move} Il ou elle ne pourra plus valider le télétravail ni suivre une équipe.`;
+}
+
 function defaultsFor(user?: User | null): UserFormValues {
   return {
     first_name: user?.first_name ?? "",
@@ -75,6 +95,8 @@ export function UserFormDialog({
     resolver: zodResolver(userFormSchema),
     defaultValues: defaultsFor(user),
   });
+
+  const role = useWatch({ control, name: "role" });
 
   useEffect(() => {
     if (open) reset(defaultsFor(user));
@@ -145,7 +167,7 @@ export function UserFormDialog({
           <DialogDescription>
             {isEdit
               ? "Les changements s'appliquent dès l'enregistrement."
-              : "Un e-mail d'invitation lui permettra de choisir son mot de passe."}
+              : "La personne sera prévenue par e-mail de la création de son compte."}
           </DialogDescription>
         </DialogHeader>
 
@@ -197,7 +219,8 @@ export function UserFormDialog({
               >
                 Générez-le ou saisissez-le (12 caractères minimum), puis
                 transmettez-le à la personne : elle pourra le changer depuis «
-                Mon profil ».
+                Mon profil ». Sans mot de passe, elle ne pourra se connecter
+                qu'avec son compte Microsoft.
               </p>
             </div>
           )}
@@ -252,6 +275,15 @@ export function UserFormDialog({
                   </Select>
                 )}
               />
+              {user && role !== user.role && (
+                <Notice
+                  tone="warning"
+                  title="Changement de rôle"
+                  className="mt-2"
+                >
+                  {roleChange(user, role)}
+                </Notice>
+              )}
             </div>
           )}
         </form>

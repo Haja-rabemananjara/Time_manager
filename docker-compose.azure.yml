@@ -1,0 +1,47 @@
+# One virtual machine on the Internet, on top of docker-compose.prod.yml:
+# Caddy gets the HTTPS certificate, and the images are built on your PC then sent.
+# See docs/AZURE.md.
+
+services:
+  init:
+    build: &backend
+      context: ./backend
+      target: runner
+
+  backend:
+    build: *backend
+
+  scheduler:
+    build: *backend
+
+  frontend:
+    build:
+      context: ./frontend
+      target: runner
+      # Vite writes them into the bundle: the same values as the backend.
+      args:
+        VITE_API_URL: /api
+        VITE_AZURE_CLIENT_ID: ${AZURE_CLIENT_ID:-}
+        VITE_AZURE_TENANT_ID: ${AZURE_TENANT_ID:-}
+
+  # Reached through Caddy only.
+  nginx:
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?the public name of the machine, without https://}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - nginx
+
+volumes:
+  # Holds the certificate: losing it means asking for a new one.
+  caddy_data:

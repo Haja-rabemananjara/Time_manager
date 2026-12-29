@@ -1,4 +1,11 @@
-import { DownloadIcon, FileTextIcon, RefreshCwIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  FileTextIcon,
+  RefreshCwIcon,
+} from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 
 import { KpiCard } from "@/components/shared/KpiCard";
@@ -14,7 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/features/auth/token-storage";
-import { toDateKey } from "@/features/dashboard/format";
+import { addMonths, today as currentDay } from "@/lib/day";
 import { cn } from "@/lib/utils";
 
 import { downloadExport, type ExportFormat } from "./api";
@@ -33,14 +40,21 @@ import {
   weeklyTotals,
 } from "./breakdown";
 import { AbsenceReasons } from "./components/AbsenceReasons";
+import { ComparisonPanel, type ViewKey } from "./components/ComparisonPanel";
+import { useComparedWeeks } from "./hooks/use-compared-weeks";
+import { useKpiHistory } from "./hooks/use-kpi-history";
 import { ArrivalsChart } from "./components/ArrivalsChart";
 import { useArrivals } from "./hooks/use-arrivals";
 import { CollaboratorTable } from "./components/CollaboratorTable";
 import { OvertimeLeaders } from "./components/OvertimeLeaders";
 import { SitePresenceHeatmap } from "./components/SitePresenceHeatmap";
 import { TeamCompletionChart } from "./components/TeamCompletionChart";
+import { TeamComparisonPanel } from "./components/TeamComparisonPanel";
 import { POLE_LABELS } from "@/features/users/types";
 import { ReportPanel } from "./components/ReportPanel";
+import { ScrollBox } from "./components/ScrollBox";
+import { TeamTrendsPanel } from "./components/TeamTrendsPanel";
+import { TimesheetPanel } from "./components/TimesheetPanel";
 import { TimeSplitChart } from "./components/TimeSplitChart";
 import { WeeklyHoursChart } from "./components/WeeklyHoursChart";
 import { kpiHints } from "./kpiConfig";
@@ -49,7 +63,16 @@ import {
   useTeamBreakdown,
   type BreakdownState,
 } from "./hooks/use-team-breakdown";
-import { formatDay, PERIODS, periodRange, type PeriodKey } from "./period";
+import {
+  COMPARES,
+  formatDay,
+  PAST_CHOICES,
+  PERIODS,
+  periodLabel,
+  periodRange,
+  type CompareKey,
+  type PeriodKey,
+} from "./period";
 
 const SELF = "self";
 /** The five directions of the subject, in its order. */
@@ -63,8 +86,8 @@ const PRINT_STYLE = `@media print {
   #report-print { position: absolute; inset: 0 auto auto 0; width: 100%; }
 }`;
 
-/** Single-choice chips to filter the team sections. */
-function TeamChips({
+/** Single-choice list to filter the team sections. */
+function TeamFilter({
   value,
   options,
   onChange,
@@ -74,24 +97,22 @@ function TeamChips({
   onChange: (value: string) => void;
 }) {
   return (
-    <div
-      role="group"
-      aria-label="Filtrer par équipe"
-      className="flex flex-wrap gap-2 print:hidden"
-    >
-      {options.map((option) => (
-        <Button
-          key={option.value}
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-          className="rounded-full aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-background"
-        >
-          {option.label}
-        </Button>
-      ))}
+    <div className="w-full sm:w-60 print:hidden">
+      <Label htmlFor="report-team-filter" className="sr-only">
+        Filtrer par équipe
+      </Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id="report-team-filter" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
@@ -128,21 +149,42 @@ export function ReportsPage() {
   const managedTeams = useReportTeams(user);
   const teams = managedTeams ?? [];
   const [period, setPeriod] = useState<PeriodKey>("month");
+  // 0 is the current period, 1 the one before, and so on.
+  const [offset, setOffset] = useState(0);
+  const [compare, setCompare] = useState<CompareKey>("previous");
+  const [compareView, setCompareView] = useState<ViewKey>("kpis");
+  // Custom comparison, as an offset like `offset`; null means the period just before.
+  const [compareOffset, setCompareOffset] = useState<number | null>(null);
   // Managers and admins land on their first team, as in the mockup.
   const [chosenTarget, setTarget] = useState<string | null>(null);
   const target =
     chosenTarget ?? (teams.length > 0 ? `team:${teams[0].id}` : SELF);
 
-  const { from, to } = periodRange(period);
+  const today = currentDay();
+  const { from, to } = periodRange(period, today, offset);
+  const customOffset = compareOffset ?? offset + 1;
+  const compareRange =
+    compare === "custom" ? periodRange(period, today, customOffset) : undefined;
+  const comparison = compareRange
+    ? {
+        short: periodLabel(period, compareRange.from),
+        long: periodLabel(period, compareRange.from),
+      }
+    : { short: COMPARES[compare].short, long: COMPARES[compare].long };
   // Waits for the teams: asking for the user's own report first is wasted.
   const { state, reload } = useGlobalReport(
     from,
     to,
     target === SELF ? undefined : target,
     managedTeams !== null,
+    compare,
+    compareRange,
   );
-  const today = toDateKey(new Date());
   const [teamFilter, setTeamFilter] = useState(ALL);
+  // Closed at each visit: names only appear when someone asks for them.
+  const [showPeople, setShowPeople] = useState(false);
+  const trendTeam =
+    teams.find((team) => target === `team:${team.id}`) ?? teams[0];
   const breakdown = useTeamBreakdown(teams, from, to);
   const arrivals = useArrivals(
     from,
@@ -164,6 +206,7 @@ export function ReportsPage() {
       ? data.absences.filter((absence) => ids.has(absence.user.id))
       : data.absences;
     return {
+      ids,
       rows,
       people: new Set(allRows.map((row) => row.id)).size,
       reasons: absenceReasons(absences, { from, to }),
@@ -176,10 +219,42 @@ export function ReportsPage() {
         data.contracts,
       ),
       completion: directionCompletion(data, rows, POLE_ORDER),
-      presence: sitePresence(data, ids, { from, to }, POLE_ORDER),
-      split: timeSplit(data.schedules, data.absences, ids, { from, to }),
+      presence: sitePresence(data, ids, POLE_ORDER),
+      split: timeSplit(members(data), data.absences, ids, { from, to }),
     };
   }, [breakdown.state, teamFilter, from, to, today]);
+
+  // Twelve months ending with the period shown, for the "Par mois" view.
+  const historyFrom = addMonths(to, -11);
+  const history = useKpiHistory(
+    historyFrom,
+    to,
+    target === SELF ? undefined : target,
+    compareView === "months" && managedTeams !== null,
+  );
+  const comparedRange =
+    state.status === "ready"
+      ? { from: state.report.compare_from, to: state.report.compare_to }
+      : null;
+  const comparedMembers = useComparedWeeks(
+    teams.map((team) => team.id),
+    comparedRange,
+    compareView === "weeks",
+  );
+  const comparedWeeks =
+    comparedMembers.status !== "ready"
+      ? comparedMembers
+      : comparedRange
+        ? {
+            status: "ready" as const,
+            weeks: weeklyTotals(
+              comparedMembers.members,
+              sections?.ids ?? null,
+              comparedRange,
+              today,
+            ),
+          }
+        : { status: "loading" as const };
 
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [exportFailed, setExportFailed] = useState(false);
@@ -213,8 +288,8 @@ export function ReportsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Rapports</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Du {formatDay(from)} au {formatDay(to)} · comparé à la période
-            précédente
+            Du {formatDay(from)} au {formatDay(to)} · comparé à{" "}
+            {comparison.long}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
@@ -247,7 +322,7 @@ export function ReportsPage() {
         </div>
       </header>
 
-      <div className="sticky top-16 z-20 mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-soft print:hidden">
+      <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-soft print:hidden">
         {teams.length > 0 && (
           <div className="w-full sm:w-60">
             <Label htmlFor="report-target" className="sr-only">
@@ -272,8 +347,78 @@ export function ReportsPage() {
           label="Période"
           value={period}
           options={PERIODS.map(({ key, label }) => ({ value: key, label }))}
-          onChange={setPeriod}
+          onChange={(value) => {
+            setPeriod(value);
+            setOffset(0);
+            setCompareOffset(null);
+          }}
         />
+        <div className="flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Remonter d'une période"
+            onClick={() => setOffset((value) => value + 1)}
+          >
+            <ChevronLeftIcon aria-hidden />
+          </Button>
+          <p
+            aria-live="polite"
+            className="min-w-32 text-center text-sm font-medium"
+          >
+            {periodLabel(period, from)}
+          </p>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Avancer d'une période"
+            disabled={offset === 0}
+            onClick={() => setOffset((value) => value - 1)}
+          >
+            <ChevronRightIcon aria-hidden />
+          </Button>
+        </div>
+        <SegmentedControl
+          label="Comparer à"
+          value={compare}
+          options={(Object.keys(COMPARES) as CompareKey[]).map((key) => ({
+            value: key,
+            label: COMPARES[key].option,
+          }))}
+          onChange={setCompare}
+        />
+        {compare === "custom" && (
+          <div className="w-full sm:w-52">
+            <Label htmlFor="report-compare-period" className="sr-only">
+              Période de comparaison
+            </Label>
+            <Select
+              value={String(customOffset)}
+              onValueChange={(value) => setCompareOffset(Number(value))}
+            >
+              <SelectTrigger id="report-compare-period" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Array.from({ length: PAST_CHOICES[period] }, (_, index) => {
+                  const past = index + 1;
+                  return (
+                    <SelectItem
+                      key={past}
+                      value={String(past)}
+                      disabled={past === offset}
+                    >
+                      {periodLabel(
+                        period,
+                        periodRange(period, today, past).from,
+                      )}
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         {sections && (
           <p className="text-sm text-muted-foreground sm:ml-auto">
             {sections.people} collaborateur{sections.people > 1 ? "s" : ""} ·{" "}
@@ -282,10 +427,49 @@ export function ReportsPage() {
         )}
       </div>
 
-      <ReportBody state={state} onRetry={reload} />
+      <ReportBody state={state} onRetry={reload} comparison={comparison} />
+
+      {state.status === "ready" && state.report.kpis.length > 0 && (
+        <div className="mt-6">
+          <ComparisonPanel
+            kpis={state.report.kpis}
+            currentLabel={periodLabel(period, from)}
+            comparedLabel={comparison.short}
+            comparedPhrase={comparison.long}
+            weeks={
+              teams.length > 0
+                ? {
+                    current: sections?.weeks ?? [],
+                    compared: sections
+                      ? comparedWeeks
+                      : { status: "loading" as const },
+                  }
+                : undefined
+            }
+            history={history}
+            view={compareView}
+            onViewChange={setCompareView}
+          />
+        </div>
+      )}
 
       {teams.length > 0 && (
         <div className="mt-6 space-y-4">
+          <TeamTrendsPanel key={trendTeam.id} team={trendTeam} to={to} />
+          <TeamComparisonPanel from={from} to={to} />
+          <div className="flex justify-end">
+            <TeamFilter
+              value={teamFilter}
+              onChange={setTeamFilter}
+              options={[
+                { value: ALL, label: "Toutes les équipes" },
+                ...teams.map((team) => ({
+                  value: team.id,
+                  label: team.name,
+                })),
+              ]}
+            />
+          </div>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <ReportPanel
               title="Heures réalisées par semaine"
@@ -326,7 +510,7 @@ export function ReportsPage() {
             </ReportPanel>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <ReportPanel
               title="Heures d'arrivée"
               description="Écart à l'heure prévue · par tranches de 5 min"
@@ -349,41 +533,53 @@ export function ReportsPage() {
                 {() => <AbsenceReasons reasons={sections?.reasons ?? []} />}
               </Pending>
             </ReportPanel>
-            <ReportPanel
-              title="Heures sup. par collaborateur"
-              description="Les plus concernés, au-delà du contrat"
-            >
-              <Pending state={breakdown.state} onRetry={breakdown.reload}>
-                {() => <OvertimeLeaders people={sections?.overtime ?? []} />}
-              </Pending>
-            </ReportPanel>
           </div>
 
-          <ReportPanel
-            title="Détail par collaborateur"
-            className="p-0 sm:p-0 [&>div:first-child]:px-5 [&>div:first-child]:pt-5 sm:[&>div:first-child]:px-6 sm:[&>div:first-child]:pt-6"
-            aside={
-              <TeamChips
-                value={teamFilter}
-                onChange={setTeamFilter}
-                options={[
-                  { value: ALL, label: "Toutes les équipes" },
-                  ...teams.map((team) => ({
-                    value: team.id,
-                    label: team.name,
-                  })),
-                ]}
-              />
-            }
-          >
-            <div
-              className={cn(breakdown.state.status !== "ready" && "px-5 pb-5")}
+          <div className="print:hidden">
+            <Button
+              variant="outline"
+              aria-expanded={showPeople}
+              onClick={() => setShowPeople((open) => !open)}
             >
-              <Pending state={breakdown.state} onRetry={breakdown.reload}>
-                {() => <CollaboratorTable rows={sections?.rows ?? []} />}
-              </Pending>
-            </div>
-          </ReportPanel>
+              <ChevronDownIcon
+                aria-hidden
+                className={cn(showPeople && "rotate-180")}
+              />
+              {showPeople
+                ? "Masquer le détail par collaborateur"
+                : "Afficher le détail par collaborateur"}
+            </Button>
+            <p className="mt-2 text-sm text-muted-foreground">
+              À ouvrir pour une vérification précise. Le suivi courant se fait
+              sur les tendances de l'équipe.
+            </p>
+          </div>
+
+          {showPeople && (
+            <>
+              <ReportPanel
+                title="Heures sup. par collaborateur"
+                description="Les plus concernés, au-delà du contrat"
+              >
+                <Pending state={breakdown.state} onRetry={breakdown.reload}>
+                  {() => <OvertimeLeaders people={sections?.overtime ?? []} />}
+                </Pending>
+              </ReportPanel>
+              {sections && <TimesheetPanel people={sections.rows} />}
+              <ReportPanel
+                title="Détail par collaborateur"
+                description={filterLabel}
+              >
+                <Pending state={breakdown.state} onRetry={breakdown.reload}>
+                  {() => (
+                    <ScrollBox label="Liste des collaborateurs">
+                      <CollaboratorTable rows={sections?.rows ?? []} />
+                    </ScrollBox>
+                  )}
+                </Pending>
+              </ReportPanel>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -392,9 +588,14 @@ export function ReportsPage() {
 
 const GRID = "grid gap-4 sm:grid-cols-2 xl:grid-cols-4";
 
-type ReportBodyProps = { state: GlobalReportState; onRetry: () => void };
+type ReportBodyProps = {
+  state: GlobalReportState;
+  onRetry: () => void;
+  /** Labels of the compared period; left out, only the trend is shown. */
+  comparison?: { short: string; long: string };
+};
 
-export function ReportBody({ state, onRetry }: ReportBodyProps) {
+export function ReportBody({ state, onRetry, comparison }: ReportBodyProps) {
   if (state.status === "loading") {
     return (
       <div aria-busy="true" className={GRID}>
@@ -433,10 +634,11 @@ export function ReportBody({ state, onRetry }: ReportBodyProps) {
 
   return (
     <section aria-label="Indicateurs clés" className={GRID}>
-      {state.report.kpis.map(({ key, ...kpi }) => (
+      {state.report.kpis.map(({ key, previous, ...kpi }) => (
         <KpiCard
           key={key}
           {...kpi}
+          comparison={comparison && { ...comparison, value: previous }}
           {...kpiHints(key, kpi.value)}
           gauge={
             kpi.unit === "%" && kpi.value !== null ? kpi.value / 100 : undefined

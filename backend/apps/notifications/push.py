@@ -11,8 +11,15 @@ from apps.notifications.models import Notification, PushSubscription
 
 logger = logging.getLogger(__name__)
 
-# Types delivered as a browser push, on top of the in-app notification.
-PUSH_TYPES = {Notification.Type.COMPLIANCE_ALERT}
+# Types delivered as a browser push, on top of the in-app notification:
+# the ones that matter at the very moment they are sent.
+PUSH_TYPES = {
+    Notification.Type.COMPLIANCE_ALERT,
+    Notification.Type.CLOCK_IN_REMINDER,
+    Notification.Type.CLOCK_OUT_REMINDER,
+    Notification.Type.LONG_SHIFT_WARNING,
+    Notification.Type.INCOMPLETE_CLOCK,
+}
 
 
 def push_enabled() -> bool:
@@ -43,6 +50,7 @@ def send_push(notification) -> int:
                 data=message,
                 vapid_private_key=settings.VAPID_PRIVATE_KEY,
                 vapid_claims={"sub": settings.VAPID_CLAIMS_EMAIL},
+                ttl=86400,  # le service gardera le message jusqu'à 24 h
             )
         except WebPushException as exc:
             status_code = getattr(exc.response, "status_code", None)

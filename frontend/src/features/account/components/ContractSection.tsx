@@ -1,6 +1,8 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 
 import { apiFetch } from "@/lib/api-client";
+import { formatDay } from "@/lib/day";
 
 type Contract = {
   id: string;
@@ -15,11 +17,7 @@ type State =
   | { status: "ready"; contract: Contract | null };
 
 const formatDate = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  formatDay(iso, { day: "numeric", month: "long", year: "numeric" });
 
 /** Current work contract of the signed-in user, read only (GET /v1/contracts/). */
 export function ContractSection({ userId }: { userId: string }) {
@@ -62,9 +60,22 @@ export function ContractSection({ userId }: { userId: string }) {
       </div>
 
       {state.status === "loading" && (
-        <p className="mt-5 text-sm text-muted-foreground" aria-busy="true">
-          Chargement du contrat…
-        </p>
+        <div className="mt-5 space-y-3" aria-busy="true">
+          <span className="sr-only" role="status">
+            Chargement du contrat
+          </span>
+          <Skeleton aria-hidden className="h-5 w-48" />
+          <Skeleton
+            aria-hidden
+            className="h-5 w-64"
+            style={{ animationDelay: "0.15s" }}
+          />
+          <Skeleton
+            aria-hidden
+            className="h-5 w-40"
+            style={{ animationDelay: "0.3s" }}
+          />
+        </div>
       )}
 
       {state.status === "error" && (

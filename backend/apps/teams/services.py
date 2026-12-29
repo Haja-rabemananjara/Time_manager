@@ -4,6 +4,7 @@ from django.utils import timezone
 from apps.audit.models import AuditLog
 from apps.audit.services import record
 from apps.teams.models import Team, TeamMembership
+from apps.users.models import User
 
 
 class TeamNotEmptyError(Exception):
@@ -95,6 +96,17 @@ def remove_member(*, membership, actor):
     return membership
 
 
+@transaction.atomic
+def end_memberships(*, user, actor):
+    """Closes every current membership of a departing employee; the rows stay as history."""
+    today = timezone.localdate()
+    memberships = TeamMembership.objects.filter(user=user, left_at__isnull=True)
+    for membership in memberships.select_related("team"):
+        membership.left_at = max(today, membership.joined_at)
+        membership.save(update_fields=["left_at"])
+        _audit_membership(team=membership.team, user=user, actor=actor, change="removed")
+
+
 def _audit_membership(*, team, user, actor, change):
     record(
         actor=actor,
@@ -103,3 +115,55 @@ def _audit_membership(*, team, user, actor, change):
         entity_id=team.id,
         details={"user": str(user.id), "change": change},
     )
+
+
+def manages_user(manager_id, user_id) -> bool:
+    """True if `user_id` is a CURRENT member of a team managed by `manager_id`."""
+    return Team.objects.filter(
+        manager_id=manager_id,
+        memberships__user_id=user_id,
+        memberships__left_at__isnull=True,
+    ).exists()
+
+
+def managers_of(user_id):
+    """Active managers of the user's CURRENT teams, never the user themself."""
+    return (
+        User.objects.filter(
+            is_active=True,
+            managed_teams__memberships__user_id=user_id,
+            managed_teams__memberships__left_at__isnull=True,
+        )
+        .exclude(pk=user_id)
+        .distinct()
+    )
+
+
+def managed_user_ids(manager_id) -> list:
+    """Ids of all CURRENT members of the teams managed by `manager_id`."""
+    return list(
+        TeamMembership.objects.filter(
+            team__manager_id=manager_id,
+            left_at__isnull=True,
+        )
+        .values_list("user_id", flat=True)
+        .distinct()
+    )
+
+
+def without_team(user_ids) -> set:
+    """Ids among `user_ids` that belong to no team today (a team manager has one)."""
+    in_a_team = set(
+        TeamMembership.objects.filter(user_id__in=user_ids, left_at__isnull=True).values_list(
+            "user_id", flat=True
+        )
+    )
+    managing = set(
+        Team.objects.filter(manager_id__in=user_ids).values_list("manager_id", flat=True)
+    )
+    return set(user_ids) - in_a_team - managing
+
+
+def find_team_by_name(name):
+    """The team with this name, whatever the case, or None."""
+    return Team.objects.filter(name__iexact=name).first()

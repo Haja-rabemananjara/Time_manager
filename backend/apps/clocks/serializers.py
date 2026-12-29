@@ -3,6 +3,20 @@ from rest_framework import serializers
 from apps.clocks.models import Clock
 from apps.schedules.models import WorkMode
 
+PRESENCE_STATUSES = ["office", "remote", "absent", "forgotten", "missing", "idle"]
+
+
+class PresenceSerializer(serializers.Serializer):
+    """One person's presence today, for the dot under their picture."""
+
+    user_id = serializers.UUIDField()
+    status = serializers.ChoiceField(choices=PRESENCE_STATUSES)
+    label = serializers.CharField(help_text="Mot court, lisible par tous.")
+    detail = serializers.CharField(
+        allow_null=True,
+        help_text="Heure et précisions, pour la personne, son manager et les admins ; sinon null.",
+    )
+
 
 class ClockInSerializer(serializers.Serializer):
     """Input for POST /clocks/in: only the work mode is accepted."""

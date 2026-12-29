@@ -7,10 +7,14 @@ from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.audit.services import record
+from apps.authentication.sessions import close_others
 from apps.notifications.models import Channel, Notification
 from apps.notifications.services import notify
 from apps.system.models import SystemSettings
+from apps.teams.services import end_memberships
 from apps.users.models import User, UserPreferences
+from apps.users.retention import erase_traces
+from apps.users.wallpaper import clean_wallpaper
 
 
 @transaction.atomic
@@ -41,6 +45,17 @@ def create_user(*, actor, password=None, **fields):
     return user
 
 
+def _erase_wallpaper_image(user):
+    """A deactivated or anonymized account keeps no imported picture."""
+    preferences = UserPreferences.objects.filter(user=user).first()
+    if preferences is None or not preferences.wallpaper_image:
+        return
+    preferences.wallpaper_image.delete(save=False)
+    if preferences.wallpaper == UserPreferences.Wallpaper.CUSTOM:
+        preferences.wallpaper = UserPreferences.Wallpaper.NONE
+    preferences.save(update_fields=["wallpaper_image", "wallpaper", "updated_at"])
+
+
 @transaction.atomic
 def set_user_active(*, user, actor, is_active, deleted=False):
     """Activates or deactivates an account.
@@ -58,7 +73,13 @@ def set_user_active(*, user, actor, is_active, deleted=False):
         user.phone = ""
         if user.avatar:
             user.avatar.delete(save=False)
+        _erase_wallpaper_image(user)
     user.save(update_fields=["is_active", "deactivated_at", "phone", "avatar"])
+    if not is_active:
+        # A departure takes effect at once: every device is signed out and the
+        # employee leaves their teams, whose past membership stays as history.
+        close_others(user, keep=None)
+        end_memberships(user=user, actor=actor)
     record(
         actor=actor,
         action=AuditLog.Action.USER_DELETED if deleted else AuditLog.Action.USER_UPDATED,
@@ -72,6 +93,13 @@ def set_user_active(*, user, actor, is_active, deleted=False):
 # Personal fields whose change is journaled by name only, never by value.
 # Email and phone are deliberately absent: they never reach the journal.
 AUDITED_USER_FIELDS = ("first_name", "last_name", "pole")
+
+# As the web app names them.
+ROLE_LABELS = {
+    User.Role.EMPLOYEE: "Collaborateur",
+    User.Role.MANAGER: "Manager",
+    User.Role.ADMIN: "Administrateur",
+}
 
 
 @transaction.atomic
@@ -94,6 +122,8 @@ def update_user(*, user, actor, **changes):
             entity_id=user.id,
             details={"from": old_role, "to": user.role},
         )
+        # The person learns it at once: their menu and pages change.
+        notify(user, Notification.Type.ROLE_CHANGED, {"role": ROLE_LABELS[user.role]})
     if changed_fields:
         record(
             actor=actor,
@@ -113,6 +143,7 @@ def anonymize_user(*, user, actor=None):
         return user
     if user.avatar:
         user.avatar.delete(save=False)
+    _erase_wallpaper_image(user)
     user.email = f"anonymized-{user.id}@deleted.local"
     user.first_name = ""
     user.last_name = ""
@@ -124,7 +155,7 @@ def anonymize_user(*, user, actor=None):
     user.deleted_at = timezone.now()
     user.set_unusable_password()
     user.save()
-    user.push_subscriptions.all().delete()
+    erase_traces(user)
     record(
         actor=actor,
         action=AuditLog.Action.USER_ANONYMIZED,
@@ -134,17 +165,55 @@ def anonymize_user(*, user, actor=None):
     return user
 
 
-def anonymize_expired_users(*, now=None):
-    now = now or timezone.now()
+def retention_cutoff(now=None):
+    """Nothing that names a former employee is kept from before this moment."""
     years = SystemSettings.load().anonymize_after_years
-    cutoff = now - timedelta(days=365 * years)
-    expired = User.objects.filter(
+    return (now or timezone.now()) - timedelta(days=365 * years)
+
+
+def expired_accounts(*, now=None):
+    """Accounts closed for longer than the retention period, not anonymized yet."""
+    return User.objects.filter(
         is_active=False,
         deleted_at__isnull=True,
-        deactivated_at__lte=cutoff,
+        deactivated_at__lte=retention_cutoff(now),
     )
+
+
+def anonymize_expired_users(*, now=None):
     count = 0
-    for user in expired:
+    for user in expired_accounts(now=now):
         anonymize_user(user=user)
         count += 1
+    # Managers' notifications name people: they go after the same delay.
+    Notification.objects.filter(created_at__lt=retention_cutoff(now)).delete()
     return count
+
+
+@transaction.atomic
+def set_custom_wallpaper(*, user, upload):
+    """Saves an imported wallpaper, replaces the previous one and selects it."""
+    image = clean_wallpaper(upload)
+    preferences, _ = UserPreferences.objects.select_for_update().get_or_create(user=user)
+    old = preferences.wallpaper_image.name if preferences.wallpaper_image else None
+    preferences.wallpaper_image.save(image.name, image, save=False)
+    preferences.wallpaper = UserPreferences.Wallpaper.CUSTOM
+    preferences.save(update_fields=["wallpaper_image", "wallpaper", "updated_at"])
+    if old:
+        storage = preferences.wallpaper_image.storage
+        transaction.on_commit(lambda: storage.delete(old))
+    return preferences
+
+
+@transaction.atomic
+def remove_custom_wallpaper(*, user):
+    """Deletes the imported image; a wallpaper that showed it goes back to none."""
+    preferences, _ = UserPreferences.objects.select_for_update().get_or_create(user=user)
+    if preferences.wallpaper_image:
+        storage, name = preferences.wallpaper_image.storage, preferences.wallpaper_image.name
+        transaction.on_commit(lambda: storage.delete(name))
+        preferences.wallpaper_image = None
+    if preferences.wallpaper == UserPreferences.Wallpaper.CUSTOM:
+        preferences.wallpaper = UserPreferences.Wallpaper.NONE
+    preferences.save(update_fields=["wallpaper_image", "wallpaper", "updated_at"])
+    return preferences

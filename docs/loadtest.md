@@ -1,176 +1,136 @@
-# Tests de charge des pointages (ticket #112)
+# Load Testing Results for Clock-ins 
 
-## 1. Objectif et critère de réussite
+## 1. Objectives
 
-Vérifier l'absence de doublon, de perte et d'erreur 5xx lors de pointages simultanés.
+Three scenarios, defined by ticket #74:
 
-Un scénario est réussi si **aucune réponse 5xx** n'apparaît et si **aucun utilisateur n'a
-deux pointages ouverts** après le run :
+| Scenario | Command | Load |
+|---|---|---|
+| Peak Rush | `run.sh pic` | 600 users log in and clock in within 10 s |
+| Extended Rush | `run.sh etendu` | 4000 users clock in within 10 min |
+| Anti-duplicate | `run.sh doublon` | 100 users each send 5 `POST /clocks/in` within 1 s |
 
-```
-docker compose exec -e DJANGO_SETTINGS_MODULE=config.settings.dev backend \
-  python manage.py shell -c "
-from apps.clocks.models import Clock
-from django.db.models import Count
-print((Clock.objects.filter(status=Clock.Status.ACTIVE, clock_out__isnull=True)
-       .values('user').annotate(n=Count('id')).filter(n__gt=1)).count())"
-```
+A run is successful if:
 
-Le filtre sur `status=ACTIVE` est indispensable. `clock_out IS NULL` couvre deux
-situations sans rapport : un pointage **en cours** et une sortie **oubliée**
-(`INCOMPLETE`), que le seed fabrique exprès. Sans le statut, la requête compte des
-oublis étalés sur des jours différents et annonce des dizaines de faux doublons.
+- the **p95 of `POST /clocks/in` remains under 500 ms**;
+- **no 5xx responses** or server-dropped connections occur;
+- **no duplicate clock-ins**: at most one 201 per user on the Locust side, and `check_open_clocks` finds no one with two open clock-ins since the start of the run.
 
-Les 429 ne sont pas un échec de ce critère : ils prouvent que le rate limit répond. Ils
-restent comptés comme `failures` par Locust, qui sort donc en code 1 sur ce scénario.
-C'est voulu : les masquer les retirerait du rapport, et c'est la seule mesure du
-limiteur qu'on obtienne.
+The locustfile checks the first two conditions and exits with code 1 otherwise. Login times are measured but not bound to the 500 ms limit: Argon2 purposefully costs about 0.15 s of CPU time per connection.
 
-## 2. Prérequis
+Duplicates are also prevented at the database level: the `clock_one_open_per_user` constraint rejects a second open clock-in, and the service then returns the existing clock-in with a 200 status code. The test verifies that this holds up under high concurrency.
 
-Locust tourne **depuis l'hôte**, contre le port 80 que nginx publie. Pas de nom de
-réseau Docker à maintenir, et le `Host` reste `localhost`, que `DJANGO_ALLOWED_HOSTS`
-accepte. Viser `http://nginx` depuis un conteneur donne un 400 DisallowedHost sur
-toutes les requêtes, parce que `nginx.conf` transmet le `Host` d'origine.
+## 2. Running a Scenario
 
-```
-pip install -r backend/requirements/loadtests.txt
-docker compose up -d
+From the repository root, with `DEMO_PASSWORD` set in `.env`:
+
+```bash
+sh backend/loadtests/run.sh doublon    
 ```
 
-Locust est épinglé dans son propre fichier de dépendances, pas dans `base.txt` : il
-tire 24 paquets dont Flask et gevent, et `prod.txt` fait `-r base.txt`, donc ils
-partiraient dans l'image de production. La version est fixée au `==` et non au `>=`,
-parce que des mesures ne se comparent que si l'outil ne change pas entre deux runs.
+The script:
 
-La stack `tm-local` et la stack de dev `tm-local-dev` sont **deux projets Compose
-distincts, avec chacun son volume `pg_data`**. Un `manage.py` lancé depuis le venv
-parle à la base du dev, pas à celle que nginx sert. Le seed doit donc tourner dans le
-conteneur :
+1. Starts the stack using `docker-compose.loadtest.yml`, under the **`tm-loadtest`** project: its own database, no published ports. The stack at `http://localhost` is neither rebuilt nor re-seeded;
+2. Places **PgBouncer** between Django and PostgreSQL, just like in `docker-compose.prod.yml`. `prod.py` opens one connection per request (`CONN_MAX_AGE = 0`) because connection pooling is offloaded to PgBouncer: measuring without it would represent neither local nor production realities;
+3. Re-creates 4300 demo accounts (`seed_demo --reset --weeks 1`), which is slightly more than 4000 employees. The seed uses `dev.py` and speaks directly to PostgreSQL, while the load test uses `prod.py`, gunicorn, and PgBouncer;
+4. Launches Locust in a container against `http://nginx`;
+5. Verifies the database with `python manage.py check_open_clocks --since <run_start>`.
 
-```
-docker compose exec backend python manage.py seed_demo --reset --accounts-file /tmp/accounts.txt
-docker compose cp backend:/tmp/accounts.txt backend/loadtests/accounts.txt
-```
+Results: `backend/loadtests/results/<scenario>_stats.csv` and `<scenario>.html`.
+To clean up everything afterwards:
 
-Les scénarios lisent `backend/loadtests/accounts.txt`, une adresse par ligne. Ils ne
-devinent plus les adresses : au-delà des comptes scénarisés, l'adresse d'un employé
-contient son profil, qui sort d'un tirage pondéré que Locust ne peut pas rejouer sans
-Django. Le mot de passe vient de `DEMO_PASSWORD`, jamais du code.
-
-Pour `ClockOnlyUser` seulement, préparer les jetons juste avant le run, car les refresh
-sont consommés :
-
-```
-DEMO_PASSWORD="..." python backend/loadtests/locustfile.py
+```bash
+docker compose -p tm-loadtest -f docker-compose.yml -f docker-compose.loadtest.yml \
+  --profile loadtest down -v
 ```
 
-## 3. Scénarios et commandes
+The password is never exposed: it is sourced from `.env`, and the script filters out the line where `seed_demo` displays it.
 
-Depuis la racine du dépôt, avec `DEMO_PASSWORD` exporté. Préfixe commun :
+### From GitHub
 
-```
-LOCUST="locust -f backend/loadtests/locustfile.py --headless --host http://localhost"
-```
+The **Load test** workflow (Actions tab, *Run workflow*) runs a single scenario, or all three, on a self-hosted runner. It generates a disposable `.env` with random values (no actual secrets), publishes the CSVs and the HTML report as artifacts, outputs a summary table in the run summary, and tears down the stack.
 
-Anti-doublon :
+## 3. Results from December 17, 2026
 
-```
-$LOCUST AntiDoublonUser -u 100 -r 100 -t 30s --csv backend/loadtests/resultats_antidoublon
-```
+Locust 2.47.0, `tm-loadtest` stack (`prod.py`, gunicorn with 17 workers (`gthread` × 4 threads), PgBouncer in transaction mode, Redis), Windows 11 host, Docker Desktop (WSL2, 8 CPUs, 6.7 GB RAM).
 
-Rush pic (avec login) :
-
-```
-$LOCUST ClockUser -u 600 -r 60 -t 120s --csv backend/loadtests/resultats_rush_pic
-```
-
-Rush étendu :
-
-```
-$LOCUST ClockUser -u 2000 -r 3.33 -t 15m --csv backend/loadtests/resultats_rush_etendu
-```
-
-Rush sans login :
-
-```
-$LOCUST ClockOnlyUser -u 600 -r 60 -t 120s --csv backend/loadtests/resultats_rush_sans_login
-```
-
-Lecture sous charge :
-
-```
-$LOCUST BrowsingUser -u 600 -r 60 -t 120s --csv backend/loadtests/resultats_lecture
-```
-
-Locust partage le CPU avec la stack, comme c'était déjà le cas pour les runs
-d'octobre. À garder en tête en lisant les latences.
-
-## 4. Résultats du 20 octobre 2026
-
-Mesures prises **avant** trois changements qui portent sur ce que ces runs mesurent :
-le cache du rate limiting est passé de `LocMemCache` à Redis (H7), le lot B a divisé
-par 40 le nombre de requêtes SQL des rapports, et Locust est passé de 2.37 à 2.47.
-Elles restent la référence tant qu'un nouveau run ne les remplace pas, mais elles ne
-décrivent plus la stack actuelle.
-
-- **Anti-doublon** : `POST /clocks/in (doublon)` : 251 requêtes, 38 échecs 429 (15,14 %), médiane 1400 ms, p95 5500 ms. 0 utilisateur avec plus d'un pointage ouvert.
-- **Rush pic** : `POST /clocks/in` : 355 requêtes, 51 échecs 429, médiane 2100 ms, p95 24000 ms. Login : 203 réussis sur 600, médiane 84 s. 0 utilisateur avec plus d'un pointage ouvert.
-- **Rush étendu** : `POST /clocks/in` : 25011 requêtes, 2128 échecs (829 429, 1299 RemoteDisconnected), médiane 20 s, p95 113 s. Login : 2013 requêtes, 22 RemoteDisconnected, médiane 56 s, p95 321 s. 0 utilisateur avec plus d'un pointage ouvert (vérification de fin de série).
-- **Rush sans login** : 634 requêtes, 0 échec, médiane 5,4 s, p95 12 s. 0 utilisateur avec plus d'un pointage ouvert.
-- **Création sans charge** : médiane 0,254 s, p95 0,274 s sur 100 comptes, tous en 201.
-
-## 4 bis. Run du 22 novembre 2026, scénario anti-doublon
-
-Locust 2.47.0 depuis l'hôte, 100 utilisateurs apparus en 1 s, 30 s de run, contre la
-stack `tm-local` (`prod.py`, gunicorn, Redis, **sans PgBouncer**).
-
-| Requête | Nombre | Échecs | Médiane | p95 | Max |
+| Scenario | Clock-ins | 5xx | Duplicates | Clock-in p50 / p95 | Login p50 / p95 |
 |---|---|---|---|---|---|
-| `POST /auth/login` | 100 | **0** | 11 000 ms | 21 000 ms | 23 364 ms |
-| `POST /clocks/in` | 2 117 | 1 201 (429) | 220 ms | 1 500 ms | 16 046 ms |
+| Anti-duplicate (100 × 5) | 500, including 100 created | 0 | **0** | 4.9 s / 6.9 s | 11 s / 13 s |
+| Peak Rush (600 in 10 s) | 600 | 0 | **0** | 10 s / 33 s | 29 s / 47 s |
+| Extended Rush (4000 in 10 min) | 4083 ¹ | 0 | **0** | 5.6 s / 40 s | 8.5 s / 44 s |
 
-- **Aucune réponse 5xx.**
-- **0 utilisateur avec deux pointages ouverts.** Critère tenu.
-- Premier run du fichier consolidé : les cinq causes d'échec de l'ancienne version
-  (import `decouple` absent de l'image, domaine faux, format d'adresse faux, `Host`
-  refusé par `ALLOWED_HOSTS`, base de données séparée) sont levées.
+¹ Locust was replacing spawned users that exited: 83 more than expected. This has since been fixed; the locustfile now stops at `-u` accounts.
 
-**Le login est le plafond, et il est en CPU.** 100 connexions en 25 s, soit 4 par
-seconde, pour une médiane de 11 s. Argon2 coûte environ 0,2 s de calcul par hachage :
-100 hachages lancés ensemble font une vingtaine de secondes de CPU, ce qui est
-exactement le maximum observé. Le pointage lui-même n'est pas en cause, sa médiane
-reste à 220 ms.
+- **Zero 5xx errors, zero disconnected sessions, zero duplicates.** Core objectives met.
+- **p95 < 500 ms: not met.** This metric does not accurately reflect the application's performance, as explained below.
 
-À tempérer : `-r 100` fait arriver les 100 utilisateurs en une seconde. Une arrivée
-réelle de 600 personnes s'étale sur des minutes. Le chiffre mesure un pic artificiel,
-et ce qu'il révèle est un plafond, pas un temps de réponse quotidien.
+### Why Latencies Do Not Reflect Actual Application Performance
 
-**Les 57 % de 429 sont le comportement spécifié**, pas une anomalie : le scénario boucle
-sans attente, donc chaque utilisateur a tenté une vingtaine de pointages en 25 s contre
-une limite de 10 par minute. À ne pas comparer aux 15,14 % d'octobre : ce run a poussé
-2 117 pointages contre 251, soit huit fois plus de charge.
+- Under no load, a clock-in takes **20 to 40 ms** over HTTP, and 36 ms inside Django across 5 SQL queries. Logging in takes 0.2 s, of which 0.15 s is spent on Argon2 hashing.
+- On this specific host, even `GET /api/v1/health` (which touches neither the database nor the cache) caps out at **109 requests/s** with a p95 of 1.3 s under 40 concurrent requests.
+- The Docker VM had an **idle load average of 9 on 8 CPUs** before any testing began, due to unrelated running containers (one consuming 72% CPU), the local dev stack, and a development database.
+- Running 8 parallel Argon2 hash verifications took 0.15 s in one run and 3.3 s in another just minutes apart: latency measurements on this machine are highly inconsistent.
 
-## 5. Interprétation
+The extended rush clearly demonstrates this: 6.7 new arrivals per second (representing roughly 1 CPU core dedicated to hashing) was enough to inflate the p95 latency to 40 s.
 
-- Les 429 viennent du rate limit par utilisateur (10 pointages par minute, `backend/apps/clocks/ratelimit.py`). **Au 20 octobre**, le cache était `LocMemCache`, donc le compteur était par worker et les 429 n'étaient pas une mesure exacte. Redis a réglé ça : le prochain run donnera un chiffre exploitable.
-- Un pointage renvoyé en 200 est un pointage déjà ouvert (chemin idempotent), pas une création. Les latences de la plupart des runs concernent ce chemin.
-- Les `RemoteDisconnected` viennent de workers gunicorn tués par `WORKER TIMEOUT` (timeout 30 s, 17 workers `gthread` sur 8 CPU). Aucune réponse 5xx n'a été écrite.
-- Le hachage Argon2 coûte environ 0,2 s par login seul. Ce n'est pas la seule cause : le rush sans login a aussi un p95 de 12 s.
-- Objectif p95 < 500 ms : tenu sans charge, non tenu sous charge.
-- `CONN_MAX_AGE` **est** défini, à `0`, dans `config/settings/prod.py`, avec `DISABLE_SERVER_SIDE_CURSORS = True`. C'est le couple que la documentation Django prescrit devant **PgBouncer** en mode transaction : une connexion neuve par requête est alors voulue, le pooling étant délégué. Mais PgBouncer n'est pas dans `docker-compose.yml`. Les runs d'octobre ont donc payé le coût de ce choix sans en avoir le bénéfice. Ce n'est pas une hypothèse à vérifier, c'est une configuration à trancher.
-- `dev.py` met `CONN_MAX_AGE: 60` et `prod.py` `0`. Les tests locaux tournent avec des connexions persistantes, la stack sans : deux comportements pour le même code.
+### What Remains to Be Measured
 
-## 6. Limites
+Reliable latency metrics must be collected on a dedicated machine: either via the **Load test** workflow on the self-hosted runner, or on the demo VM outside of peak hours. Even on an idle machine, 600 logins in 10 s require 600 × 0.15 s = 90 s of cumulative CPU time, which equals at least 11 s of flat-out computation on 8 cores. Consequently, **peak rush login times cannot meet the 500 ms target** without weakening Argon2, which is not an option. The latency target only applies to the clock-in action itself, once the user is authenticated.
 
-- Un seul essai par scénario.
-- Environnement local Docker sous Windows/WSL2.
-- Pas de run de référence.
-- Sortie console tronquée sur certains runs.
-- Le rush étendu n'a pas de vérification de doublon séparée.
+## 4. History
 
-## 7. Suite
+Metrics recorded prior to introducing the `tm-loadtest` stack: without PgBouncer, on the local stack's database, using the old locustfile (where users clocked in continuously and hit the rate limit of 10 clock-ins per minute, resulting in 429 status codes).
 
-- Refaire les quatre scénarios sur la stack actuelle : les 429 deviennent mesurables, et le lot B doit se voir sur les latences.
-- Trancher le pooling avant de conclure quoi que ce soit sur les latences : soit PgBouncer entre dans la stack locale et on mesure ce que la production fera, soit on mesure avec `CONN_MAX_AGE > 0` en sachant qu'on mesure autre chose. En l'état, le chiffre ne correspond à aucune des deux cibles. Les réglages gunicorn (timeout 30 s, 17 workers `gthread`) viennent après.
-- `BrowsingUser` n'a pas encore de run. Un scénario manager sur `/reports/global/` reste à écrire : c'est là que le lot B a le plus gagné, et aucun test de charge ne le couvre.
+### October 20, 2026
+
+Metrics recorded **before** three significant changes that affected test outcomes: the rate-limiting cache backend was migrated from `LocMemCache` to Redis (H7), Batch B reduced the SQL query count for reports by 40x, and Locust was upgraded from 2.37 to 2.47. These remain the baseline until a new run replaces them, but they no longer describe the current stack.
+
+- **Anti-duplicate**: `POST /clocks/in (doublon)`: 251 requests, 38 failures (429 - 15.14%), median 1400 ms, p95 5500 ms. 0 users with more than one open clock-in.
+- **Peak Rush**: `POST /clocks/in`: 355 requests, 51 failures (429), median 2100 ms, p95 24000 ms. Login: 203 successful out of 600, median 84 s. 0 users with more than one open clock-in.
+- **Extended Rush**: `POST /clocks/in`: 25,011 requests, 2,128 failures (829 429s, 1,299 `RemoteDisconnected`), median 20 s, p95 113 s. Login: 2,013 requests, 22 `RemoteDisconnected`, median 56 s, p95 321 s. 0 users with more than one open clock-in (end-of-run verification).
+- **Rush without Login**: 634 requests, 0 failures, median 5.4 s, p95 12 s. 0 users with more than one open clock-in.
+- **Creation under No Load**: median 0.254 s, p95 0.274 s over 100 accounts, all returning 201.
+
+### November 22, 2026, Anti-duplicate Scenario
+
+Locust 2.47.0 run from host, 100 users spawning within 1 s, 30 s run duration, against the `tm-local` stack (`prod.py`, gunicorn, Redis, **no PgBouncer**).
+
+| Request | Count | Failures | Median | p95 | Max |
+|---|---|---|---|---|---|
+| `POST /auth/login` | 100 | **0** | 11,000 ms | 21,000 ms | 23,364 ms |
+| `POST /clocks/in` | 2,117 | 1,201 (429) | 220 ms | 1,500 ms | 16,046 ms |
+
+- **Zero 5xx responses.**
+- **0 users with multiple open clock-ins.** Target met.
+- First successful run using the consolidated load testing file. The five root causes of failure from the previous version (missing `decouple` import in the image, incorrect domain, invalid address format, `Host` header rejected by `ALLOWED_HOSTS`, and disconnected database) were all resolved.
+
+**Logins are CPU-bound and represent the primary bottleneck.** Handling 100 logins in 25 seconds (an average of 4 per second) yielded a median response time of 11 s. Argon2 costs approximately 0.2 s of CPU time per hash: launching 100 hashes simultaneously exhausts roughly 20 seconds of cumulative CPU capacity, matching the maximum latency observed. The clock-in action itself is not the bottleneck, maintaining a median latency of 220 ms.
+
+*Context:* A spawn rate of `-r 100` forces all 100 users to arrive in a single second. In a real-world scenario, 600 users would join gradually over several minutes. This test measures an artificial spike, illustrating a system ceiling rather than typical day-to-day responsiveness.
+
+**The 57% rate of 429 status codes is the expected behavior**, not an anomaly: the scenario loops continuously without delays, meaning each user attempted about twenty clock-ins in 25 seconds against a limit of 10 per minute. This should not be compared directly to October's 15.14% failure rate, as this run processed 2,117 clock-ins compared to 251 (an 8x increase in load).
+
+### Interpretation of Results
+
+- The 429 codes stem from the per-user rate limit (10 clock-ins per minute, defined in `backend/apps/clocks/ratelimit.py`). **On October 20**, the cache backend used was `LocMemCache` (local memory), meaning limits were tracked per-worker rather than globally. This prevented accurate measurements. Switching to Redis resolved this, meaning subsequent runs provide reliable data.
+- A clock-in returning a 200 status code is an idempotent response for an already open clock-in, not a new creation. Latencies in most runs mostly measure this idempotent code path.
+- `RemoteDisconnected` errors were caused by gunicorn workers being killed due to `WORKER TIMEOUT` (30 s timeout, 17 `gthread` workers running on 8 CPUs). No 5xx responses were actually written by the application.
+- Argon2 hashing costs about 0.2 s per login. However, this is not the sole factor: the "Rush without login" scenario also showed a p95 latency of 12 s.
+- **p95 < 500 ms target**: Met under zero load, but not met under heavy load.
+- `CONN_MAX_AGE` **is** explicitly set to `0` in `config/settings/prod.py` alongside `DISABLE_SERVER_SIDE_CURSORS = True`. This setup is recommended by Django documentation when running behind **PgBouncer** in transaction pooling mode, forcing a fresh connection per request while offloading pooling. However, PgBouncer was missing from `docker-compose.yml` during the October runs, meaning those tests paid the performance cost of frequent connection handshakes without any pooling benefits. This is a configuration decision that needs to be permanently settled.
+- `dev.py` configures `CONN_MAX_AGE: 60` while `prod.py` uses `0`. Local tests run with persistent connections, whereas the staging/test stacks do not, leading to inconsistent behavior for the same codebase.
+
+### Limitations of Current Runs
+
+- Only a single test execution per scenario.
+- Executed on a local Docker environment under Windows/WSL2.
+- No established baseline run.
+- Console output was truncated on some runs.
+- The extended rush scenario lacked a separate duplicate-check step.
+
+### Next Steps
+
+- **Connection pooling resolved**: The load testing stack now includes PgBouncer, mirroring production (see Section 2).
+- **Scenarios rewritten** in accordance with ticket #74, each running against a fresh seed (see Section 3). Every user now clocks in exactly once (rush scenarios) or five times (anti-duplicate scenario), preventing the rate limiter from skewing latency metrics.
+- Remaining items: `BrowsingUser` has no test run yet, and a manager-focused scenario targeting `/reports/global/` remains to be written.

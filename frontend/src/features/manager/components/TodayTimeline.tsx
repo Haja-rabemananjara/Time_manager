@@ -1,3 +1,4 @@
+import { PresenceDot } from "@/components/shared/PresenceDot";
 import { cn } from "@/lib/utils";
 
 import {
@@ -95,9 +96,10 @@ export function TodayTimeline({
             <div className="flex min-w-0 items-center gap-2 border-t border-border py-2.5">
               <span
                 aria-hidden
-                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
+                className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground"
               >
                 {row.initials}
+                <PresenceDot userId={row.id} />
               </span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{row.name}</p>

@@ -133,7 +133,7 @@ describe("TeamsListPage accessibility", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: /Supprimer l'équipe/ }),
     );
-    await screen.findByRole("alertdialog");
+    await screen.findByRole("dialog");
 
     expect(await checkA11y(document.body)).toHaveNoViolations();
   });

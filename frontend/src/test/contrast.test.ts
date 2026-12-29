@@ -67,9 +67,12 @@ const PAIRS: [string, string, number][] = [
   ["muted-foreground", "muted", 4.5],
   ["primary-foreground", "primary", 4.5],
   ["primary-foreground", "primary-hover", 4.5],
-  ["primary-foreground", "danger", 4.5], // ConfirmDialog destructive button
-  ["danger", "background", 4.5], // error text
-  ["ring", "background", 3], // focus ring (UI component)
+  ["primary-foreground", "danger", 4.5],
+  ["danger", "background", 4.5],
+  ["ring", "background", 3],
+  ["sidebar-foreground", "sidebar", 4.5],
+  ["sidebar-foreground", "sidebar-hover", 4.5],
+  ["sidebar-foreground-strong", "sidebar", 4.5],
 ];
 
 describe.each(Object.keys(themes))("color contrast (%s theme)", (name) => {

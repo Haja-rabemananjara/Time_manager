@@ -19,23 +19,27 @@ import microsoftLogo from "@/assets/microsoft.svg";
 
 import { loginSchema, type LoginValues } from "../schemas";
 import { useLogin, type LoginTokens } from "../hooks/use-login";
+import { useMicrosoftLogin } from "../hooks/use-microsoft-login";
+import { isMicrosoftLoginEnabled } from "../microsoft";
 
 type LoginFormProps = {
   onSuccess: (tokens: LoginTokens, remember: boolean) => void;
-  onMicrosoftLogin?: () => void;
 };
 
 const inputClass = "h-10 pl-10";
 const iconClass =
   "pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground";
 
-export function LoginForm({ onSuccess, onMicrosoftLogin }: LoginFormProps) {
+export function LoginForm({ onSuccess }: LoginFormProps) {
   const [showPassword, setShowPassword] = useState(false);
-  const { login, isPending, error } = useLogin();
+  const { login, isPending, error: loginError } = useLogin();
+  const microsoft = useMicrosoftLogin();
+  const error = loginError ?? microsoft.error;
   const {
     register,
     handleSubmit,
     control,
+    getValues,
     formState: { errors },
   } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -45,6 +49,11 @@ export function LoginForm({ onSuccess, onMicrosoftLogin }: LoginFormProps) {
   async function onSubmit(values: LoginValues) {
     const tokens = await login(values);
     if (tokens) onSuccess(tokens, values.remember);
+  }
+
+  async function onMicrosoftLogin() {
+    const tokens = await microsoft.login();
+    if (tokens) onSuccess(tokens, getValues("remember"));
   }
 
   return (
@@ -61,6 +70,33 @@ export function LoginForm({ onSuccess, onMicrosoftLogin }: LoginFormProps) {
           <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
           <p>{error}</p>
         </div>
+      )}
+
+      {isMicrosoftLoginEnabled() && (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 w-full"
+            disabled={isPending || microsoft.isPending}
+            onClick={onMicrosoftLogin}
+          >
+            {microsoft.isPending ? (
+              <Loader2Icon className="animate-spin" aria-hidden />
+            ) : (
+              <img src={microsoftLogo} alt="" className="size-4" />
+            )}
+            Continuer avec Microsoft
+          </Button>
+
+          <div className="flex items-center gap-4" role="presentation">
+            <span className="h-px flex-1 bg-border" />
+            <span className="text-xs text-muted-foreground">
+              ou avec votre e-mail
+            </span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
+        </>
       )}
 
       <div className="space-y-2">
@@ -86,15 +122,7 @@ export function LoginForm({ onSuccess, onMicrosoftLogin }: LoginFormProps) {
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label htmlFor="password">Mot de passe</Label>
-          <a
-            href="/mot-de-passe-oublie"
-            className="rounded-sm text-xs font-medium text-primary transition-colors duration-150 hover:text-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            Mot de passe oublié ?
-          </a>
-        </div>
+        <Label htmlFor="password">Mot de passe</Label>
         <div className="relative">
           <LockKeyholeIcon className={iconClass} aria-hidden />
           <Input
@@ -110,7 +138,9 @@ export function LoginForm({ onSuccess, onMicrosoftLogin }: LoginFormProps) {
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground"
+            // Centred with margins, not a transform: the button's active state also
+            // translates, and the jump moved it away from the cursor in Firefox.
+            className="absolute inset-y-0 right-1.5 my-auto text-muted-foreground"
             onClick={() => setShowPassword((visible) => !visible)}
             aria-label={
               showPassword
@@ -148,7 +178,7 @@ export function LoginForm({ onSuccess, onMicrosoftLogin }: LoginFormProps) {
 
       <Button
         type="submit"
-        disabled={isPending}
+        disabled={isPending || microsoft.isPending}
         className="h-10 w-full bg-linear-to-b from-primary to-primary-hover shadow-soft transition-all duration-150 hover:-translate-y-px hover:from-primary-hover hover:shadow-card"
       >
         {isPending ? (
@@ -162,22 +192,6 @@ export function LoginForm({ onSuccess, onMicrosoftLogin }: LoginFormProps) {
             <ArrowRightIcon aria-hidden />
           </>
         )}
-      </Button>
-
-      <div className="flex items-center gap-4" role="presentation">
-        <span className="h-px flex-1 bg-border" />
-        <span className="text-xs text-muted-foreground">ou</span>
-        <span className="h-px flex-1 bg-border" />
-      </div>
-
-      <Button
-        type="button"
-        variant="outline"
-        className="h-10 w-full"
-        onClick={onMicrosoftLogin}
-      >
-        <img src={microsoftLogo} alt="" className="size-4" />
-        Continuer avec Microsoft
       </Button>
     </form>
   );

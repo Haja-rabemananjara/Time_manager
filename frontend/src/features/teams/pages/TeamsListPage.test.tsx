@@ -105,7 +105,11 @@ function backend() {
   });
 }
 
-function renderPage(role: Role, setup: () => void = backend) {
+function renderPage(
+  role: Role,
+  setup: () => void = backend,
+  path = "/equipes",
+) {
   sessionStorage.setItem("tm.access", fakeToken(role));
   setup();
   const client = new QueryClient({
@@ -113,7 +117,7 @@ function renderPage(role: Role, setup: () => void = backend) {
   });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <TeamsListPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -184,6 +188,33 @@ describe("TeamsListPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("opens on the team named in the address, on its page of the list", async () => {
+    const many = Array.from({ length: 20 }, (_, index) =>
+      team(`n${index}`, `Agence ${index}`, 0),
+    );
+    const setup = () =>
+      mockedFetch.mockImplementation(async (path) =>
+        String(path).startsWith("/v1/teams/?")
+          ? json(page(many))
+          : json(String(path).includes("/members/") ? [] : page([])),
+      );
+    renderPage("admin", setup, "/equipes?equipe=n17");
+
+    expect(
+      await screen.findByRole("complementary", { name: "Équipe Agence 17" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Agence 17/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText("2 / 2")).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Page précédente" }),
+    );
+    expect(screen.getByText("1 / 2")).toBeInTheDocument();
+  });
+
   it("filters the teams by name", async () => {
     renderPage("admin");
     await screen.findByRole("button", { name: /Agence Opéra/ });
@@ -221,7 +252,7 @@ describe("TeamsListPage", () => {
     );
   });
 
-  it("removes a member", async () => {
+  it("asks before removing a member, then removes them", async () => {
     renderPage("manager");
     const panel = await screen.findByRole("complementary", {
       name: "Équipe Agence Opéra",
@@ -232,11 +263,45 @@ describe("TeamsListPage", () => {
         name: "Retirer Fatou Simon de l'équipe",
       }),
     );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Retirer Fatou Simon de l'équipe ?",
+    });
+    expect(mockedFetch).not.toHaveBeenCalledWith(
+      "/v1/teams/t1/members/u2/",
+      expect.anything(),
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Retirer" }),
+    );
 
     await waitFor(() =>
       expect(mockedFetch).toHaveBeenCalledWith("/v1/teams/t1/members/u2/", {
         method: "DELETE",
       }),
+    );
+  });
+
+  it("keeps the member when the removal is cancelled", async () => {
+    renderPage("manager");
+    const panel = await screen.findByRole("complementary", {
+      name: "Équipe Agence Opéra",
+    });
+    await userEvent.click(
+      await within(panel).findByRole("button", {
+        name: "Retirer Fatou Simon de l'équipe",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Annuler" }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(mockedFetch).not.toHaveBeenCalledWith(
+      "/v1/teams/t1/members/u2/",
+      expect.anything(),
     );
   });
 

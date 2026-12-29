@@ -82,3 +82,11 @@ export const updateSlot = (id: string, input: Partial<SlotInput>) =>
 
 export const deleteSlot = (id: string) =>
   send(`/v1/schedules/${id}/`, "DELETE");
+
+/** Turns one of the viewer's own office days into a remote request. */
+export const requestRemote = (id: string) =>
+  send(`/v1/schedules/${id}/remote-request/`, "POST");
+
+/** Withdraws one of the viewer's own pending remote requests. */
+export const cancelRemoteRequest = (id: string) =>
+  send(`/v1/schedules/${id}/remote-request/`, "DELETE");

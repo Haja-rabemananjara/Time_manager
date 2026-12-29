@@ -6,8 +6,12 @@ from .base import *
 DEBUG = False
 
 SECRET_KEY = config("DJANGO_SECRET_KEY")
-ALLOWED_HOSTS = config("DJANGO_ALLOWED_HOSTS", cast=Csv())
+# 127.0.0.1: the health check of the image calls the server from inside.
+ALLOWED_HOSTS = [*config("DJANGO_ALLOWED_HOSTS", cast=Csv()), "127.0.0.1"]
 REDIS_URL = config("REDIS_URL", default="")
+
+# HTTPS ends before nginx, which always sets this header.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 DATABASES = {
     "default": {

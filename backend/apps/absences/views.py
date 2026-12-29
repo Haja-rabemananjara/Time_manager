@@ -1,13 +1,22 @@
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.absences import services
-from apps.absences.models import Absence
-from apps.absences.serializers import AbsenceSerializer, AbsenceWriteSerializer
-from apps.schedules.selectors import can_plan, visible_users
+from apps.absences.models import Absence, LeaveRequest
+from apps.absences.serializers import (
+    AbsenceSerializer,
+    AbsenceWriteSerializer,
+    LeaveApproveSerializer,
+    LeaveRejectSerializer,
+    LeaveRequestCreateSerializer,
+    LeaveRequestFilterSerializer,
+    LeaveRequestSerializer,
+)
+from apps.schedules.selectors import active_members, can_plan, visible_users
 from core.pagination import StandardPagination
 from core.permissions import IsManager
 
@@ -20,6 +29,7 @@ class Conflict(APIException):
 
 class AbsenceFilterSerializer(serializers.Serializer):
     user = serializers.UUIDField(required=False)
+    team = serializers.UUIDField(required=False, help_text="Membres actuels de cette équipe.")
     date_from = serializers.DateField(required=False)
     date_to = serializers.DateField(required=False)
 
@@ -72,6 +82,8 @@ class AbsenceViewSet(viewsets.ModelViewSet):
             filters = params.validated_data
             if "user" in filters:
                 absences = absences.filter(user_id=filters["user"])
+            if "team" in filters:
+                absences = absences.filter(user__in=active_members(filters["team"]))
             if "date_from" in filters:
                 absences = absences.filter(end_date__gte=filters["date_from"])
             if "date_to" in filters:
@@ -126,3 +138,105 @@ class AbsenceViewSet(viewsets.ModelViewSet):
         self._check_can_plan(absence.user)
         services.delete_absence(absence=absence, actor=request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@extend_schema_view(
+    list=extend_schema(
+        tags=["Demandes de congé"],
+        summary="Lister les demandes de congé",
+        description=(
+            "scope=mine : mes demandes. scope=team : celles de mes équipes (manager) ou "
+            "toutes (admin), sauf les miennes. Un congé familial apparaît au manager "
+            "comme « absence »."
+        ),
+        parameters=[LeaveRequestFilterSerializer],
+    ),
+    retrieve=extend_schema(tags=["Demandes de congé"], summary="Détail d'une demande de congé"),
+    create=extend_schema(
+        tags=["Demandes de congé"],
+        summary="Demander un congé",
+        description=(
+            "Pour soi-même, à partir d'aujourd'hui. Prévient ses managers, ou les admins "
+            "s'il n'y en a pas. 409 si une absence ou une demande existe sur ces dates."
+        ),
+        request=LeaveRequestCreateSerializer,
+        responses={201: LeaveRequestSerializer, 400: None, 409: None},
+    ),
+    destroy=extend_schema(
+        tags=["Demandes de congé"],
+        summary="Annuler sa demande en attente",
+        responses={204: None, 403: None, 404: None, 409: None},
+    ),
+)
+class LeaveRequestViewSet(viewsets.ModelViewSet):
+    pagination_class = StandardPagination
+    serializer_class = LeaveRequestSerializer
+    http_method_names = ["get", "post", "delete", "head", "options"]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return LeaveRequest.objects.none()
+        if self.action != "list":
+            return services.visible_leave_requests(self.request.user)
+        params = LeaveRequestFilterSerializer(data=self.request.query_params)
+        params.is_valid(raise_exception=True)
+        filters = params.validated_data
+        requests = services.visible_leave_requests(self.request.user, scope=filters["scope"])
+        if "status" in filters:
+            requests = requests.filter(status=filters["status"])
+        return requests
+
+    def get_permissions(self):
+        if self.action in ("approve", "reject"):
+            return [IsManager()]
+        return [IsAuthenticated()]
+
+    def _validated(self, serializer_class):
+        serializer = serializer_class(data=self.request.data)
+        serializer.is_valid(raise_exception=True)
+        return serializer.validated_data
+
+    def _render(self, leave, status_code=status.HTTP_200_OK):
+        return Response(self.get_serializer(leave).data, status=status_code)
+
+    def create(self, request, *args, **kwargs):
+        leave = services.request_leave(
+            requester=request.user, **self._validated(LeaveRequestCreateSerializer)
+        )
+        return self._render(leave, status.HTTP_201_CREATED)
+
+    def destroy(self, request, *args, **kwargs):
+        services.withdraw_leave(leave_id=self.get_object().pk, actor=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(
+        tags=["Demandes de congé"],
+        summary="Accepter une demande (manager, admin)",
+        description="Enregistre l'absence et prévient l'employé. Jamais sa propre demande.",
+        request=LeaveApproveSerializer,
+        responses={200: LeaveRequestSerializer, 403: None, 404: None, 409: None},
+    )
+    @action(detail=True, methods=["post"])
+    def approve(self, request, pk=None):
+        leave = services.approve_leave(
+            leave_id=self.get_object().pk,
+            reviewer=request.user,
+            **self._validated(LeaveApproveSerializer),
+        )
+        return self._render(leave)
+
+    @extend_schema(
+        tags=["Demandes de congé"],
+        summary="Refuser une demande (manager, admin)",
+        description="Le commentaire est obligatoire : il est transmis à l'employé.",
+        request=LeaveRejectSerializer,
+        responses={200: LeaveRequestSerializer, 400: None, 403: None, 404: None, 409: None},
+    )
+    @action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        leave = services.reject_leave(
+            leave_id=self.get_object().pk,
+            reviewer=request.user,
+            **self._validated(LeaveRejectSerializer),
+        )
+        return self._render(leave)

@@ -1,8 +1,11 @@
 import type { LucideIcon } from "lucide-react";
 
+import { Skeleton } from "@/components/ui/skeleton";
+
 type StatTileProps = {
   label: string;
-  value: string;
+  /** Undefined while loading. */
+  value: string | undefined;
   hint?: string;
   icon: LucideIcon;
 };
@@ -17,9 +20,13 @@ export function StatTile({ label, value, hint, icon: Icon }: StatTileProps) {
           aria-hidden
         />
       </div>
-      <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
-        {value}
-      </p>
+      {value === undefined ? (
+        <Skeleton aria-busy="true" className="mt-3 h-8 w-20" />
+      ) : (
+        <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">
+          {value}
+        </p>
+      )}
       {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );

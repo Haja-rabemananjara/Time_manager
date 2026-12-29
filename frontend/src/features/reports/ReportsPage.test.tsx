@@ -6,11 +6,13 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
 
+import { periodLabel, periodRange } from "./period";
 import { ReportsPage } from "./ReportsPage";
 import type { GlobalReport } from "./types";
 
@@ -43,12 +45,16 @@ const REPORT: GlobalReport = {
   target: "user:u1",
   date_from: "2026-10-01",
   date_to: "2026-10-22",
+  compare: "previous",
+  compare_from: "2026-09-09",
+  compare_to: "2026-09-30",
   kpis: [
     {
       key: "punctuality",
       label: "Taux de ponctualité",
       value: 94,
       unit: "%",
+      previous: 90,
       trend: "up",
     },
     {
@@ -56,6 +62,7 @@ const REPORT: GlobalReport = {
       label: "Indicateur ajouté côté back",
       value: 3,
       unit: "j",
+      previous: null,
       trend: "flat",
     },
   ],
@@ -93,6 +100,104 @@ describe("ReportsPage", () => {
     const [path] = mockedFetch.mock.calls[0];
     expect(path).toMatch(/^\/v1\/reports\/global\/\?from=\d{4}-\d{2}-01&to=/);
     expect(path).not.toContain("target=");
+  });
+
+  it("shows each KPI's value over the compared period", async () => {
+    mockedFetch.mockImplementation(() => respond(REPORT));
+    render(<ReportsPage />);
+
+    expect(
+      await screen.findByText("Période précédente : 90 %"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Période précédente : pas de données"),
+    ).toBeInTheDocument();
+  });
+
+  it("browses back to the previous month, then forward again", async () => {
+    mockedFetch.mockImplementation(() => respond(REPORT));
+    render(<ReportsPage />);
+    await screen.findAllByRole("article");
+    const next = screen.getByRole("button", { name: "Avancer d'une période" });
+    expect(next).toBeDisabled();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remonter d'une période" }),
+    );
+
+    const before = periodRange("month", undefined, 1);
+    await waitFor(() =>
+      expect(String(mockedFetch.mock.lastCall?.[0])).toContain(
+        `from=${before.from}&to=${before.to}`,
+      ),
+    );
+    expect(next).toBeEnabled();
+    fireEvent.click(next);
+    await waitFor(() => expect(next).toBeDisabled());
+  });
+
+  it("compares with the same period a year before", async () => {
+    mockedFetch.mockImplementation(() => respond(REPORT));
+    render(<ReportsPage />);
+    await screen.findAllByRole("article");
+
+    const compare = screen.getByRole("group", { name: "Comparer à" });
+    fireEvent.click(
+      within(compare).getByRole("button", { name: "Année précédente" }),
+    );
+
+    await waitFor(() =>
+      expect(String(mockedFetch.mock.lastCall?.[0])).toContain("compare=year"),
+    );
+    expect(
+      await screen.findByText("Même période N-1 : 90 %"),
+    ).toBeInTheDocument();
+  });
+
+  it("compares with any past month chosen in the list", async () => {
+    // jsdom lacks these, the Radix select uses them (as in PlanningPage tests).
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.scrollIntoView = () => {};
+    mockedFetch.mockImplementation(() => respond(REPORT));
+    render(<ReportsPage />);
+    await screen.findAllByRole("article");
+
+    const compare = screen.getByRole("group", { name: "Comparer à" });
+    fireEvent.click(
+      within(compare).getByRole("button", { name: "Autre période" }),
+    );
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Période de comparaison" }),
+    );
+    const chosen = periodRange("month", undefined, 3);
+    const label = periodLabel("month", chosen.from);
+    await userEvent.click(await screen.findByRole("option", { name: label }));
+
+    await waitFor(() =>
+      expect(String(mockedFetch.mock.lastCall?.[0])).toContain(
+        `compare=custom&compare_from=${chosen.from}&compare_to=${chosen.to}`,
+      ),
+    );
+    expect(await screen.findByText(`${label} : 90 %`)).toBeInTheDocument();
+  });
+
+  it("loads twelve months of KPIs when the monthly view is opened", async () => {
+    mockedFetch.mockImplementation((path) =>
+      String(path).startsWith("/v1/reports/history/")
+        ? respond({ ...REPORT, months: [] })
+        : respond(REPORT),
+    );
+    render(<ReportsPage />);
+    await screen.findAllByRole("article");
+    const views = screen.getByRole("group", { name: "Vue de la comparaison" });
+
+    fireEvent.click(within(views).getByRole("button", { name: "Par mois" }));
+
+    await waitFor(() =>
+      expect(String(mockedFetch.mock.lastCall?.[0])).toMatch(
+        /^\/v1\/reports\/history\/\?from=\d{4}-\d{2}-01&to=/,
+      ),
+    );
   });
 
   it("shows an error with a retry button", async () => {
@@ -209,6 +314,7 @@ describe("ReportsPage", () => {
               due_hours: 35,
               gap_hours: 5,
               weeks: [{ week_start: "2026-10-05", hours: 40 }],
+              planned_slots: [{ weekday: 0, on_site: 2, remote: 0 }],
             },
           ],
         });
@@ -227,6 +333,7 @@ describe("ReportsPage", () => {
       return respond(REPORT);
     });
     const createUrl = vi.fn(() => "blob:report");
+
     vi.stubGlobal("URL", {
       ...URL,
       createObjectURL: createUrl,
@@ -244,9 +351,22 @@ describe("ReportsPage", () => {
         name: "Taux de réalisation par direction",
       }),
     ).toBeInTheDocument();
+    // No name on screen until the detail is asked for.
+    expect(screen.queryByText(/Lucas Martin/)).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Afficher le détail par collaborateur",
+      }),
+    );
     expect(
       screen.getByRole("cell", { name: "Lucas Martin l@pb.fr" }),
     ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Masquer le détail par collaborateur",
+      }),
+    );
+    expect(screen.queryByText(/Lucas Martin/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Exporter en CSV/ }));
     await waitFor(() => expect(createUrl).toHaveBeenCalledTimes(1));
@@ -266,7 +386,18 @@ describe("ReportsPage", () => {
     expect(
       screen.queryByText("Le fichier n'a pas pu être téléchargé. Réessayez."),
     ).not.toBeInTheDocument();
-
+    // The team filter is a list, not one button per team.
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.scrollIntoView = () => {};
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Filtrer par équipe" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("option", { name: "Support" }),
+    );
+    expect(
+      screen.getByText("Support · réalisé et prévu par les contrats"),
+    ).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
 

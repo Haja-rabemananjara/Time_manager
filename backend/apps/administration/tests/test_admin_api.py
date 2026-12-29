@@ -4,6 +4,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
+from apps.notifications.models import Notification
 from apps.teams.models import Team
 from apps.users.models import User
 from apps.users.tests.factories import AdminFactory, ManagerFactory, UserFactory
@@ -79,6 +80,17 @@ class TestRoleChange:
         log = AuditLog.objects.get(action=AuditLog.Action.ROLE_CHANGED, entity_id=user.id)
         assert log.actor == admin
         assert log.details == {"from": "employee", "to": "manager"}
+
+    def test_the_person_is_told_of_their_new_role(self):
+        user = UserFactory()
+        client_for(AdminFactory()).patch(role_url(user), {"role": "manager"}, format="json")
+        note = Notification.objects.get(user=user, type=Notification.Type.ROLE_CHANGED)
+        assert note.body == "Votre rôle est désormais : Manager."
+
+    def test_no_notification_when_the_role_stays(self):
+        user = UserFactory()
+        client_for(AdminFactory()).patch(role_url(user), {"role": "employee"}, format="json")
+        assert not Notification.objects.filter(user=user, type="role_changed").exists()
 
     def test_unknown_role_gets_400(self):
         client = client_for(AdminFactory())

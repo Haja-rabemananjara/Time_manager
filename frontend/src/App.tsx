@@ -1,61 +1,61 @@
-import { lazy } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { lazy, useEffect, type ComponentType } from "react";
 import {
   BrowserRouter,
   Navigate,
   Route,
   Routes,
+  useLocation,
   useNavigate,
 } from "react-router-dom";
 
 import { AppLayout } from "@/components/shared/AppLayout";
+import { OutsideNavigation } from "@/components/shared/OutsideNavigation";
+import { IdleLogout } from "@/features/auth/components/IdleLogout";
+import type { LogoutState } from "@/features/auth/hooks/use-logout";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireAuth } from "@/features/auth/RequireAuth";
 import { getCurrentUser, saveTokens } from "@/features/auth/token-storage";
+import { PAGE_LOADERS, type PagePath } from "@/lib/pages";
 
-const HomePage = lazy(() =>
-  import("@/features/home/HomePage").then((m) => ({ default: m.HomePage })),
-);
-const MyClocksPage = lazy(() =>
-  import("@/features/clocks/MyClocksPage").then((m) => ({
-    default: m.MyClocksPage,
-  })),
-);
-const PlanningPage = lazy(() =>
-  import("@/features/planning/PlanningPage").then((m) => ({
-    default: m.PlanningPage,
-  })),
-);
-const ManagerPage = lazy(() =>
-  import("@/features/manager/ManagerPage").then((m) => ({
-    default: m.ManagerPage,
-  })),
-);
-const ReportsPage = lazy(() =>
-  import("@/features/reports/ReportsPage").then((m) => ({
-    default: m.ReportsPage,
-  })),
-);
-const UsersPage = lazy(() =>
-  import("@/features/users/UsersPage").then((m) => ({ default: m.UsersPage })),
-);
-const AuditPage = lazy(() =>
-  import("@/features/audit/AuditPage").then((m) => ({ default: m.AuditPage })),
-);
-const AccountPage = lazy(() =>
-  import("@/features/account/AccountPage").then((m) => ({
-    default: m.AccountPage,
-  })),
-);
-const TeamsListPage = lazy(
-  () => import("@/features/teams/pages/TeamsListPage"),
-);
+const page = <K extends string>(path: PagePath, name: K) =>
+  lazy(() =>
+    PAGE_LOADERS[path]().then((module) => ({
+      default: (module as Record<K, ComponentType>)[name],
+    })),
+  );
+
+const HomePage = page("/accueil", "HomePage");
+const MyClocksPage = page("/pointages", "MyClocksPage");
+const PlanningPage = page("/planning", "PlanningPage");
+const RequestsPage = page("/demandes", "RequestsPage");
+const ManagerPage = page("/manager", "ManagerPage");
+const ReportsPage = page("/rapports", "ReportsPage");
+const AssistantPage = page("/assistant", "AssistantPage");
+const UsersPage = page("/utilisateurs", "UsersPage");
+const AuditPage = page("/audit", "AuditPage");
+const FeedbackPage = page("/feedback", "FeedbackPage");
+const AccountPage = page("/profil", "AccountPage");
+const SettingsPage = page("/parametres", "SettingsPage");
+const TeamsListPage = page("/equipes", "default");
 const TeamFormPage = lazy(() => import("@/features/teams/pages/TeamFormPage"));
 
 function LoginRoute() {
   const navigate = useNavigate();
-  if (getCurrentUser()) return <Navigate to="/accueil" replace />;
+  const state = useLocation().state as LogoutState | null;
+  const queryClient = useQueryClient();
+  const signedIn = getCurrentUser() !== null;
+
+  // The page is not reloaded between two sessions: without this, the next
+  // person would see the data kept for the previous one.
+  useEffect(() => {
+    if (!signedIn) queryClient.clear();
+  }, [signedIn, queryClient]);
+
+  if (signedIn) return <Navigate to="/accueil" replace />;
   return (
     <LoginPage
+      expired={state?.reason === "idle"}
       onLoggedIn={(tokens, remember) => {
         saveTokens(tokens, remember);
         navigate("/accueil", { replace: true });
@@ -67,11 +67,13 @@ function LoginRoute() {
 function App() {
   return (
     <BrowserRouter>
+      <OutsideNavigation />
       <Routes>
         <Route path="/connexion" element={<LoginRoute />} />
         <Route
           element={
             <RequireAuth>
+              <IdleLogout />
               <AppLayout />
             </RequireAuth>
           }
@@ -79,6 +81,7 @@ function App() {
           <Route path="/accueil" element={<HomePage />} />
           <Route path="/pointages" element={<MyClocksPage />} />
           <Route path="/planning" element={<PlanningPage />} />
+          <Route path="/demandes" element={<RequestsPage />} />
           <Route
             path="/manager"
             element={
@@ -128,6 +131,14 @@ function App() {
             }
           />
           <Route
+            path="/feedback"
+            element={
+              <RequireAuth roles={["admin"]}>
+                <FeedbackPage />
+              </RequireAuth>
+            }
+          />
+          <Route
             path="/rapports"
             element={
               <RequireAuth roles={["manager", "admin"]}>
@@ -135,7 +146,16 @@ function App() {
               </RequireAuth>
             }
           />
+          <Route
+            path="/assistant"
+            element={
+              <RequireAuth roles={["manager", "admin"]}>
+                <AssistantPage />
+              </RequireAuth>
+            }
+          />
           <Route path="/profil" element={<AccountPage />} />
+          <Route path="/parametres" element={<SettingsPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/accueil" replace />} />
       </Routes>

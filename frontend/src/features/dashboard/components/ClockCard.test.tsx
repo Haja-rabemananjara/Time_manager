@@ -2,8 +2,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { formatTime } from "@/lib/day";
 
-import { formatMinutes, formatTime } from "../format";
+import { formatMinutes } from "../format";
 
 import { ClockCard } from "./ClockCard";
 
@@ -32,9 +33,7 @@ function setup(props: Partial<ComponentProps<typeof ClockCard>> = {}) {
 describe("ClockCard", () => {
   it("hors-service : message de rappel + clic arrivée (mode office par défaut)", () => {
     const { onClockIn } = setup();
-    expect(
-      screen.getByText("Vous n'avez pas encore pointé aujourd'hui"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Aucun pointage en cours")).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("button", { name: /pointer mon arrivée/i }),
@@ -76,7 +75,7 @@ describe("ClockCard", () => {
       pending: true,
     });
     const button = screen.getByRole("button", { name: /pointer mon départ/i });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(button);
     expect(onClockOut).not.toHaveBeenCalled();
   });
@@ -93,7 +92,7 @@ describe("ClockCard", () => {
   it("indisponible : bouton désactivé même sans pointage en cours", () => {
     const { onClockIn } = setup({ clockedInAt: null, unavailable: true });
     const button = screen.getByRole("button", { name: /pointer mon arrivée/i });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(button);
     expect(onClockIn).not.toHaveBeenCalled();
   });

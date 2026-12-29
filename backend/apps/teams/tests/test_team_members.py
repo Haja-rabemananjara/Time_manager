@@ -6,6 +6,7 @@ from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
 from apps.teams.models import Team, TeamMembership
+from apps.teams.services import managers_of
 from apps.users.tests.factories import AdminFactory, ManagerFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
@@ -162,3 +163,19 @@ class TestListMembers:
         response = client_for(data["admin"]).get(members_url(data["finance"]))
         assert response.status_code == status.HTTP_200_OK
         assert response.json() == []
+
+
+def test_managers_of_counts_active_managers_of_current_teams_only():
+    person = UserFactory()
+    current = ManagerFactory()
+    former = ManagerFactory()
+    gone = ManagerFactory(is_active=False)
+    day = datetime.date(2026, 12, 1)
+    for manager, left in ((current, None), (former, day), (gone, None)):
+        team = Team.objects.create(name=f"T {manager.pk}", manager=manager)
+        TeamMembership.objects.create(team=team, user=person, joined_at=day, left_at=left)
+    # A manager in their own team is never their own manager.
+    own = Team.objects.create(name="Own", manager=person)
+    TeamMembership.objects.create(team=own, user=person, joined_at=day)
+
+    assert list(managers_of(person.id)) == [current]

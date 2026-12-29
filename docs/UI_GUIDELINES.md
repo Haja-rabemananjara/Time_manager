@@ -89,17 +89,19 @@ Contrast follows WCAG AA: 4.5:1 for normal text, 3:1 for large text (18 px bold 
 - [ ] Fields have labels, icon buttons and dialogs have an accessible name
 - [ ] Text contrast reaches AA (4.5:1, or 3:1 for large text and UI components)
 - [ ] An axe test covers any new page or dialog
-- [ ] Dark patterns checklist ticked (section 9, also in the PR template)
+- [ ] Dark patterns checked (section 9)
 - [ ] Compared with the mockup
 
 ## 9. Dark patterns
 
-A dark pattern pushes people toward a choice they would not make with a clear view. Time tracking is sensitive (working hours, personal data, GDPR), so we avoid them. The same checklist is in the PR template.
+A dark pattern pushes people toward a choice they would not make with a clear view. Time tracking is sensitive (working hours, personal data, GDPR), so we avoid them. Check every new text and every new dialog against this list.
 
 - **Consent.** Nothing is pre-checked. Refusing is as easy as accepting.
 - **Symmetry.** "Annuler" is as visible as "Confirmer" (same size and contrast). We never hide the way out.
-- **Honest labels.** A button says what it does ("Supprimer l'équipe", not "Continuer"). No guilt-tripping text.
-- **Destructive actions.** Always confirmed through `ConfirmDialog`, with the consequences written out.
+- **Honest labels.** A button says what it does ("Supprimer l'équipe", not "Continuer"). A text never announces something the app does not do.
+- **Neutral wording.** We describe the situation, never the person: "Aucun pointage en cours", not "Vous n'avez pas encore pointé". `wording.test.ts` and `test_wording.py` refuse the usual guilt-tripping phrases; a person still has to read the rest.
+- **Destructive actions.** Always confirmed through `ConfirmDialog`, with the consequences written out. When both answers are final, we say so for both, not only for the refusal.
 - **No hidden steps.** Account deletion and data export are easy to find, not buried.
-- **No pressure.** No fake urgency, no countdowns, no nagging pop-ups.
+- **No pressure.** No fake urgency, no countdowns, no nagging pop-ups. One exception: the idle logout shows the seconds left, because the deadline is real and protects the data. It can be extended in one click.
+- **Default settings.** Clock reminders and e-mails are on by default, because a forgotten clock costs the person hours. Each one is turned off with one switch in Paramètres. Push notifications and location stay off until the person asks for them.
 - **Clock in and out.** The buttons never change meaning, and a mistaken action can be corrected and is logged.
