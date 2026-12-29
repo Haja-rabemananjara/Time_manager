@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+
+import type { PresenceEntry, PresenceStatus } from "./types";
+import {
+  DEFAULT_FILTERS,
+  filterPresence,
+  managerOptions,
+  summarizePresence,
+} from "./model";
+
+function entry(
+  id: string,
+  status: PresenceStatus,
+  overrides: Partial<PresenceEntry> = {},
+): PresenceEntry {
+  return {
+    id,
+    first_name: "Ada",
+    last_name: "Lovelace",
+    role: "employee",
+    pole: "it",
+    status,
+    work_mode: null,
+    arrival: null,
+    departure: null,
+    teams: [],
+    managers: [],
+    ...overrides,
+  };
+}
+
+describe("summarizePresence", () => {
+  it("counts every status and computes the presence rate from the entries", () => {
+    const summary = summarizePresence([
+      entry("1", "office"),
+      entry("2", "remote"),
+      entry("3", "absent"),
+      entry("4", "leave"),
+      entry("5", "unavailable"),
+    ]);
+
+    expect(summary.total).toBe(5);
+    expect(summary.counts).toEqual({
+      office: 1,
+      remote: 1,
+      absent: 1,
+      leave: 1,
+      unavailable: 1,
+    });
+    expect(summary.present).toBe(2);
+    expect(summary.percent).toBe(40);
+  });
+
+  it("returns a zero rate when nobody is visible", () => {
+    const summary = summarizePresence([]);
+    expect(summary.total).toBe(0);
+    expect(summary.percent).toBe(0);
+  });
+});
+
+describe("filterPresence", () => {
+  const people = [
+    entry("1", "office", {
+      first_name: "Éléonore",
+      last_name: "Martin",
+      pole: "hr",
+      managers: ["Ada Lovelace"],
+    }),
+    entry("2", "absent", {
+      first_name: "Louis",
+      last_name: "Durand",
+      pole: "finance",
+      managers: ["Grace Hopper"],
+    }),
+    entry("3", "remote", {
+      first_name: "Jeanne",
+      last_name: "Bernard",
+      pole: "hr",
+      managers: ["Grace Hopper"],
+    }),
+  ];
+
+  it("returns everyone when no filter is active", () => {
+    expect(filterPresence(people, DEFAULT_FILTERS)).toHaveLength(3);
+  });
+
+  it("matches the name without regard to accents or case", () => {
+    const result = filterPresence(people, {
+      ...DEFAULT_FILTERS,
+      query: "eleonore",
+    });
+    expect(result.map((p) => p.id)).toEqual(["1"]);
+  });
+
+  it("combines the department and manager filters", () => {
+    const result = filterPresence(people, {
+      ...DEFAULT_FILTERS,
+      pole: "hr",
+      manager: "Grace Hopper",
+    });
+    expect(result.map((p) => p.id)).toEqual(["3"]);
+  });
+
+  it("filters on status", () => {
+    const result = filterPresence(people, {
+      ...DEFAULT_FILTERS,
+      status: "absent",
+    });
+    expect(result.map((p) => p.id)).toEqual(["2"]);
+  });
+});
+
+describe("managerOptions", () => {
+  it("lists each manager once, sorted", () => {
+    const options = managerOptions([
+      entry("1", "office", { managers: ["Grace Hopper"] }),
+      entry("2", "office", { managers: ["Ada Lovelace", "Grace Hopper"] }),
+      entry("3", "office", { managers: [] }),
+    ]);
+    expect(options).toEqual(["Ada Lovelace", "Grace Hopper"]);
+  });
+});

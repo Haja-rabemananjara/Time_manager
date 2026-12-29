@@ -1,0 +1,138 @@
+"""Who is in the office today, as far as the app knows.
+
+Read-only. The status of each person is derived from data the app already
+stores, in this order of precedence:
+
+1. A sensitive absence (sick leave, family leave) gives ``unavailable``.
+   The reason is never returned, to anyone, so the 3D view and the lists
+   cannot leak it.
+2. Any other absence covering today gives ``leave``.
+3. An open clock started today gives ``office`` or ``remote``, from its
+   work mode.
+4. Otherwise the person is ``absent``.
+
+Meetings and business trips have no source in the backend yet, so they are
+not produced here. Nothing is simulated.
+"""
+
+from datetime import datetime, time, timedelta
+
+from django.utils import timezone
+
+from apps.absences.models import Absence
+from apps.clocks.models import Clock
+from apps.schedules.selectors import visible_users
+from apps.teams.models import TeamMembership
+
+
+class PresenceStatus:
+    OFFICE = "office"
+    REMOTE = "remote"
+    LEAVE = "leave"
+    UNAVAILABLE = "unavailable"
+    ABSENT = "absent"
+
+
+def _day_bounds(day):
+    """Start and end of a local day, as aware datetimes."""
+    start = timezone.make_aware(datetime.combine(day, time.min))
+    return start, start + timedelta(days=1)
+
+
+def _absence_status(absences):
+    """Status given by the absences covering the day, or None."""
+    if not absences:
+        return None
+    if any(absence.type in Absence.SENSITIVE_TYPES for absence in absences):
+        return PresenceStatus.UNAVAILABLE
+    return PresenceStatus.LEAVE
+
+
+def _teams_by_user(user_ids):
+    """Active team names and manager names, per user."""
+    teams = {user_id: {"teams": [], "managers": []} for user_id in user_ids}
+    memberships = (
+        TeamMembership.objects.filter(user_id__in=user_ids, left_at__isnull=True)
+        .select_related("team__manager")
+        .order_by("team__name")
+    )
+    for membership in memberships:
+        entry = teams[membership.user_id]
+        entry["teams"].append(membership.team.name)
+        manager = membership.team.manager
+        manager_name = f"{manager.first_name} {manager.last_name}".strip() or manager.email
+        if manager_name not in entry["managers"]:
+            entry["managers"].append(manager_name)
+    return teams
+
+
+def presence_for(actor, day=None):
+    """Presence entries for every active account the actor may see."""
+    day = day or timezone.localdate()
+    start, end = _day_bounds(day)
+
+    people = list(
+        visible_users(actor).filter(is_active=True).order_by("last_name", "first_name", "pk")
+    )
+    user_ids = [person.pk for person in people]
+
+    absences_by_user = {}
+    for absence in Absence.objects.filter(
+        user_id__in=user_ids, start_date__lte=day, end_date__gte=day
+    ):
+        absences_by_user.setdefault(absence.user_id, []).append(absence)
+
+    clocks_by_user = {}
+    for clock in (
+        Clock.objects.filter(user_id__in=user_ids, clock_in__gte=start, clock_in__lt=end)
+        .exclude(status=Clock.Status.SUPERSEDED)
+        .order_by("clock_in")
+    ):
+        clocks_by_user.setdefault(clock.user_id, []).append(clock)
+
+    teams = _teams_by_user(user_ids)
+
+    return [
+        _entry(
+            person,
+            absences_by_user.get(person.pk, []),
+            clocks_by_user.get(person.pk, []),
+            teams[person.pk],
+        )
+        for person in people
+    ]
+
+
+def _entry(person, absences, clocks, team_info):
+    status = _absence_status(absences)
+    arrival = departure = None
+    work_mode = None
+
+    if status is None:
+        open_clock = next(
+            (c for c in clocks if c.clock_out is None and c.status == Clock.Status.ACTIVE), None
+        )
+        if open_clock is not None:
+            status = (
+                PresenceStatus.REMOTE if open_clock.work_mode == "remote" else PresenceStatus.OFFICE
+            )
+            work_mode = open_clock.work_mode
+        else:
+            status = PresenceStatus.ABSENT
+        if clocks:
+            arrival = clocks[0].clock_in
+            departure = None if open_clock is not None else clocks[-1].clock_out
+
+    return {
+        "id": str(person.pk),
+        "first_name": person.first_name,
+        "last_name": person.last_name,
+        "role": person.role,
+        "pole": person.pole,
+        "status": status,
+        "work_mode": work_mode,
+        "arrival": arrival.isoformat() if arrival else None,
+        "departure": departure.isoformat() if departure else None,
+        "teams": team_info["teams"],
+        "managers": team_info["managers"],
+    }

@@ -23,6 +23,7 @@ urlpatterns = [
     path("api/v1/", include("apps.corrections.urls")),
     path("api/v1/", include("apps.schedules.urls")),
     path("api/v1/", include("apps.absences.urls")),
+    path("api/v1/", include("apps.presence.urls")),
     path("api/v1/", include("apps.reports.urls")),
     path("api/v1/auth/", include("apps.authentication.urls")),
     path("api/v1/", include("apps.notifications.urls")),
