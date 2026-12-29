@@ -28,6 +28,7 @@ from apps.schedules.models import Schedule, ScheduleTemplate, WorkMode
 from apps.system.models import SystemSettings
 from apps.teams.models import Team, TeamMembership
 from apps.users.models import User, UserPreferences, WorkContract
+from core.holidays import holiday_name
 
 DEMO_DOMAIN = "demoprimebank.test"
 TEAM_PREFIX = "Équipe démo"
@@ -79,6 +80,9 @@ TEAM_ONE_PROFILES = {
 # profile of its own, it only needs history: weekly_max crosses it too
 # once the seed runs with --weeks 12.
 COMPLIANCE_PROFILES = frozenset({"weekly_max", "short_rest", "weekend_worker"})
+
+# Their case needs whole weeks: a public holiday would hide it.
+HOLIDAY_WORKERS = COMPLIANCE_PROFILES | {"trainee"}
 
 # Weekday short_rest leaves very late, so the next morning starts less
 # than 11 h later.
@@ -312,7 +316,8 @@ def _planned_days(profile, start, end):
     extra = {"weekly_max": (5,), "weekend_worker": (5, 6)}.get(profile, ())
     day = start
     while day <= end:
-        if day.weekday() < 5 or day.weekday() in extra:
+        closed = holiday_name(day) is not None and profile not in HOLIDAY_WORKERS
+        if not closed and (day.weekday() < 5 or day.weekday() in extra):
             yield day
         day += timedelta(days=1)
 
@@ -472,7 +477,7 @@ def _training_days(key, profile, start, end):
         return {
             day
             for day in days
-            if day.weekday() == TRAINING_WEEKDAY and day.isocalendar().week % 2 == 0
+            if day.weekday() == TRAINING_WEEKDAY and day.toordinal() // 7 % 2 == 0
         }
     rng = random.Random(f"training:{key}")
     return {days[rng.randrange(len(days))]} if rng.random() < TRAINING_SHARE else set()
@@ -484,7 +489,9 @@ def _unexcused_days(key, profile, start, end, excluded):
         return set()
     rng = random.Random(f"unexcused:{key}")
     count = 2 if profile == "unexcused" else int(rng.random() < UNEXCUSED_SHARE)
-    days = [day for day in _weekdays(start, end) if day not in excluded]
+    days = [
+        day for day in _weekdays(start, end) if day not in excluded and holiday_name(day) is None
+    ]
     return set(rng.sample(days, min(count, len(days))))
 
 
