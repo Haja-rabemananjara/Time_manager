@@ -53,7 +53,8 @@ def _demo_people():
 
 def _draw(rng):
     pick = rng.uniform(0, sum(weight for _, weight in WEIGHTS))
-    for status, weight in WEIGHTS:
+    # The last bucket is the fallback: a draw that is not caught earlier is "absent".
+    for status, weight in WEIGHTS[:-1]:
         pick -= weight
         if pick < 0:
             return status

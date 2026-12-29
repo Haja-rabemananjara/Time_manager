@@ -53,3 +53,15 @@ def test_refuses_without_debug(settings):
     settings.DEBUG = False
     with pytest.raises(CommandError):
         call_command("seed_presence_today")
+
+
+def test_refuses_a_non_local_database_host(demo, settings, monkeypatch):
+    monkeypatch.setitem(settings.DATABASES["default"], "HOST", "db.production.example")
+    with pytest.raises(CommandError, match="refuses to run against host"):
+        call_command("seed_presence_today")
+
+
+def test_needs_an_admin_to_sign_the_absences(demo):
+    User.objects.filter(role=User.Role.ADMIN).delete()
+    with pytest.raises(CommandError, match="No admin account"):
+        call_command("seed_presence_today")
