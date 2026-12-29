@@ -43,7 +43,7 @@ services:
       retries: 5
 
   init:
-    image: ghcr.io/epitechmscpropromo2028/time-manager-backend:${APP_VERSION:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/epitechmscpropromo2028}/time-manager-backend:${APP_VERSION:-latest}
     restart: "no"
     command: >
       sh -c "python manage.py migrate --noinput &&
@@ -59,7 +59,7 @@ services:
         condition: service_healthy
 
   backend:
-    image: ghcr.io/epitechmscpropromo2028/time-manager-backend:${APP_VERSION:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/epitechmscpropromo2028}/time-manager-backend:${APP_VERSION:-latest}
     restart: unless-stopped
     command: gunicorn config.wsgi:application --config gunicorn.conf.py
     environment:
@@ -81,7 +81,7 @@ services:
       - "8000"
 
   scheduler:
-    image: ghcr.io/epitechmscpropromo2028/time-manager-backend:${APP_VERSION:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/epitechmscpropromo2028}/time-manager-backend:${APP_VERSION:-latest}
     restart: unless-stopped
     environment:
       POSTGRES_HOST: pgbouncer
@@ -112,7 +112,7 @@ services:
         condition: service_healthy
 
   frontend:
-    image: ghcr.io/epitechmscpropromo2028/time-manager-frontend:${APP_VERSION:-latest}
+    image: ${IMAGE_REGISTRY:-ghcr.io/epitechmscpropromo2028}/time-manager-frontend:${APP_VERSION:-latest}
     restart: unless-stopped
     expose:
       - "8080"
