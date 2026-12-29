@@ -189,6 +189,12 @@ class TestTeamReport:
         assert response.data["daily_avg"] == 3.0
         assert response.data["weekly_avg"] == 6.0
 
+    def test_lists_the_public_holidays_of_the_period(self, data):
+        response = client_for(data["manager"]).get(
+            team_url(data["team"]), {"from": "2026-12-21", "to": "2027-01-03"}
+        )
+        assert response.data["holidays"] == ["2026-12-25", "2027-01-01"]
+        
     def test_each_member_carries_the_hours_owed(self, data):
         """The table reads the same hours owed as the KPI and the alerts."""
         WorkContract.objects.create(
