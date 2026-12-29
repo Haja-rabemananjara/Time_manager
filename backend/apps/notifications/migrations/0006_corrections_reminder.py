@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("notifications", "0004_alter_notification_type"),
+        ("notifications", "0005_leave_notifications"),
     ]
 
     operations = [
@@ -23,6 +23,8 @@ class Migration(migrations.Migration):
                     ("schedule_mismatch", "Schedule mismatch"),
                     ("remote_requested", "Remote requested"),
                     ("remote_decided", "Remote decided"),
+                    ("leave_requested", "Leave requested"),
+                    ("leave_decided", "Leave decided"),
                     ("correction_submitted", "Correction submitted"),
                     ("correction_decided", "Correction decided"),
                     ("corrections_reminder", "Corrections reminder"),
