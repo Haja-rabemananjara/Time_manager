@@ -145,7 +145,7 @@ class TestContract:
         month_end = MONDAY + datetime.timedelta(days=27)
         assert kinds(alerts.build([user], MONDAY, SUNDAY)) == [alerts.Kind.OVER_CONTRACT]
         assert alerts.build([user], MONDAY, month_end) == []
-        
+
     def test_a_gap_under_two_hours_raises_nothing(self):
         user = UserFactory()
         contract(user)

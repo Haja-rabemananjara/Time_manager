@@ -71,7 +71,7 @@ describe("TeamComparisonPanel", () => {
       "écart au contrat de plus de 8,3 h sur la période",
     );
   });
-  
+
   it("says nothing about remote work without a limit", async () => {
     serve(report(null));
     show();
