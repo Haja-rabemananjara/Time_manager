@@ -55,7 +55,7 @@ describe("AdminCorrections", () => {
     renderAs("admin", [REQUEST]);
     expect(
       await screen.findByRole("region", { name: "Pointages à corriger" }),
-    ).toHaveTextContent("Léa Martin");
+    ).toHaveTextContent(/personnes sans manager.*Léa Martin/);
   });
 
   it("stays hidden while nothing waits", async () => {
