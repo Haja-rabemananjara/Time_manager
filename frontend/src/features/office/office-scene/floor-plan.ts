@@ -55,8 +55,10 @@ export function planFloor(zone: SceneZone, buildingWidth: number): FloorPlan {
       desksOf.get(teamOf(desk.occupant))?.push(desk);
       continue;
     }
-    const smallest = teams.reduce((a, b) =>
-      desksOf.get(b)!.length < desksOf.get(a)!.length ? b : a,
+    const smallest = teams.reduce(
+      (best, team) =>
+        desksOf.get(team)!.length < desksOf.get(best)!.length ? team : best,
+      teams[0],
     );
     desksOf.get(smallest)!.push(desk);
   }
