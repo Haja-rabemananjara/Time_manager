@@ -79,5 +79,4 @@ describe("ClockHistoryTable, a clock without departure", () => {
     expect(screen.getByText("Demande envoyée")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
-
 });

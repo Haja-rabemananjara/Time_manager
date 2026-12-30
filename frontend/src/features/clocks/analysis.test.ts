@@ -109,7 +109,7 @@ describe("clockRows", () => {
       clockRows([running], new Date(running.clock_in))[0].correctable,
     ).toBe(false);
   });
-  
+
   it("hides a replaced clock", () => {
     expect(clockRows([clock({ status: "superseded" })])).toEqual([]);
   });
