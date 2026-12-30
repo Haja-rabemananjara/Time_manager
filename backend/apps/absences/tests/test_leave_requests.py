@@ -97,6 +97,27 @@ class TestAsk:
         assert response.status_code == 400
         assert message(response) == "Un congé se demande à l'avance."
 
+    @pytest.mark.parametrize(
+        ("type", "start", "end", "expected"),
+        [
+            # Four weeks, from the Saturday before to the Sunday after.
+            ("paid_leave", datetime.date(2099, 2, 28), datetime.date(2099, 3, 29), 201),
+            ("paid_leave", datetime.date(2099, 3, 2), datetime.date(2099, 3, 30), 400),
+            ("rtt", datetime.date(2099, 3, 2), datetime.date(2099, 3, 30), 400),
+            ("family", datetime.date(2099, 3, 2), datetime.date(2099, 7, 31), 201),
+            ("unpaid", datetime.date(2099, 1, 1), datetime.date(2100, 1, 1), 201),
+            ("unpaid", datetime.date(2099, 1, 1), datetime.date(2100, 1, 2), 400),
+        ],
+    )
+    def test_a_request_has_a_longest_length(self, people, type, start, end, expected):
+        body = {"type": type, "start_date": start.isoformat(), "end_date": end.isoformat()}
+        response = client_for(people["employee"]).post(URL, body, format="json")
+        assert response.status_code == expected
+
+    def test_a_leave_too_long_says_the_limit(self, people):
+        response = ask(people["employee"], start=10, end=60)
+        assert message(response) == "24 jours ouvrables (4 semaines) au plus par demande."
+
     def test_the_last_day_cannot_come_first(self, people):
         assert ask(people["employee"], start=12, end=10).status_code == 400
 

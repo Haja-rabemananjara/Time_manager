@@ -14,6 +14,11 @@ from apps.audit.services import record
 from apps.notifications.services import notify
 from apps.teams import services as team_services
 from apps.users.models import User
+from core.holidays import leave_days
+
+# Article L3141-17 of the Code du travail: 24 days in a row, four weeks.
+MAX_PAID_LEAVE_DAYS = 24
+PAID_TYPES = (Absence.Type.PAID_LEAVE, Absence.Type.RTT)
 
 
 class AbsenceOverlapError(Exception):
@@ -108,10 +113,21 @@ def _tell_leave_deciders(leave):
         )
 
 
+def _check_length(type, start_date, end_date):
+    """Longer leaves exist (parental, sabbatical): only paid days are kept short."""
+    if (end_date - start_date).days > 365:
+        raise ValidationError({"end_date": "Une demande de congé couvre un an au plus."})
+    if type in PAID_TYPES and leave_days(start_date, end_date) > MAX_PAID_LEAVE_DAYS:
+        raise ValidationError(
+            {"end_date": f"{MAX_PAID_LEAVE_DAYS} jours ouvrables (4 semaines) au plus par demande."}
+        )
+
+
 @transaction.atomic
 def request_leave(*, requester, type, start_date, end_date):
     if start_date < timezone.localdate():
         raise ValidationError({"start_date": "Un congé se demande à l'avance."})
+    _check_length(type, start_date, end_date)
     # Locks the person: two requests sent at once are checked one after the other.
     User.objects.select_for_update().get(pk=requester.pk)
     leave = LeaveRequest(requester=requester, type=type, start_date=start_date, end_date=end_date)

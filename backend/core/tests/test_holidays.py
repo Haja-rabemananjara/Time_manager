@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from core.holidays import easter, holiday_name, is_workday, public_holidays
+from core.holidays import easter, holiday_name, is_workday, leave_days, public_holidays
 
 
 @pytest.mark.parametrize(
@@ -51,3 +51,24 @@ def test_holiday_name():
 )
 def test_is_workday(day, expected):
     assert is_workday(day) is expected
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [
+        (date(2026, 6, 1), date(2026, 6, 28), 24),
+        (date(2026, 6, 1), date(2026, 6, 5), 5),
+        (date(2026, 5, 30), date(2026, 6, 6), 6),
+        (date(2026, 5, 11), date(2026, 5, 17), 5),
+        (date(2026, 6, 6), date(2026, 6, 7), 0),
+    ],
+    ids=[
+        "four weeks",
+        "monday to friday",
+        "the weekend before is free",
+        "a holiday is free",
+        "only a weekend",
+    ],
+)
+def test_leave_days(start, end, expected):
+    assert leave_days(start, end) == expected
