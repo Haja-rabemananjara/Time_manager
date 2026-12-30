@@ -1,5 +1,6 @@
 import datetime
 from zoneinfo import ZoneInfo
+
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -79,7 +80,7 @@ def _check_remote_date(day):
     if holiday := holiday_name(day):
         raise RemoteRequestError(f"Ce jour est férié : {holiday}.")
 
-    
+
 def _check_remote_quota(schedule):
     """Without anyone to decide, the rule decides: the on-site days come first.
 

@@ -28,7 +28,7 @@ def on_that_monday(monkeypatch):
     """A remote day is asked for today or later: today is MONDAY."""
     now = datetime.datetime.combine(MONDAY, datetime.time(8), tzinfo=datetime.UTC)
     monkeypatch.setattr("django.utils.timezone.now", lambda: now)
-    
+
 
 @pytest.fixture
 def team_data():

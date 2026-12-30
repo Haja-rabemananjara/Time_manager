@@ -57,7 +57,7 @@ export function RemoteRequestForm({ userId }: Readonly<{ userId: string }>) {
         <Input
           id="remote-date"
           type="date"
-            min={today()}
+          min={today()}
           value={date}
           required
           aria-invalid={wrongDay}
