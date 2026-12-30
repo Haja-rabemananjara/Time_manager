@@ -74,6 +74,8 @@ export type ClockRow = {
   fixable: boolean;
   /** Finished and recent enough: the person can ask to change its times. */
   correctable: boolean;
+  /** Arrival or departure scanned at a kiosk. */
+  kiosk: boolean;
 };
 
 /** Older clocks are refused by the API. */
@@ -115,5 +117,6 @@ export function clockRows(clocks: OpenClock[], now = new Date()): ClockRow[] {
       clockOut: clock.clock_out,
       fixable: clock.status === "incomplete",
       correctable: isCorrectable(clock, now),
+      kiosk: clock.source === "qr" || clock.clock_out_source === "qr",
     }));
 }

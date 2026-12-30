@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { formatTime } from "@/lib/day";
@@ -14,23 +15,32 @@ function setup(props: Partial<ComponentProps<typeof ClockCard>> = {}) {
   const onClockIn = vi.fn();
   const onClockOut = vi.fn();
   render(
-    <TooltipProvider>
-      <ClockCard
-        now={new Date(CLOCK_IN)}
-        clockedInAt={null}
-        todayMinutes={0}
-        sessionMode={null}
-        pending={false}
-        onClockIn={onClockIn}
-        onClockOut={onClockOut}
-        {...props}
-      />
-    </TooltipProvider>,
+    <MemoryRouter>
+      <TooltipProvider>
+        <ClockCard
+          now={new Date(CLOCK_IN)}
+          clockedInAt={null}
+          todayMinutes={0}
+          sessionMode={null}
+          pending={false}
+          onClockIn={onClockIn}
+          onClockOut={onClockOut}
+          {...props}
+        />
+      </TooltipProvider>
+    </MemoryRouter>,
   );
   return { onClockIn, onClockOut };
 }
 
 describe("ClockCard", () => {
+  it("leads to the kiosk code page, arrival or departure", () => {
+    setup();
+    expect(
+      screen.getByRole("link", { name: "Pointer avec le code de la borne" }),
+    ).toHaveAttribute("href", "/scan");
+  });
+
   it("hors-service : message de rappel + clic arrivée (mode office par défaut)", () => {
     const { onClockIn } = setup();
     expect(screen.getByText("Aucun pointage en cours")).toBeInTheDocument();
