@@ -474,9 +474,11 @@ The API is `/api/v1/reports/timesheet/?month=2026-11&user=<id>`.
 ## 3D office view
 
 The "Plan du bureau" screen (`/bureau`, visible to every role) draws the head
-office in 3D with three.js: one floor per department, up to 12 desks per floor
-(36 in total). Desks are filled from the users API, which only returns what the
-caller may see; the demo plan appears when no account is returned. Each
+office in 3D with three.js: one floor per pole (five floors), up to 24 desks
+per floor (120 in total). It is a view by team, not a seating plan: beyond the
+seats, people are in the presence list beside it. Desks are filled from the
+users API, which only returns what the caller may see, and nobody is made up.
+Without WebGL, the page says so and the list still works. Each
 employee is a figure at their desk, coloured by today's status from
 `GET /api/v1/presence/today` (`backend/apps/presence/`). People at the office
 walk in from the street; remote workers sit at once; absent people (leave,

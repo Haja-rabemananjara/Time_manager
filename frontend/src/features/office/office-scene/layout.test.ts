@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { POLE_LABELS, type Pole } from "@/features/users/types";
 
-import type { Desk } from "../office-model";
+import { FLOOR_COUNT, type Desk } from "../office-model";
 import {
   DEPARTMENTS,
   buildZones,
@@ -26,8 +26,9 @@ const free = (index: number): Desk => ({
 });
 
 describe("DEPARTMENTS", () => {
-  it("gives the head office three floors", () => {
-    expect(DEPARTMENTS).toHaveLength(3);
+  it("gives the head office one floor per pole, as the desk count expects", () => {
+    expect(DEPARTMENTS).toHaveLength(Object.keys(POLE_LABELS).length);
+    expect(DEPARTMENTS).toHaveLength(FLOOR_COUNT);
   });
 
   it("places every pole on exactly one floor", () => {
@@ -67,11 +68,17 @@ describe("buildZones", () => {
     expect(floorOf(2)).toBe(departmentIndexOfPole("hr"));
   });
 
-  it("keeps two poles of one department together on the same floor", () => {
+  it("gives every pole a floor of its own", () => {
     const zones = buildZones([seated(0, "finance"), seated(1, "operations")]);
-    const floor = zones[departmentIndexOfPole("finance")];
 
-    expect(floor.desks.map((desk) => desk.index)).toEqual([0, 1]);
+    expect(
+      zones[departmentIndexOfPole("finance")].desks.map((desk) => desk.index),
+    ).toEqual([0]);
+    expect(
+      zones[departmentIndexOfPole("operations")].desks.map(
+        (desk) => desk.index,
+      ),
+    ).toEqual([1]);
   });
 
   it("seats occupants without a pole on the ground floor", () => {
@@ -83,8 +90,8 @@ describe("buildZones", () => {
   it("gives free desks to the emptiest floors, after the occupied ones", () => {
     const zones = buildZones([free(0), free(1), free(2), seated(3, "it")]);
 
-    // IT (top floor) already has a desk, so the two lower floors fill first.
-    expect(zones.map((zone) => zone.desks.length)).toEqual([2, 1, 1]);
+    // IT (top floor) already has a desk, so the lower floors fill first.
+    expect(zones.map((zone) => zone.desks.length)).toEqual([1, 1, 1, 0, 1]);
     expect(zones[departmentIndexOfPole("it")].desks[0].index).toBe(3);
   });
 

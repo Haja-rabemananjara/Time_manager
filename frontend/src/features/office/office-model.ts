@@ -3,11 +3,14 @@ import { POLE_LABELS, fullName, type Pole } from "@/features/users/types";
 
 import type { PresenceEntry, PresenceStatus } from "./presence/types";
 
-/** Desk slots on one floor of the 3D office (3 rows of 4). */
-export const DESKS_PER_FLOOR = 12;
+/** Desk slots on one floor of the 3D office (2 rows of 12). */
+export const DESKS_PER_FLOOR = 24;
 
-/** Number of desk slots drawn in the office: three full floors. */
-export const DESK_COUNT = DESKS_PER_FLOOR * 3;
+/** Floors of the 3D office, one per pole (see office-scene/layout.ts). */
+export const FLOOR_COUNT = 5;
+
+/** Number of desk slots drawn in the office: every floor full. */
+export const DESK_COUNT = DESKS_PER_FLOOR * FLOOR_COUNT;
 
 export type DeskFilter = "all" | "free" | "taken";
 

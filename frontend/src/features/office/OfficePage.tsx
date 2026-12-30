@@ -7,7 +7,6 @@ import type { Pole } from "@/features/users/types";
 import { addDays, today as currentDay } from "@/lib/day";
 
 import { OfficeBuildingPanel } from "./OfficeBuildingPanel";
-import { OfficeMap3D } from "./OfficeMap3D";
 import { type OfficeSceneHandle, OfficeScene3D } from "./OfficeScene3D";
 import { OfficeSceneFilters } from "./OfficeSceneFilters";
 import { OfficeSceneToolbar } from "./OfficeSceneToolbar";
@@ -243,7 +242,9 @@ export function OfficePage() {
       <header>
         <h1 className="text-2xl font-bold tracking-tight">Plan du bureau</h1>
         <p className="text-sm text-muted-foreground">
-          Qui est là, où, et quelles demandes attendent une réponse.
+          Le siège vu par équipe : qui est au bureau aujourd'hui, et quelles
+          demandes attendent une réponse. La liste sous le plan donne tout le
+          monde.
         </p>
       </header>
 
@@ -343,8 +344,6 @@ export function OfficePage() {
             describeDesk={describeDesk}
             renderRequests={renderRequests}
           />
-
-          {!users.isError && <OfficeMap3D desks={desks} />}
         </>
       )}
     </div>

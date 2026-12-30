@@ -6,7 +6,7 @@ import { POLE_LABELS } from "@/features/users/types";
 import type { Desk, Occupant } from "../office-model";
 import { BUILDINGS, FLOOR_HEIGHT } from "./buildings";
 import { CHAIR_OFFSET, planFloor } from "./floor-plan";
-import { buildZones } from "./layout";
+import { buildZones, departmentIndexOfPole } from "./layout";
 import { partsOf } from "./avatars";
 import {
   buildRoute,
@@ -15,6 +15,8 @@ import {
   planSeats,
   sampleRoute,
 } from "./walkers";
+
+const IT_FLOOR = departmentIndexOfPole("it");
 
 const SURFACE = 0.27;
 
@@ -93,11 +95,11 @@ describe("planSeats", () => {
 
     const [bob] = planSeats(zones);
 
-    // The IT zone is the third one, on the top floor.
-    expect(bob.floor).toBe(2);
-    expect(zones[2].desks[0].occupant?.id).toBe("bob");
+    // The IT zone is the last one, on the top floor.
+    expect(bob.floor).toBe(IT_FLOOR);
+    expect(zones[IT_FLOOR].desks[0].occupant?.id).toBe("bob");
     // The chair stands behind its desk, towards the back of the building.
-    const spot = planFloor(zones[2], BUILDINGS[0].width).spots[0];
+    const spot = planFloor(zones[IT_FLOOR], BUILDINGS[0].width).spots[0];
     expect(bob.goal.x).toBeCloseTo(spot.x, 5);
     expect(bob.goal.z).toBeCloseTo(spot.z - CHAIR_OFFSET, 5);
   });
@@ -110,7 +112,9 @@ describe("planSeats", () => {
     const [bob] = planSeats(zones);
 
     // Every desk adds a desk top and a chair, except the seat's own chair.
-    expect(bob.floorObstacles).toHaveLength(2 * zones[2].desks.length - 1);
+    expect(bob.floorObstacles).toHaveLength(
+      2 * zones[IT_FLOOR].desks.length - 1,
+    );
   });
 });
 
@@ -140,9 +144,9 @@ describe("buildRoute", () => {
     const climbs = route.legs.filter((leg) => leg.climb);
     expect(climbs).toHaveLength(1);
     expect(climbs[0].from.y).toBeCloseTo(SURFACE, 5);
-    expect(climbs[0].to.y).toBeCloseTo(2 * FLOOR_HEIGHT + SURFACE, 5);
+    expect(climbs[0].to.y).toBeCloseTo(IT_FLOOR * FLOOR_HEIGHT + SURFACE, 5);
     const last = route.legs[route.legs.length - 1];
-    expect(last.to.y).toBeCloseTo(2 * FLOOR_HEIGHT + SURFACE, 5);
+    expect(last.to.y).toBeCloseTo(IT_FLOOR * FLOOR_HEIGHT + SURFACE, 5);
     expect(last.to.x).toBeCloseTo(bob.goal.x, 5);
     expect(last.to.z).toBeCloseTo(bob.goal.z, 5);
   });
@@ -305,7 +309,7 @@ describe("createWalkerSet", () => {
     const { set, figure } = setup();
     const flo: Occupant = { ...ada, id: "flo", pole: POLE_LABELS.finance };
     set.setSeats(desksWith([ada, flo]), 0);
-    set.setTopFloor(1);
+    set.setTopFloor(departmentIndexOfPole("finance"));
     set.update(0);
     expect(figure("ada").visible).toBe(false);
     expect(figure("flo").visible).toBe(true);

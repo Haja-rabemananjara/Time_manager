@@ -68,9 +68,9 @@ export type BuildingSpec = {
   floors: number;
 };
 
-/** One building with three floors, one per department. */
+/** One building, one floor per department, wide enough for 12 desks a row. */
 export const BUILDINGS: BuildingSpec[] = [
-  { name: "Siège social", x: 0, width: 24, floors: 3 },
+  { name: "Siège social", x: 0, width: 32, floors: DEPARTMENTS.length },
 ];
 
 /**

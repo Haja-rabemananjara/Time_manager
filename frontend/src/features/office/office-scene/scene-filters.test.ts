@@ -203,12 +203,12 @@ describe("headcountText", () => {
     headcountText({ present, total, unknown, pending: 0 }, "Équipe vide");
 
   it("reads as a sentence, in the singular when needed", () => {
-    expect(count(4, 6)).toBe("4 sur 6 postes occupés");
-    expect(count(0, 1)).toBe("0 sur 1 poste occupé");
+    expect(count(4, 6)).toBe("4 au bureau sur 6 personnes");
+    expect(count(0, 1)).toBe("0 au bureau sur 1 personne");
   });
 
   it("says when the team is empty or the presence unknown", () => {
     expect(count(0, 0)).toBe("Équipe vide");
-    expect(count(0, 3, 3)).toBe("3 postes, présence inconnue");
+    expect(count(0, 3, 3)).toBe("3 personnes, présence inconnue");
   });
 });

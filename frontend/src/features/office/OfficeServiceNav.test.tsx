@@ -57,7 +57,7 @@ describe("OfficeServiceNav", () => {
 
   it("tells how many desks are occupied, or that the team is empty", () => {
     setup();
-    expect(button(/^Finance.*1 sur 2 postes occupés/)).toBeInTheDocument();
+    expect(button(/^Finance.*1 au bureau sur 2 personnes/)).toBeInTheDocument();
     expect(button(/^IT.*Équipe vide/)).toBeInTheDocument();
   });
 

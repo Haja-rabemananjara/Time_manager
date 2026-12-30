@@ -15,7 +15,9 @@ type PersonRequestsProps = {
  */
 export function PersonRequests({ requests, canDecide }: PersonRequestsProps) {
   if (requests.length === 0) return null;
-  const days = [...new Set(requests.map((request) => request.date))].sort();
+  const days = [...new Set(requests.map((request) => request.date))].sort(
+    (a, b) => a.localeCompare(b),
+  );
 
   return (
     <section aria-labelledby="employee-requests-title" className="space-y-2">

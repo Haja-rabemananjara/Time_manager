@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Desk, Occupant } from "./office-model";
 
 const renderer = vi.hoisted(() => ({
+  fail: false,
   dispose: vi.fn(),
   render: vi.fn(),
   setSize: vi.fn(),
@@ -17,6 +18,9 @@ vi.mock("three", async (importOriginal) => {
   const actual = await importOriginal<typeof import("three")>();
 
   class FakeWebGLRenderer {
+    constructor() {
+      if (renderer.fail) throw new Error("Error creating WebGL context.");
+    }
     domElement = document.createElement("canvas");
     shadowMap = { enabled: false, type: 0 };
     setPixelRatio = renderer.setPixelRatio;
@@ -28,7 +32,11 @@ vi.mock("three", async (importOriginal) => {
   return { ...actual, WebGLRenderer: FakeWebGLRenderer };
 });
 
-import { OfficeScene3D, type OfficeSceneHandle } from "./OfficeScene3D";
+import {
+  OfficeScene3D,
+  type OfficeSceneHandle,
+  WEBGL_MISSING,
+} from "./OfficeScene3D";
 
 const SIZE = { width: 800, height: 600 };
 
@@ -168,14 +176,15 @@ describe("OfficeScene3D, camera", () => {
       });
       return visible;
     };
-    // Three floors, and the roof.
-    expect(storeys()).toEqual([true, true, true, true]);
+    // Five floors, and the roof.
+    const all = [true, true, true, true, true, true];
+    expect(storeys()).toEqual(all);
 
     act(() => ref.current!.focusFloor(0, 1));
-    expect(storeys()).toEqual([true, true, false, false]);
+    expect(storeys()).toEqual([true, true, false, false, false, false]);
 
     act(() => ref.current!.moveCamera("overview"));
-    expect(storeys()).toEqual([true, true, true, true]);
+    expect(storeys()).toEqual(all);
   });
 
   it("never slides sideways: a right-button drag moves nothing", () => {
@@ -203,5 +212,19 @@ describe("OfficeScene3D, camera", () => {
 
     expect(drag(0)).toBeGreaterThan(0.1); // The left button does orbit.
     expect(drag(2)).toBeCloseTo(0, 6);
+  });
+});
+
+describe("OfficeScene3D without WebGL", () => {
+  it("says so instead of breaking the page", () => {
+    renderer.fail = true;
+    try {
+      const { unmount } = render(<OfficeScene3D desks={[]} />);
+      expect(screen.getByText(WEBGL_MISSING)).toBeInTheDocument();
+      unmount();
+      expect(screen.queryByText(WEBGL_MISSING)).not.toBeInTheDocument();
+    } finally {
+      renderer.fail = false;
+    }
   });
 });

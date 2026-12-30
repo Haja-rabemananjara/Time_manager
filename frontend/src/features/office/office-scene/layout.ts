@@ -10,21 +10,19 @@ export type Department = {
 };
 
 /**
- * The company has one building with three floors, one department per floor,
- * ground floor first. Every pole belongs to exactly one department.
- * Occupants without a pole sit on the ground floor, at the reception.
+ * The company has one building with one floor per pole, ground floor first.
+ * Every pole belongs to exactly one floor. Occupants without a pole sit on
+ * the ground floor, at the reception.
  */
 export const DEPARTMENTS: Department[] = [
+  { key: "reception-hr", label: "Accueil & RH", poles: ["hr"] },
   {
-    key: "reception-hr",
-    label: "Accueil & RH",
-    poles: ["hr", "customer_service"],
+    key: "customer-service",
+    label: POLE_LABELS.customer_service,
+    poles: ["customer_service"],
   },
-  {
-    key: "finance-ops",
-    label: "Finance & Opérations",
-    poles: ["finance", "operations"],
-  },
+  { key: "finance", label: POLE_LABELS.finance, poles: ["finance"] },
+  { key: "operations", label: POLE_LABELS.operations, poles: ["operations"] },
   { key: "it", label: "IT & Tech", poles: ["it"] },
 ];
 
@@ -88,7 +86,7 @@ function floorOfDesk(desk: Desk): number {
  * Groups desks by department, one zone per floor in DEPARTMENTS order, always
  * returned even when a floor is empty. Occupants go to their department's
  * floor; each free desk goes to the floor with the fewest desks so far, so
- * the floors stay level and none outgrows its three rows.
+ * the floors stay level.
  */
 export function buildZones(desks: Desk[]): SceneZone[] {
   const seated: Desk[][] = DEPARTMENTS.map(() => []);

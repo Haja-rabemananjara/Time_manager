@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { POLE_LABELS, type Pole } from "@/features/users/types";
 
 import type { Desk } from "../office-model";
+import { DESKS_PER_FLOOR } from "../office-model";
+import { BUILDINGS } from "./buildings";
 import { CHAIR_SIZE, DESK_TOP_SIZE, planFloor } from "./floor-plan";
 import { buildZones, departmentIndexOfPole } from "./layout";
 
@@ -26,20 +28,16 @@ const plan = (poles: (Pole | "" | undefined)[], floorOf: Pole) =>
   );
 
 describe("planFloor", () => {
-  it("gives each team of the floor its own area, the empty ones included", () => {
-    const { areas } = plan(["finance"], "finance");
-    expect(areas.map((area) => area.team)).toEqual(["finance", "operations"]);
-    expect(areas[1].headcount.total).toBe(0);
+  it("keeps an area for the team of the floor, even an empty one", () => {
+    const { areas } = plan(["hr"], "finance");
+    expect(areas.map((area) => area.team)).toEqual(["finance"]);
+    expect(areas[0].headcount.total).toBe(0);
   });
 
   it("adds an area for the people without a pole only when there are some", () => {
-    expect(plan(["hr"], "hr").areas.map((area) => area.team)).toEqual([
-      "hr",
-      "customer_service",
-    ]);
+    expect(plan(["hr"], "hr").areas.map((area) => area.team)).toEqual(["hr"]);
     expect(plan(["hr", ""], "hr").areas.map((area) => area.team)).toEqual([
       "hr",
-      "customer_service",
       "unassigned",
     ]);
   });
@@ -76,6 +74,25 @@ describe("planFloor", () => {
     ) as (Pole | undefined)[];
     const { spots } = plan(poles, "finance");
     expect(new Set(spots.map((spot) => spot.desk.id)).size).toBe(spots.length);
+    for (const a of spots)
+      for (const b of spots) {
+        if (a === b) continue;
+        const clearX = Math.abs(a.x - b.x) >= DESK_TOP_SIZE.x + CHAIR_SIZE;
+        const clearZ = Math.abs(a.z - b.z) >= DESK_TOP_SIZE.z + 2 * CHAIR_SIZE;
+        expect(clearX || clearZ).toBe(true);
+      }
+  });
+
+  it("fits a full floor in the head office, with free space between desks", () => {
+    const poles = Array.from(
+      { length: DESKS_PER_FLOOR },
+      () => "finance",
+    ) as Pole[];
+    const zone = buildZones(poles.map((pole, index) => desk(index, pole)))[
+      departmentIndexOfPole("finance")
+    ];
+    const { spots } = planFloor(zone, BUILDINGS[0].width);
+    expect(spots).toHaveLength(DESKS_PER_FLOOR);
     for (const a of spots)
       for (const b of spots) {
         if (a === b) continue;

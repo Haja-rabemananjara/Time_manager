@@ -12,6 +12,8 @@ import { apiFetch } from "@/lib/api-client";
 import { checkA11y } from "@/test/axe";
 import { fakeToken } from "@/test/fake-token";
 
+import { DESKS_PER_FLOOR } from "./office-model";
+import { DEPARTMENTS } from "./office-scene/layout";
 import type { PresenceEntry, PresenceStatus } from "./presence/types";
 
 // jsdom has no WebGL context, so the renderer is replaced by a stub.
@@ -31,11 +33,6 @@ vi.mock("three", async (importOriginal) => {
 });
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
-
-// The desk map has its own behaviour; only the page wiring is checked here.
-vi.mock("./OfficeMap3D", () => ({
-  OfficeMap3D: () => <div data-testid="office-map" />,
-}));
 
 import { OfficePage } from "./OfficePage";
 
@@ -298,7 +295,7 @@ describe("OfficePage, building and team", () => {
 
   it("gives the occupied desks of each team", async () => {
     await openPage();
-    expect(teamButton(/^IT.*2 sur 3 postes occupés/)).toBeInTheDocument();
+    expect(teamButton(/^IT.*2 au bureau sur 3 personnes/)).toBeInTheDocument();
     expect(teamButton(/^Service client.*Équipe vide/)).toBeInTheDocument();
   });
 
@@ -389,7 +386,10 @@ describe("OfficePage, rights on requests", () => {
       screen.getByRole("complementary", { name: "Siège social" }),
     );
     expect(panel.queryByText("Places libres")).toBeNull();
-    expect(panel.getAllByText("Hors de votre périmètre.")).toHaveLength(2);
+    // Every floor but the one of the manager's team.
+    expect(panel.getAllByText("Hors de votre périmètre.")).toHaveLength(
+      DEPARTMENTS.length - 1,
+    );
   });
 });
 
@@ -433,14 +433,17 @@ describe("OfficePage, empty and failed states", () => {
   });
 
   it("announces the people the plan has no desk for", async () => {
-    const crowd = Array.from({ length: 15 }, (_, n) =>
+    const crowd = Array.from({ length: DESKS_PER_FLOOR + 3 }, (_, n) =>
       account(`p${n}`, `P${n}`, "office"),
     );
     backend({ staff: crowd, requests: [] });
     await openPage();
 
     expect(
-      screen.getByText(/Le plan montre 12 personnes sur 15/),
+      screen.getByText(
+        `Le plan montre ${DESKS_PER_FLOOR} personnes sur ${DESKS_PER_FLOOR + 3}`,
+        { exact: false },
+      ),
     ).toBeInTheDocument();
   });
 });
