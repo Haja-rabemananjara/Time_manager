@@ -34,6 +34,9 @@ PAYLOADS = {
     "leave_decided": {"period": "le 05/01/2026", "decision": "approved"},
     "remote_decided": {"date": "2026-01-05", "decision": "approved"},
     "feedback_received": {"category": "Idée", "author_name": "Ana L", "excerpt": "Un export"},
+    "mfa_enabled": {},
+    "mfa_disabled": {},
+    "mfa_recovery_code_used": {"left": 7},
 }
 
 

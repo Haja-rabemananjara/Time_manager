@@ -13,13 +13,19 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from . import microsoft
+from . import mfa, microsoft
 from .serializers import (
     ChangePasswordSerializer,
     ClosedCountSerializer,
     LoginSerializer,
     LogoutSerializer,
+    MfaCodeSerializer,
+    MfaDisableSerializer,
+    MfaSetupSerializer,
+    MfaStatusSerializer,
+    MfaVerifySerializer,
     MicrosoftLoginSerializer,
+    RecoveryCodesSerializer,
     RefreshSerializer,
     SessionSerializer,
 )
@@ -52,6 +58,8 @@ class LoginView(TokenObtainPairView):
         summary="Connexion (email + mot de passe)",
         description=(
             "Retourne une paire de tokens JWT {access, refresh}. "
+            "Si la double authentification est active, retourne à la place "
+            "{mfa_required: true, mfa_token}, à échanger sur /auth/mfa/verify. "
             "Limité à 5 tentatives par 10 minutes pour chaque couple (IP + email) : "
             "au-delà, la réponse est 429."
         ),
@@ -235,3 +243,136 @@ class OtherSessionsView(APIView):
     )
     def delete(self, request):
         return Response({"closed": close_others(request.user, keep=_sid(request))})
+
+
+def mfa_ratelimit_key(group, request):
+    """Rate limiting key: the user of the step token, or the token itself."""
+    token = str(request.data.get("mfa_token", ""))
+    return mfa.login_token_uid(token) or token
+
+
+@method_decorator(
+    ratelimit(key=mfa_ratelimit_key, rate="5/10m", method="POST", block=False),
+    name="post",
+)
+class MfaVerifyView(APIView):
+    """POST mfa_token + code -> the {access, refresh} pair, second step of the login."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = MfaVerifySerializer
+
+    def get_authenticate_header(self, request):
+        return 'Bearer realm="api"'
+
+    @extend_schema(
+        tags=["Auth"],
+        summary="Connexion : code de double authentification",
+        description=(
+            "Deuxième étape de la connexion par mot de passe. Le code vient de "
+            "l'application d'authentification, ou est un code de secours. "
+            "401 si le code ou l'étape est invalide, 429 après 5 essais en 10 minutes."
+        ),
+        auth=[],
+        request=MfaVerifySerializer,
+        responses={200: MfaVerifySerializer, 400: None, 401: None, 429: None},
+    )
+    def post(self, request):
+        if getattr(request, "limited", False):
+            return Response(
+                {"detail": "Too many attempts. Try again later.", "code": "ratelimited"},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        serializer = self.serializer_class(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = cast("dict[str, str]", serializer.validated_data)
+        user = mfa.user_for_login_token(data["mfa_token"])
+        if not mfa.check_code(user, data["code"]):
+            raise mfa.LoginTokenInvalid(mfa.INVALID_CODE)
+        refresh = open_session(user, request)
+        return Response({"access": str(refresh.access_token), "refresh": str(refresh)})
+
+
+@extend_schema(tags=["Auth"])
+class MfaStatusView(APIView):
+    serializer_class = MfaStatusSerializer
+
+    @extend_schema(summary="État de ma double authentification")
+    def get(self, request):
+        return Response(
+            {
+                "enabled": mfa.is_enabled(request.user),
+                "recovery_codes_left": mfa.recovery_codes_left(request.user),
+            }
+        )
+
+
+@extend_schema(tags=["Auth"])
+class MfaSetupView(APIView):
+    serializer_class = MfaSetupSerializer
+
+    @extend_schema(
+        summary="Démarrer l'activation de la double authentification",
+        description=(
+            "Retourne l'adresse otpauth à afficher en QR code. Rien n'est actif avant /confirm."
+        ),
+        request=None,
+        responses={200: MfaSetupSerializer, 400: None},
+    )
+    def post(self, request):
+        return Response({"otpauth_uri": mfa.start_setup(request.user)})
+
+
+@extend_schema(tags=["Auth"])
+class MfaConfirmView(APIView):
+    serializer_class = MfaCodeSerializer
+
+    @extend_schema(
+        summary="Confirmer l'activation avec un premier code",
+        description=(
+            "Active la double authentification et retourne 8 codes de secours, "
+            "montrés une seule fois."
+        ),
+        request=MfaCodeSerializer,
+        responses={200: RecoveryCodesSerializer, 400: None},
+    )
+    def post(self, request):
+        serializer = self.serializer_class(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        codes = mfa.confirm_setup(request.user, serializer.validated_data["code"])
+        return Response({"recovery_codes": codes})
+
+
+@extend_schema(tags=["Auth"])
+class MfaRecoveryCodesView(APIView):
+    serializer_class = MfaCodeSerializer
+
+    @extend_schema(
+        summary="Remplacer mes codes de secours",
+        description="Demande un code valide. Les anciens codes ne marchent plus.",
+        request=MfaCodeSerializer,
+        responses={200: RecoveryCodesSerializer, 400: None},
+    )
+    def post(self, request):
+        serializer = self.serializer_class(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        codes = mfa.regenerate_recovery_codes(request.user, serializer.validated_data["code"])
+        return Response({"recovery_codes": codes})
+
+
+@extend_schema(tags=["Auth"])
+class MfaDisableView(APIView):
+    serializer_class = MfaDisableSerializer
+
+    @extend_schema(
+        summary="Désactiver la double authentification",
+        description="Demande le mot de passe et un code (de l'application ou de secours).",
+        request=MfaDisableSerializer,
+        responses={204: None, 400: None},
+    )
+    def post(self, request):
+        serializer = self.serializer_class(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = cast("dict[str, str]", serializer.validated_data)
+        mfa.disable(request.user, data["password"], data["code"])
+        return Response(status=status.HTTP_204_NO_CONTENT)

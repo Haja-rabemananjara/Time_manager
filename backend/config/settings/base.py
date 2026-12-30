@@ -169,6 +169,8 @@ VAPID_PRIVATE_KEY = config("VAPID_PRIVATE_KEY", default="")
 VAPID_CLAIMS_EMAIL = config("VAPID_CLAIMS_EMAIL", default="mailto:admin@primebank.example")
 FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")
 
+MFA_ENCRYPTION_KEY = config("MFA_ENCRYPTION_KEY", default="")
+
 # Microsoft Entra ID sign-in; empty values turn it off.
 AZURE_CLIENT_ID = config("AZURE_CLIENT_ID", default="")
 AZURE_TENANT_ID = config("AZURE_TENANT_ID", default="")
