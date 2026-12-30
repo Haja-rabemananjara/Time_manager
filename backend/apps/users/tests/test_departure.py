@@ -93,7 +93,7 @@ class TestTheTeamKeepsAManager:
         manager.refresh_from_db()
         assert not manager.is_active
 
-        
+
 class TestHistoryIsKept:
     def test_she_leaves_her_team_and_keeps_her_clocks(self, alice):
         today = timezone.localdate()

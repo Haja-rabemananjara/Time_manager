@@ -77,7 +77,7 @@ def _leave_no_team_behind(user):
             f"Un administrateur doit d'abord nommer un autre manager pour : {', '.join(teams)}."
         )
 
-    
+
 @transaction.atomic
 def set_user_active(*, user, actor, is_active, deleted=False):
     """Activates or deactivates an account.

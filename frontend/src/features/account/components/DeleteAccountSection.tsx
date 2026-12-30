@@ -43,7 +43,7 @@ export function DeleteAccountSection({ email }: DeleteAccountSectionProps) {
       const response = await apiFetch("/v1/users/me/", { method: "DELETE" });
       if (response.status === 400) {
         // Refused on purpose, for the last administrator or the manager of a
-        // team: the server says why. the server says why.
+        // team: the server says why.
         toast.error((await failure(response)).message);
         setPending(false);
         return;

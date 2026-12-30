@@ -37,7 +37,7 @@ export function renderPage(path = "/utilisateurs") {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <UsersPage />
-        { wrapper: queryWrapper() },
     </MemoryRouter>,
+    { wrapper: queryWrapper() },
   );
 }

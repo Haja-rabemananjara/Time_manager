@@ -14,7 +14,11 @@ vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const leader: User = { ...marie, role: "manager" };
-const person = (id: string, first_name: string, fields: Partial<User> = {}) => ({
+const person = (
+  id: string,
+  first_name: string,
+  fields: Partial<User> = {},
+) => ({
   ...marie,
   id,
   first_name,
