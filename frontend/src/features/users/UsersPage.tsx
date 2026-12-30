@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/table";
 import { ROLE_LABELS, type Role } from "@/features/auth/jwt";
 import { getCurrentUser } from "@/features/auth/token-storage";
+import { DeactivateUserDialog } from "./components/DeactivateUserDialog";
 import { ImportUsersDialog } from "./components/ImportUsersDialog";
 import { SortableHead } from "./components/SortableHead";
 import { UserFormDialog } from "./components/UserFormDialog";
@@ -165,16 +166,11 @@ export function UsersPage() {
     reload();
   }
 
-  async function confirmToggle() {
+  async function confirmReactivation() {
     if (!toToggle) return;
     try {
-      if (toToggle.is_active) {
-        await actions.deactivateUser(toToggle.id);
-        toast.success(`${fullName(toToggle)} a été désactivé.`);
-      } else {
-        await actions.reactivateUser(toToggle.id);
-        toast.success(`${fullName(toToggle)} a été réactivé.`);
-      }
+      await actions.reactivateUser(toToggle.id);
+      toast.success(`${fullName(toToggle)} a été réactivé.`);
       reload();
     } catch (error) {
       toast.error(
@@ -519,24 +515,24 @@ export function UsersPage() {
         />
       )}
 
-      <ConfirmDialog
-        open={Boolean(toToggle)}
-        onOpenChange={(open) => !open && setToToggle(null)}
-        title={
-          toToggle?.is_active
-            ? `Désactiver ${toToggle ? fullName(toToggle) : ""} ?`
-            : `Réactiver ${toToggle ? fullName(toToggle) : ""} ?`
-        }
-        description={
-          toToggle?.is_active
-            ? "Cette personne ne pourra plus se connecter. Ses pointages sont conservés et vous pourrez réactiver le compte à tout moment."
-            : "Cette personne pourra de nouveau se connecter avec ses identifiants."
-        }
-        confirmLabel={toToggle?.is_active ? "Désactiver" : "Réactiver"}
-        destructive={toToggle?.is_active}
-        onConfirm={confirmToggle}
-        isPending={actions.isPending}
-      />
+      {toToggle?.is_active && (
+        <DeactivateUserDialog
+          user={toToggle}
+          onClose={() => setToToggle(null)}
+          onDone={reload}
+        />
+      )}
+      {toToggle && !toToggle.is_active && (
+        <ConfirmDialog
+          open
+          onOpenChange={() => setToToggle(null)}
+          title={`Réactiver ${fullName(toToggle)} ?`}
+          description="Cette personne pourra de nouveau se connecter avec ses identifiants."
+          confirmLabel="Réactiver"
+          onConfirm={confirmReactivation}
+          isPending={actions.isPending}
+        />
+      )}
     </div>
   );
 }
