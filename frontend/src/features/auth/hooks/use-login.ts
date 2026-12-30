@@ -4,6 +4,14 @@ import type { LoginValues } from "../schemas";
 
 export type LoginTokens = { access: string; refresh: string };
 
+/** The password was right, a code of the authenticator app is still needed. */
+export type MfaChallenge = { mfa_required: true; mfa_token: string };
+
+export type LoginResult = LoginTokens | MfaChallenge;
+
+export const isMfaChallenge = (result: LoginResult): result is MfaChallenge =>
+  "mfa_required" in result;
+
 const API_URL = import.meta.env.VITE_API_URL ?? "/api";
 
 function messageForStatus(status: number): string {
@@ -21,7 +29,7 @@ export function useLogin() {
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function login(values: LoginValues): Promise<LoginTokens | null> {
+  async function login(values: LoginValues): Promise<LoginResult | null> {
     setIsPending(true);
     setError(null);
     try {
@@ -37,7 +45,7 @@ export function useLogin() {
         setError(messageForStatus(response.status));
         return null;
       }
-      return (await response.json()) as LoginTokens;
+      return (await response.json()) as LoginResult;
     } catch {
       setError("Impossible de joindre le serveur. Vérifiez votre connexion.");
       return null;

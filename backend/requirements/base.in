@@ -7,6 +7,7 @@ psycopg2-binary==2.9.13
 python-decouple==3.8
 django-ratelimit==4.1.0
 argon2-cffi==25.1.0
+pyotp==2.9.0
 Pillow==13.0.0
 pywebpush==2.5.0
 django-cors-headers==4.9.0

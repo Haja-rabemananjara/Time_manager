@@ -33,6 +33,9 @@ class Notification(models.Model):
         FEEDBACK_RECEIVED = "feedback_received", "Feedback received"
         MISSING_SETUP = "missing_setup", "Missing team or contract"
         SETUP_NEEDS_REVIEW = "setup_needs_review", "Setup needs review"
+        MFA_ENABLED = "mfa_enabled", "Two-step sign-in enabled"
+        MFA_DISABLED = "mfa_disabled", "Two-step sign-in disabled"
+        MFA_RECOVERY_CODE_USED = "mfa_recovery_code_used", "Recovery code used"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(

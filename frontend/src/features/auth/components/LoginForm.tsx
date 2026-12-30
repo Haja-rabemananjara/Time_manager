@@ -18,9 +18,10 @@ import { Label } from "@/components/ui/label";
 import microsoftLogo from "@/assets/microsoft.svg";
 
 import { loginSchema, type LoginValues } from "../schemas";
-import { useLogin, type LoginTokens } from "../hooks/use-login";
+import { isMfaChallenge, useLogin, type LoginTokens } from "../hooks/use-login";
 import { useMicrosoftLogin } from "../hooks/use-microsoft-login";
 import { isMicrosoftLoginEnabled } from "../microsoft";
+import { MfaStep } from "./MfaStep";
 
 type LoginFormProps = {
   onSuccess: (tokens: LoginTokens, remember: boolean) => void;
@@ -32,6 +33,10 @@ const iconClass =
 
 export function LoginForm({ onSuccess }: LoginFormProps) {
   const [showPassword, setShowPassword] = useState(false);
+  const [challenge, setChallenge] = useState<{
+    token: string;
+    remember: boolean;
+  } | null>(null);
   const { login, isPending, error: loginError } = useLogin();
   const microsoft = useMicrosoftLogin();
   const error = loginError ?? microsoft.error;
@@ -47,13 +52,29 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   });
 
   async function onSubmit(values: LoginValues) {
-    const tokens = await login(values);
-    if (tokens) onSuccess(tokens, values.remember);
+    const result = await login(values);
+    if (!result) return;
+    if (isMfaChallenge(result)) {
+      setChallenge({ token: result.mfa_token, remember: values.remember });
+      return;
+    }
+    onSuccess(result, values.remember);
   }
 
   async function onMicrosoftLogin() {
     const tokens = await microsoft.login();
     if (tokens) onSuccess(tokens, getValues("remember"));
+  }
+
+  if (challenge) {
+    return (
+      <MfaStep
+        mfaToken={challenge.token}
+        remember={challenge.remember}
+        onSuccess={onSuccess}
+        onBack={() => setChallenge(null)}
+      />
+    );
   }
 
   return (

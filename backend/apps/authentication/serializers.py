@@ -7,6 +7,7 @@ from rest_framework_simplejwt.serializers import (
 )
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from . import mfa
 from .models import Session
 from .sessions import SessionClosed, open_session, touch
 
@@ -24,6 +25,8 @@ class LoginSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         # Checks the password and sets self.user, then opens this device's session.
         TokenObtainSerializer.validate(self, attrs)
+        if mfa.is_enabled(self.user):
+            return {"mfa_required": True, "mfa_token": mfa.issue_login_token(self.user)}
         refresh = open_session(self.user, self.context["request"])
         return {"refresh": str(refresh), "access": str(refresh.access_token)}
 
@@ -67,3 +70,37 @@ class SessionSerializer(serializers.ModelSerializer):
 
 class ClosedCountSerializer(serializers.Serializer):
     closed = serializers.IntegerField()
+
+
+class MfaStatusSerializer(serializers.Serializer):
+    enabled = serializers.BooleanField()
+    recovery_codes_left = serializers.IntegerField()
+
+
+class MfaSetupSerializer(serializers.Serializer):
+    otpauth_uri = serializers.CharField()
+
+
+class MfaCodeSerializer(serializers.Serializer):
+    code = serializers.CharField(write_only=True, max_length=20)
+
+
+class RecoveryCodesSerializer(serializers.Serializer):
+    recovery_codes = serializers.ListField(child=serializers.CharField())
+
+
+class MfaVerifySerializer(serializers.Serializer):
+    mfa_token = serializers.CharField(write_only=True)
+    code = serializers.CharField(write_only=True, max_length=20)
+    access = serializers.CharField(read_only=True)
+    refresh = serializers.CharField(read_only=True)
+
+
+class MfaDisableSerializer(serializers.Serializer):
+    password = serializers.CharField(write_only=True)
+    code = serializers.CharField(write_only=True, max_length=20)
+
+
+class MfaRequiredSerializer(serializers.Serializer):
+    mfa_required = serializers.BooleanField()
+    mfa_token = serializers.CharField()

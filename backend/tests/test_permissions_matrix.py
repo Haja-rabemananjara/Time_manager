@@ -45,6 +45,7 @@ PUBLIC = {
     ("POST", "/api/v1/auth/login"): 400,
     ("POST", "/api/v1/auth/microsoft"): 400,
     ("POST", "/api/v1/auth/refresh"): 400,
+    ("POST", "/api/v1/auth/mfa/verify"): 400,
 }
 
 PERIOD = "?from={yesterday}&to={yesterday}"
@@ -203,6 +204,11 @@ MATRIX = [
     ("DELETE", "auth/sessions/others", None, 401, 200, 200, 200, 200),
     ("DELETE", "auth/sessions/{session}", None, 401, 404, 404, 404, 404),
     ("POST", "auth/change-password", None, 401, 400, 400, 400, 400),
+    ("GET", "auth/mfa", None, 401, 200, 200, 200, 200),
+    ("POST", "auth/mfa/setup", None, 401, 200, 200, 200, 200),
+    ("POST", "auth/mfa/confirm", None, 401, 400, 400, 400, 400),
+    ("POST", "auth/mfa/recovery-codes", None, 401, 400, 400, 400, 400),
+    ("POST", "auth/mfa/disable", None, 401, 400, 400, 400, 400),
     # Notifications: always one's own, admins included
     ("GET", "notifications", None, 401, 200, 200, 200, 200),
     ("PATCH", "notifications/{notification}/read", None, 401, 404, 404, 404, 404),

@@ -42,6 +42,9 @@ function serve({ failGet = false, failPatch = false } = {}) {
   let current = { ...saved };
   mockedFetch.mockImplementation(async (path, init) => {
     if (String(path).startsWith("/v1/auth/sessions")) return json([]);
+    if (String(path).startsWith("/v1/auth/mfa")) {
+      return json({ enabled: false, recovery_codes_left: 0 });
+    }
     if (init?.method === "PATCH") {
       if (failPatch) return json({}, 500);
       current = { ...current, ...JSON.parse(String(init.body)) };

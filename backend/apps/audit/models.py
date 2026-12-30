@@ -56,6 +56,7 @@ class AuditLog(models.Model):
         DATA_EXPORTED = "data_exported", "Data exported"
         ASSISTANT_ASKED = "assistant_asked", "Assistant asked"
         LOGIN_FAILED = "login_failed", "Login failed"
+        MFA_CHANGED = "mfa_changed", "Two-step sign-in changed"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     actor = models.ForeignKey(
