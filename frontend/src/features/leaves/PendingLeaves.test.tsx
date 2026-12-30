@@ -141,7 +141,7 @@ describe("AdminLeaves", () => {
     show(<AdminLeaves />);
     expect(
       await screen.findByRole("region", { name: "Demandes de congé" }),
-    ).toHaveTextContent("Léa Martin");
+    ).toHaveTextContent(/personnes sans manager.*Léa Martin/);
   });
 
   it("stays hidden while nothing waits", async () => {

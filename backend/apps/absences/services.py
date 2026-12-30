@@ -214,11 +214,16 @@ def withdraw_leave(*, leave_id, actor):
 def visible_leave_requests(user, *, scope="all"):
     """Requests the user may see.
 
-    mine: their own. team: those they can decide on. all: both.
+    mine: their own. team: those they have to decide on. For an admin, the
+    people without a manager. all: every request they may open or decide.
     """
+    leaves = LeaveRequest.objects.select_related("requester", "reviewer")
     mine = Q(requester=user)
     if user.role == User.Role.ADMIN:
-        team = ~mine
+        if scope == "all":
+            return leaves
+        others = team_services.ids_left_to_managers(user.pk)
+        team = ~mine & ~Q(requester_id__in=others)
     elif user.role == User.Role.MANAGER:
         team = Q(requester_id__in=team_services.managed_user_ids(user.pk)) & ~mine
     elif scope == "team":
@@ -226,4 +231,4 @@ def visible_leave_requests(user, *, scope="all"):
     else:
         team = Q(pk__in=[])
     rule = {"mine": mine, "team": team, "all": mine | team}[scope]
-    return LeaveRequest.objects.select_related("requester", "reviewer").filter(rule)
+    return leaves.filter(rule)

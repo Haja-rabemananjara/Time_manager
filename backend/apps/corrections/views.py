@@ -23,7 +23,7 @@ from core.permissions import IsManager
         summary="Lister les demandes de correction",
         description=(
             "scope=mine : mes demandes. scope=team : celles de mes équipes "
-            "(manager) ou toutes (admin). Filtre optionnel : status."
+            "(manager) ou des personnes sans manager (admin). Filtre optionnel : status."
         ),
         parameters=[
             OpenApiParameter("scope", OpenApiTypes.STR, enum=["mine", "team"]),

@@ -239,7 +239,17 @@ class TestRead:
         )
         assert self.ids(people["manager"]) == {own}
         assert self.ids(people["manager"], "?scope=team") == {team}
-        assert self.ids(people["admin"], "?scope=team") == {own, team, alone}
+        assert self.ids(people["admin"], "?scope=team") == {own, alone}
+
+    def test_an_admin_can_still_decide_for_a_manager(self, people):
+        leave = make_leave(people["employee"])
+        assert decide(people["admin"], leave, "approve").status_code == 200
+
+    def test_an_admin_finds_the_requests_of_a_team_whose_manager_left(self, people):
+        leave = make_leave(people["employee"])
+        people["manager"].is_active = False
+        people["manager"].save()
+        assert self.ids(people["admin"], "?scope=team") == {str(leave.pk)}
 
     def test_the_status_filters_the_list(self, people):
         done = make_leave(people["employee"], start=2, end=3)

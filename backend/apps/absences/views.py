@@ -146,8 +146,8 @@ class AbsenceViewSet(viewsets.ModelViewSet):
         summary="Lister les demandes de congé",
         description=(
             "scope=mine : mes demandes. scope=team : celles de mes équipes (manager) ou "
-            "toutes (admin), sauf les miennes. Un congé familial apparaît au manager "
-            "comme « absence »."
+            "celles des personnes sans manager (admin), sauf les miennes. Un congé "
+            "familial apparaît au manager comme « absence »."
         ),
         parameters=[LeaveRequestFilterSerializer],
     ),
