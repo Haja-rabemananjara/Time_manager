@@ -4,23 +4,32 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { today } from "@/lib/day";
+import { canBeRemote } from "@/features/planning/week";
+import { addDays, today } from "@/lib/day";
 
 import { RequestError } from "../api";
 import { useRequestRemoteDay } from "../hooks";
 
+/** Today, or Monday when it is the weekend. */
+function firstWorkday() {
+  const now = today();
+  return [now, addDays(now, 1), addDays(now, 2)].find((day) =>
+    canBeRemote(day, now),
+  )!;
+}
+
 /** A remote day asked to the manager, the same request as in the Planning. */
 export function RemoteRequestForm({ userId }: Readonly<{ userId: string }>) {
-  const first = today();
-  const [date, setDate] = useState(first);
+  const [date, setDate] = useState(firstWorkday);
   const [start, setStart] = useState("09:00");
   const [end, setEnd] = useState("17:00");
   const ask = useRequestRemoteDay();
+  const wrongDay = date !== "" && !canBeRemote(date);
   const wrongOrder = end <= start;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (wrongOrder) return;
+    if (wrongDay || wrongOrder) return;
     try {
       const slot = await ask.mutateAsync({ userId, date, start, end });
       toast.success(
@@ -48,11 +57,18 @@ export function RemoteRequestForm({ userId }: Readonly<{ userId: string }>) {
         <Input
           id="remote-date"
           type="date"
-          min={first}
+            min={today()}
           value={date}
           required
+          aria-invalid={wrongDay}
+          aria-describedby={wrongDay ? "remote-date-error" : undefined}
           onChange={(event) => setDate(event.target.value)}
         />
+        {wrongDay && (
+          <p id="remote-date-error" className="text-sm text-destructive">
+            Choisissez un jour à venir, du lundi au vendredi.
+          </p>
+        )}
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
@@ -88,7 +104,7 @@ export function RemoteRequestForm({ userId }: Readonly<{ userId: string }>) {
       <Button
         type="submit"
         className="w-full"
-        disabled={ask.isPending || wrongOrder}
+        disabled={ask.isPending || wrongDay || wrongOrder}
       >
         Envoyer la demande
       </Button>
