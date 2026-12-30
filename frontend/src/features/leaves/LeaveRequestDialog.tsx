@@ -124,6 +124,9 @@ export function LeaveRequestDialog({ open, onOpenChange }: Readonly<Props>) {
               }
             />
           </div>
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            Congés payés et RTT : 4 semaines au plus par demande.
+          </p>
         </form>
         {problem && (
           <p
