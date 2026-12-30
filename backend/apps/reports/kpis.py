@@ -150,10 +150,9 @@ def _offsets(data, user):
 
 
 def _punctuality(data, user):
-    window = timedelta(minutes=PUNCTUALITY_WINDOW_MIN)
-    pairs = _planned_and_clocked(data, user)
-    on_time = sum(abs(arrival - planned_start) <= window for planned_start, arrival in pairs)
-    return _percent(on_time, len(pairs))
+    """Share of the days that are not late: arriving early is never a fault."""
+    days = len(_offsets(data, user))
+    return _percent(days - late_count(data, user), days)
 
 
 def _completeness(data, user):

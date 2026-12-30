@@ -10,6 +10,12 @@ describe("kpiHints", () => {
     expect(kpiHints("punctuality", 80).status).toBe("critical");
   });
 
+  it("tells that only a late arrival lowers punctuality", () => {
+    expect(kpiHints("punctuality", 100).description).toBe(
+      "Arrivées au plus tard 10 minutes après l'heure prévue.",
+    );
+  });
+
   it("gives no status without data", () => {
     expect(kpiHints("punctuality", null).status).toBeUndefined();
   });

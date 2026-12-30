@@ -76,7 +76,26 @@ def week():
 
 
 def test_punctuality_rate(week):
-    assert kpis.punctuality_rate(week, MONDAY, FRIDAY) == 50.0
+    assert kpis.punctuality_rate(week, MONDAY, FRIDAY) == 75.0
+
+
+@pytest.mark.parametrize(
+    ("arrival", "rate", "late"),
+    [
+        ((7, 0), 100.0, 0),
+        ((8, 40), 100.0, 0),
+        ((9, 0), 100.0, 0),
+        ((9, 10), 100.0, 0),
+        ((9, 11), 0.0, 1),
+    ],
+)
+def test_only_an_arrival_after_the_tolerance_is_not_punctual(arrival, rate, late):
+    user = UserFactory()
+    plan(user, MONDAY)
+    clock(user, MONDAY, arrival, (16, 0))
+    data = kpis.period_data([user], MONDAY, MONDAY)
+    assert kpis.punctuality_rate(user, MONDAY, MONDAY) == rate
+    assert kpis.late_count(data, user) == late
 
 
 def test_completeness_rate(week):
@@ -135,7 +154,7 @@ def test_trend(current, previous, expected):
 def test_team_value_is_the_mean_of_members_with_data(week):
     report = kpis.global_report([week, UserFactory()], MONDAY, FRIDAY)
     punctuality = next(kpi for kpi in report if kpi["key"] == "punctuality")
-    assert punctuality["value"] == 50.0
+    assert punctuality["value"] == 75.0
     assert punctuality["trend"] == "flat"
 
 
@@ -174,7 +193,7 @@ def test_explicit_bounds_replace_the_comparison_rule(week):
     """A custom comparison: the 2026 week is compared with itself here."""
     report = kpis.global_report([week], MONDAY, FRIDAY, "custom", (MONDAY, FRIDAY))
     punctuality = next(kpi for kpi in report if kpi["key"] == "punctuality")
-    assert punctuality["previous"] == punctuality["value"] == 50.0
+    assert punctuality["previous"] == punctuality["value"] == 75.0
 
 
 def test_a_recorded_absence_is_not_owed():
