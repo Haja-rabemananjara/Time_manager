@@ -37,7 +37,7 @@ def _assert_believable_length(clock_in, clock_out) -> None:
     if clock_out - clock_in > timedelta(hours=longest):
         raise ValidationError(f"Un pointage dure au plus {longest} heures.")
 
-    
+
 def _validate_proposal(clock_in, clock_out) -> None:
     now = timezone.now()
     if clock_out <= clock_in:
