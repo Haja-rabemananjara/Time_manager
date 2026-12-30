@@ -61,6 +61,17 @@ describe("TeamComparisonPanel", () => {
     );
   });
 
+  it("gives the gap allowed over the period", async () => {
+    const month = report(60);
+    month.thresholds.gap_hours = 8.3;
+    serve(month);
+    show();
+
+    expect(await screen.findByText(/Alerte si/)).toHaveTextContent(
+      "écart au contrat de plus de 8,3 h sur la période",
+    );
+  });
+  
   it("says nothing about remote work without a limit", async () => {
     serve(report(null));
     show();

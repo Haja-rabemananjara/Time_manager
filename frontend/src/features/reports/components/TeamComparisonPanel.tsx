@@ -47,7 +47,7 @@ const percent = (value: number | null) =>
 function thresholdsText({ thresholds }: TeamComparison) {
   const parts = [
     "tout dépassement légal",
-    `écart au contrat de plus de ${NUMBER.format(thresholds.gap_hours)} h`,
+    `écart au contrat de plus de ${NUMBER.format(thresholds.gap_hours)} h sur la période`,
   ];
   if (thresholds.remote_percent !== null) {
     parts.push(
