@@ -70,6 +70,7 @@ import type { SlotFormValues } from "./schemas";
 import { personName, type Person, type Schedule } from "./types";
 import {
   absenceOn,
+  canBeRemote,
   plannedMinutes,
   shortTime,
   slotsOn,
@@ -265,19 +266,20 @@ export function PlanningPage() {
     setSelected(null);
   }
 
-  /** What the viewer may ask about one of their own slots, from today on. */
+  /** What the viewer may ask about one of their own slots. */
   function ownAction(slot: Schedule): RemoteAction["kind"] | null {
     if (!asksForOwnDays || slot.user.id !== viewerId || slot.type !== "work")
       return null;
     if (slot.remote_status === "pending") return "withdraw";
-    if (slot.work_mode === "office" && slot.date >= today) return "ask";
+    if (slot.work_mode === "office" && canBeRemote(slot.date, today))
+      return "ask";
     return null;
   }
 
-  /** A free day of the viewer's own week, from today on, can be asked for. */
+  /** A free working day of the viewer's own week can be asked for. */
   function canAskOn(day: Day) {
     return (
-      day >= today &&
+      canBeRemote(day, today) &&
       slotsOn(shownSlots, day).length === 0 &&
       !absenceOn(absences, day)
     );

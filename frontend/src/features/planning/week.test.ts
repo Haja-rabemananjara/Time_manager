@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Absence, Schedule } from "./types";
 import {
   absenceOn,
+  canBeRemote,
   dayLabels,
   plannedMinutes,
   shortTime,
@@ -13,6 +14,18 @@ import {
 } from "./week";
 
 const user = { id: "u1", email: "a@b.fr", first_name: "Ana", last_name: "B" };
+
+describe("canBeRemote", () => {
+  it.each([
+    ["2026-10-19", false], // yesterday
+    ["2026-10-20", true],
+    ["2026-10-23", true],
+    ["2026-10-24", false], // Saturday
+    ["2026-10-25", false],
+  ])("%s, seen on Tuesday 20 October: %s", (day, expected) => {
+    expect(canBeRemote(day, "2026-10-20")).toBe(expected);
+  });
+});
 
 function slot(partial: Partial<Schedule>): Schedule {
   return {

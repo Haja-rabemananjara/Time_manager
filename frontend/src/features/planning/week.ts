@@ -1,4 +1,12 @@
-import { addDays, dateOf, formatDay, monthOf, type Day } from "@/lib/day";
+import {
+  addDays,
+  dateOf,
+  formatDay,
+  isWeekend,
+  monthOf,
+  today as todayInParis,
+  type Day,
+} from "@/lib/day";
 
 import type { Absence, Schedule } from "./types";
 
@@ -6,6 +14,10 @@ import type { Absence, Schedule } from "./types";
 export function weekDays(monday: Day): Day[] {
   return Array.from({ length: 7 }, (_, index) => addDays(monday, index));
 }
+
+/** Remote work is asked for today or later, from Monday to Friday. */
+export const canBeRemote = (day: Day, today: Day = todayInParis()) =>
+  day >= today && !isWeekend(day);
 
 /** "19 au 25 octobre 2026", or "27 octobre au 2 novembre 2026". */
 export function weekRangeLabel(monday: Day): string {
