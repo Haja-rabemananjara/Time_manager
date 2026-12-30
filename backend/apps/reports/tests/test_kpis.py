@@ -133,7 +133,7 @@ def test_planning_compliance_stops_yesterday():
     tuesday = MONDAY + datetime.timedelta(days=1)
     assert kpis._planning_compliance(kpis.period_data([user], MONDAY, FRIDAY, tuesday), user) == 100
     assert kpis._planning_compliance(kpis.period_data([user], MONDAY, FRIDAY, MONDAY), user) is None
-    
+
 
 def test_leave_and_weekend_are_not_due():
     user = UserFactory()
