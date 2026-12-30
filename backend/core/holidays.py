@@ -44,3 +44,16 @@ def holiday_name(day: date) -> str | None:
 def is_workday(day: date) -> bool:
     """Monday to Friday, public holidays left out."""
     return day.weekday() < 5 and holiday_name(day) is None
+
+
+
+def leave_days(start: date, end: date) -> int:
+    """Days of paid leave a period takes, both bounds included ("jours ouvrables").
+
+    Monday to Saturday, public holidays left out. The count starts on the first
+    day that would have been worked: a weekend before the leave is free.
+    """
+    while start <= end and not is_workday(start):
+        start += timedelta(days=1)
+    days = (start + timedelta(days=offset) for offset in range((end - start).days + 1))
+    return sum(day.weekday() < 6 and holiday_name(day) is None for day in days)
