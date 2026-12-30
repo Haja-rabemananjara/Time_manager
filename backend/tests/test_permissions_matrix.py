@@ -136,6 +136,13 @@ MATRIX = [
         *(401, 403, 404, 200, 200),
     ),
     ("POST", "corrections/{correction}/reject/", {"comment": "Non"}, 401, 403, 404, 200, 200),
+    ("GET", "corrections/closing/?until={later}", None, 401, 403, 403, 403, 200),
+    (
+        "POST",
+        "corrections/closing/remind/",
+        {"manager": "{manager}", "until": "{later}"},
+        *(401, 403, 403, 403, 200),
+    ),
     # Schedules
     ("GET", "schedules/", None, 401, 200, 200, 200, 200),
     ("POST", "schedules/", SLOT, 401, 403, 403, 201, 201),

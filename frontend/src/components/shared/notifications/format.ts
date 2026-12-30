@@ -32,6 +32,7 @@ const ROUTES: Record<string, string> = {
   leave_requested: "/manager",
   leave_decided: "/planning",
   correction_submitted: "/manager",
+  corrections_reminder: "/manager",
   correction_decided: "/pointages",
 };
 

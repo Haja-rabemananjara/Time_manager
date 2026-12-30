@@ -35,6 +35,7 @@ const ReportsPage = page("/rapports", "ReportsPage");
 const AssistantPage = page("/assistant", "AssistantPage");
 const UsersPage = page("/utilisateurs", "UsersPage");
 const AuditPage = page("/audit", "AuditPage");
+const ClosingPage = page("/cloture", "ClosingPage");
 const FeedbackPage = page("/feedback", "FeedbackPage");
 const AccountPage = page("/profil", "AccountPage");
 const SettingsPage = page("/parametres", "SettingsPage");
@@ -129,6 +130,14 @@ function App() {
             element={
               <RequireAuth roles={["admin"]}>
                 <AuditPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/cloture"
+            element={
+              <RequireAuth roles={["admin"]}>
+                <ClosingPage />
               </RequireAuth>
             }
           />

@@ -14,6 +14,7 @@ export const correctionKeys = {
   all: ["corrections"] as const,
   pending: (scope: "mine" | "team") =>
     ["corrections", scope, "pending"] as const,
+  closing: (until: string) => ["corrections", "closing", until] as const,
 };
 
 export const pendingCorrectionsQuery = (scope: "mine" | "team") =>
@@ -30,6 +31,21 @@ export function useCreateCorrection() {
   return useMutation({
     mutationFn: (draft: CorrectionDraft) => api.createCorrection(draft),
     onSuccess: () => client.invalidateQueries({ queryKey: correctionKeys.all }),
+  });
+}
+
+export const useClosing = (until: string) =>
+  useQuery({
+    queryKey: correctionKeys.closing(until),
+    queryFn: () => api.getClosing(until),
+  });
+
+export function useRemindManager(until: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (manager: string) => api.remindManager(manager, until),
+    onSuccess: () =>
+      client.invalidateQueries({ queryKey: correctionKeys.closing(until) }),
   });
 }
 

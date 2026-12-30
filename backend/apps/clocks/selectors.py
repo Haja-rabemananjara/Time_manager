@@ -63,6 +63,14 @@ def get_review_clocks(user) -> QuerySet[Clock]:
     )
 
 
+def incomplete_clocks(until: date) -> QuerySet[Clock]:
+    """Forgotten clock-outs up to `until`, included, that no approval replaced."""
+    _, end = period_bounds(until, until)
+    return Clock.objects.filter(
+        status=Clock.Status.INCOMPLETE, clock_in__lt=end, user__is_active=True
+    )
+
+
 def _completed_clocks(user, start: datetime, end: datetime) -> QuerySet[Clock]:
     """Only clocks that count toward worked hours: closed AND active.
 

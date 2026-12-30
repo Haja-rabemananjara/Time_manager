@@ -14,6 +14,7 @@ export const PAGE_LOADERS = {
   "/equipes": () => import("@/features/teams/pages/TeamsListPage"),
   "/utilisateurs": () => import("@/features/users/UsersPage"),
   "/audit": () => import("@/features/audit/AuditPage"),
+  "/cloture": () => import("@/features/corrections/ClosingPage"),
   "/feedback": () => import("@/features/feedback/FeedbackPage"),
   "/rapports": () => import("@/features/reports/ReportsPage"),
   "/assistant": () => import("@/features/assistant/AssistantPage"),

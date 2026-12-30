@@ -84,6 +84,18 @@ def _tell_deciders(req: CorrectionRequest) -> None:
         )
 
 
+def send_closing_reminder(manager, count, until, dedup_key) -> bool:
+    """Reminds a manager of the requests to decide before the month is closed."""
+    waiting = "1 demande attend" if count == 1 else f"{count} demandes attendent"
+    _, created = notify(
+        manager,
+        Notification.Type.CORRECTIONS_REMINDER,
+        {"waiting": waiting, "until": until.strftime("%d/%m/%Y")},
+        dedup_key=dedup_key,
+    )
+    return created
+
+
 def _tell_requester(req: CorrectionRequest) -> None:
     notify(
         req.requester,
