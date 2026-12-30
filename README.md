@@ -459,7 +459,8 @@ demo accounts a status for today; `--reset` removes it.
 ## Clock corrections
 
 An employee can ask to correct one of their clocks, or to add a forgotten
-arrival, with a reason (up to 30 days back, never in the future). A manager of
+arrival, with a reason (up to 30 days back, never in the future, 14 hours at
+most with the default `incomplete_after_hours`). A manager of
 the team, or an admin, approves or rejects it; nobody decides their own
 request, so a manager's request goes to an admin. Approving never edits the
 original clock: it creates a new one linked through `replaces` and marks the
