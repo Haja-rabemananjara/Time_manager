@@ -139,6 +139,7 @@ SPECTACULAR_SETTINGS = {
         "RemoteStatusEnum": "apps.schedules.models.Schedule.RemoteStatus",
         "ClockStatusEnum": "apps.clocks.models.Clock.Status",
         "FeedbackStatusEnum": "apps.feedback.models.Feedback.Status",
+        "ClockSourceEnum": "apps.clocks.models.Clock.Source",
     },
 }
 

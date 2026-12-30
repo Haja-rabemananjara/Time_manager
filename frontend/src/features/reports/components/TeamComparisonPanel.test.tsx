@@ -22,6 +22,7 @@ const report = (remoteLimit: number | null) => ({
       violations: 3,
       gap_hours: 5.5,
       remote_percent: 80,
+      onsite_percent: 12.5,
       alerts: ["violations", "gap_hours", "remote_percent"],
     },
     {
@@ -30,6 +31,7 @@ const report = (remoteLimit: number | null) => ({
       violations: 0,
       gap_hours: null,
       remote_percent: null,
+      onsite_percent: null,
       alerts: [],
     },
   ],
@@ -52,6 +54,11 @@ describe("TeamComparisonPanel", () => {
     expect(support).toHaveTextContent("3 (alerte)");
     expect(support).toHaveTextContent("+5,5 h (alerte)");
     expect(support).toHaveTextContent("80 % (alerte)");
+    expect(support).toHaveTextContent("12,5 %");
+    expect(
+      screen.getByRole("columnheader", { name: "Confirmé en borne" }),
+    ).toBeVisible();
+    expect(screen.getByText(/masquée sous 5 personnes/)).toBeVisible();
     expect(screen.getByRole("row", { name: /Vide/ })).not.toHaveTextContent(
       "alerte",
     );

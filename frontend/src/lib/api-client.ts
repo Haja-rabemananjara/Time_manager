@@ -6,7 +6,7 @@ import {
 } from "@/features/auth/token-storage";
 import { announceSessionExpired } from "@/lib/session";
 
-const API_URL = import.meta.env.VITE_API_URL ?? "/api";
+export const API_URL = import.meta.env.VITE_API_URL ?? "/api";
 
 let refreshPromise: Promise<string | null> | null = null;
 

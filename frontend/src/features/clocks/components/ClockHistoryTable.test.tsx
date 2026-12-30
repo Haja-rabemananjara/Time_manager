@@ -26,6 +26,7 @@ describe("ClockHistoryTable, a clock without departure", () => {
     clockOut: null,
     fixable: true,
     correctable: false,
+    kiosk: false,
   };
 
   it("offers to declare the departure", async () => {
@@ -78,5 +79,31 @@ describe("ClockHistoryTable, a clock without departure", () => {
     );
     expect(screen.getByText("Demande envoyée")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
+describe("ClockHistoryTable, a clock scanned at a kiosk", () => {
+  const row = {
+    id: "c2",
+    day: "mer. 16 déc.",
+    arrival: "08:58",
+    departure: "17:31",
+    minutes: 513,
+    mode: "Bureau",
+    status: "Terminé",
+    clockIn: "2026-12-16T07:58:00.000Z",
+    clockOut: "2026-12-16T16:31:00.000Z",
+    fixable: false,
+    correctable: true,
+  };
+
+  it("marks the kiosk in words, not by the icon alone", () => {
+    render(<ClockHistoryTable rows={[{ ...row, kiosk: true }]} />);
+    expect(screen.getByText(", pointé à une borne")).toBeInTheDocument();
+  });
+
+  it("adds nothing to a clock made with the button", () => {
+    render(<ClockHistoryTable rows={[{ ...row, kiosk: false }]} />);
+    expect(screen.queryByText(/borne/)).not.toBeInTheDocument();
   });
 });

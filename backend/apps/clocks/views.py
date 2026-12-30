@@ -12,6 +12,8 @@ from rest_framework.views import APIView
 from apps.schedules.selectors import visible_users
 from core.pagination import StandardPagination
 
+from .authentication import IsKiosk, KioskKeyAuthentication
+from .kiosks import current_code, verify_kiosk_code
 from .ratelimit import ClockRateLimitMixin, clock_ratelimit
 from .selectors import (
     get_clock_history,
@@ -23,9 +25,11 @@ from .selectors import (
 from .serializers import (
     ClockedInSerializer,
     ClockInSerializer,
+    ClockOutSerializer,
     ClockRangeQuerySerializer,
     ClockSerializer,
     ClockSummarySerializer,
+    KioskCodeSerializer,
     PresenceSerializer,
 )
 from .services import clock_in, clock_out
@@ -44,8 +48,10 @@ class ClockInView(ClockRateLimitMixin, APIView):
         description=(
             "Ouvre un pointage pour l'utilisateur connecté. "
             "Idempotent : si un pointage est déjà ouvert, il est renvoyé tel quel "
-            "avec un statut 200 au lieu de 201. Pointer un jour de congé est permis : "
-            "les heures comptent, et day_off vaut vrai pour prévenir la personne."
+            "avec un statut 200 au lieu de 201. Avec un code de borne valide, le "
+            "pointage est marqué QR et le mode de travail est forcé à office. "
+            "Pointer un jour de congé est permis : les heures comptent, et day_off "
+            "vaut vrai pour prévenir la personne."
         ),
         request=ClockInSerializer,
         responses={201: ClockedInSerializer, 200: ClockedInSerializer, 400: None, 401: None},
@@ -54,15 +60,21 @@ class ClockInView(ClockRateLimitMixin, APIView):
                 "Arrivée au bureau",
                 value={"work_mode": "office"},
                 request_only=True,
-            )
+            ),
+            OpenApiExample(
+                "Arrivée à la borne",
+                value={"kiosk_code": "482193"},
+                request_only=True,
+            ),
         ],
     )
     def post(self, request):
         serializer = self.serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = cast("dict[str, str]", serializer.validated_data)
+        kiosk = verify_kiosk_code(data["kiosk_code"]) if data.get("kiosk_code") else None
 
-        clock, created = clock_in(user=request.user, work_mode=data["work_mode"])
+        clock, created = clock_in(user=request.user, work_mode=data.get("work_mode"), kiosk=kiosk)
         http_status = status.HTTP_201_CREATED if created else status.HTTP_200_OK
         return Response(ClockedInSerializer(clock).data, status=http_status)
 
@@ -78,14 +90,41 @@ class ClockOutView(ClockRateLimitMixin, APIView):
         summary="Pointer son départ",
         description=(
             "Ferme le pointage ouvert de l'utilisateur connecté avec l'heure serveur. "
-            "Renvoie 400 (code no_open_clock) s'il n'y a aucun pointage ouvert."
+            "Renvoie 400 (code no_open_clock) s'il n'y a aucun pointage ouvert. "
+            "Avec un code de borne valide, le départ est marqué QR."
         ),
-        request=None,
+        request=ClockOutSerializer,
         responses={200: ClockSerializer, 400: None, 401: None},
     )
     def post(self, request):
-        clock = clock_out(user=request.user)
+        serializer = ClockOutSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        code = serializer.validated_data.get("kiosk_code")  # type: ignore[union-attr]
+        kiosk = verify_kiosk_code(code) if code else None
+        clock = clock_out(user=request.user, kiosk=kiosk)
         return Response(ClockSerializer(clock).data, status=status.HTTP_200_OK)
+
+
+class KioskCodeView(APIView):
+    """GET -> the code the kiosk screen must display now."""
+
+    authentication_classes = [KioskKeyAuthentication]
+    permission_classes = [IsKiosk]
+
+    @extend_schema(
+        tags=["Kiosks"],
+        summary="Code affiché par la borne",
+        description=(
+            "Réservé aux bornes, identifiées par l'en-tête X-Kiosk-Key. "
+            "Le code change toutes les 30 secondes ; expires_in donne le temps restant."
+        ),
+        responses={200: KioskCodeSerializer, 401: None, 403: None},
+    )
+    def get(self, request):
+        kiosk = request.auth
+        code, seconds = current_code(kiosk)
+        payload = {"code": code, "expires_in": seconds, "kiosk": kiosk.name}
+        return Response(KioskCodeSerializer(payload).data, headers={"Cache-Control": "no-store"})
 
 
 def _resolve_range(request, default_days: int):

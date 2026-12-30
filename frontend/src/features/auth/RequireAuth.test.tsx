@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { fakeToken } from "@/test/fake-token";
@@ -7,12 +7,17 @@ import { fakeToken } from "@/test/fake-token";
 import type { Role } from "./jwt";
 import { RequireAuth } from "./RequireAuth";
 
-function renderManagerPage(role?: Role) {
+function LoginStub() {
+  const state = useLocation().state as { from?: string } | null;
+  return <p>Page de connexion, retour vers {state?.from}</p>;
+}
+
+function renderManagerPage(role?: Role, entry = "/manager") {
   if (role) sessionStorage.setItem("tm.access", fakeToken(role));
   render(
-    <MemoryRouter initialEntries={["/manager"]}>
+    <MemoryRouter initialEntries={[entry]}>
       <Routes>
-        <Route path="/connexion" element={<p>Page de connexion</p>} />
+        <Route path="/connexion" element={<LoginStub />} />
         <Route path="/accueil" element={<p>Accueil</p>} />
         <Route
           path="/manager"
@@ -35,7 +40,14 @@ describe("RequireAuth", () => {
 
   it("sends a visitor without token to the login page", () => {
     renderManagerPage();
-    expect(screen.getByText("Page de connexion")).toBeInTheDocument();
+    expect(screen.getByText(/Page de connexion/)).toBeInTheDocument();
+  });
+
+  it("remembers the page asked for, query included", () => {
+    renderManagerPage(undefined, "/manager?c=482193");
+    expect(
+      screen.getByText("Page de connexion, retour vers /manager?c=482193"),
+    ).toBeInTheDocument();
   });
 
   it("sends an employee back to the home page", () => {

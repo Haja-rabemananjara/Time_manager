@@ -113,6 +113,8 @@ MATRIX = [
     ("GET", "clocks/me/summary", None, 401, 200, 200, 200, 200),
     ("GET", "clocks/me/review", None, 401, 200, 200, 200, 200),
     ("GET", "clocks/me/current", None, 401, 200, 200, 200, 200),
+    # Kiosk screen only (X-Kiosk-Key): a person, whatever their role, is never a kiosk
+    ("GET", "kiosks/code", None, 401, 403, 403, 403, 403),
     ("GET", "presence", None, 401, 200, 200, 200, 200),
     ("GET", "presence/today", None, 401, 200, 200, 200, 200),
     # Teams

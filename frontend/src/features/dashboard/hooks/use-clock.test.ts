@@ -148,3 +148,57 @@ describe("useClock", () => {
     expect(result.current.pending).toBe(false);
   });
 });
+
+describe("useClock at a kiosk", () => {
+  const ready = async () => {
+    const hook = renderHook(() => useClock(), { wrapper: queryWrapper() });
+    await waitFor(() => expect(hook.result.current.state.status).toBe("ready"));
+    return hook.result;
+  };
+
+  it("sends the kiosk code for the arrival and the departure", async () => {
+    mockApiFetch.mockImplementation((path) =>
+      Promise.resolve(
+        jsonResponse(path === "/v1/clocks/me/current" ? null : openClock),
+      ),
+    );
+    const result = await ready();
+
+    await act(async () => {
+      await result.current.clockInAtKiosk("482193");
+      await result.current.clockOutAtKiosk("482193");
+    });
+
+    expect(mockApiFetch).toHaveBeenCalledWith("/v1/clocks/in", {
+      method: "POST",
+      body: JSON.stringify({ kiosk_code: "482193" }),
+    });
+    expect(mockApiFetch).toHaveBeenCalledWith("/v1/clocks/out", {
+      method: "POST",
+      body: JSON.stringify({ kiosk_code: "482193" }),
+    });
+  });
+
+  it("rejects with the message of the API", async () => {
+    mockApiFetch.mockImplementation((path) =>
+      Promise.resolve(
+        path === "/v1/clocks/me/current"
+          ? jsonResponse(null)
+          : jsonResponse(
+              {
+                error: { code: "invalid_kiosk_code", message: "Code expiré." },
+              },
+              false,
+              400,
+            ),
+      ),
+    );
+    const result = await ready();
+
+    await act(async () => {
+      await expect(result.current.clockInAtKiosk("000000")).rejects.toThrow(
+        "Code expiré.",
+      );
+    });
+  });
+});

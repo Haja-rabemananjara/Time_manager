@@ -39,15 +39,19 @@ def _open_clocks(user):
     )
 
 
-def clock_in(user, work_mode: str) -> tuple[Clock, bool]:
+def clock_in(user, work_mode: str | None, kiosk=None) -> tuple[Clock, bool]:
     """Opens a clock for the user. Idempotent by design.
 
     Returns (clock, created). A double call returns the already-open
     clock instead of raising, so a double-click or a retry is a 200.
+    A kiosk proves presence on site, so it forces the office mode.
     """
+    fields = {"work_mode": work_mode}
+    if kiosk is not None:
+        fields = {"work_mode": WorkMode.OFFICE, "source": Clock.Source.QR, "kiosk": kiosk}
     try:
         with transaction.atomic():
-            clock = Clock.objects.create(user=user, work_mode=work_mode)
+            clock = Clock.objects.create(user=user, **fields)
         return clock, True
     except IntegrityError:
         return _open_clocks(user).get(), False
@@ -84,13 +88,15 @@ def _open_all():
     return Clock.objects.filter(status=Clock.Status.ACTIVE, clock_out__isnull=True)
 
 
-def clock_out(user) -> Clock:
-    """Closes the user's open clock with the server time."""
+def clock_out(user, kiosk=None) -> Clock:
+    """Closes the user's open clock with the server time, and records how."""
     clock = _open_clocks(user).first()
     if clock is None:
         raise NoOpenClock()
     clock.clock_out = timezone.now()
-    clock.save(update_fields=["clock_out"])
+    clock.clock_out_source = Clock.Source.QR if kiosk is not None else Clock.Source.MANUAL
+    clock.clock_out_kiosk = kiosk
+    clock.save(update_fields=["clock_out", "clock_out_source", "clock_out_kiosk"])
     return clock
 
 

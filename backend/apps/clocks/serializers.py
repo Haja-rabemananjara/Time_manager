@@ -20,9 +20,29 @@ class PresenceSerializer(serializers.Serializer):
 
 
 class ClockInSerializer(serializers.Serializer):
-    """Input for POST /clocks/in: only the work mode is accepted."""
+    """Input for POST /clocks/in: a work mode, or a kiosk code that implies the office."""
 
-    work_mode = serializers.ChoiceField(choices=WorkMode.choices)
+    work_mode = serializers.ChoiceField(choices=WorkMode.choices, required=False)
+    kiosk_code = serializers.CharField(required=False, max_length=20)
+
+    def validate(self, attrs):
+        if not attrs.get("kiosk_code") and not attrs.get("work_mode"):
+            raise serializers.ValidationError({"work_mode": "Obligatoire sans code de borne."})
+        return attrs
+
+
+class ClockOutSerializer(serializers.Serializer):
+    """Input for POST /clocks/out: an optional kiosk code."""
+
+    kiosk_code = serializers.CharField(required=False, max_length=20)
+
+
+class KioskCodeSerializer(serializers.Serializer):
+    """What a kiosk screen displays: the code and the seconds before it changes."""
+
+    code = serializers.CharField()
+    expires_in = serializers.IntegerField()
+    kiosk = serializers.CharField(help_text="Nom de la borne.")
 
 
 class ClockSerializer(serializers.ModelSerializer):
@@ -38,6 +58,7 @@ class ClockSerializer(serializers.ModelSerializer):
             "work_mode",
             "status",
             "source",
+            "clock_out_source",
         ]
         read_only_fields = fields
 
