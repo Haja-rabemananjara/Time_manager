@@ -15,6 +15,8 @@ export type OpenClock = {
   status: string;
   source?: ClockSource;
   clock_out_source?: ClockSource | null;
+  /** Only when clocking in: a leave or an absence is recorded today. */
+  day_off?: boolean;
 };
 
 type State =

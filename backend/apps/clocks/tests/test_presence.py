@@ -59,6 +59,15 @@ class TestRules:
 
         assert row_of(user) == ("absent", "Absent", "Absent aujourd'hui")
 
+    def test_someone_at_work_on_a_day_off_is_not_absent(self):
+        user = UserFactory()
+        Absence.objects.create(
+            user=user, created_by=user, type="paid_leave", start_date=TODAY, end_date=TODAY
+        )
+        clock(user, TODAY, 9, clock_out=None)
+
+        assert row_of(user) == ("office", "Au bureau", "Pointé au bureau à 9h00")
+
     def test_a_day_of_leave_in_the_planning_is_an_absence(self):
         user = UserFactory()
         slot(user, datetime.time(9, 0), type="leave")
