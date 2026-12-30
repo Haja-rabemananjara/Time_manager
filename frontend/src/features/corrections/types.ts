@@ -12,7 +12,11 @@ export type Correction = {
   id: string;
   requester: Person;
   reviewer: Person | null;
+  /** null for a day nobody clocked. */
   original_clock: string | null;
+  original_clock_in: string | null;
+  /** null for a forgotten departure too. */
+  original_clock_out: string | null;
   resulting_clock: string | null;
   proposed_clock_in: string;
   proposed_clock_out: string;
@@ -49,7 +53,7 @@ export type ClosingReport = {
 };
 
 export type CorrectionDraft = {
-  original_clock_id: string;
+  original_clock_id: string | null;
   proposed_clock_in: string;
   proposed_clock_out: string;
   reason: string;

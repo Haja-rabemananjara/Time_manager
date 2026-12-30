@@ -455,7 +455,7 @@ function TeamDashboard() {
 
       <Panel
         title="Pointages à corriger"
-        description="Départs oubliés que la personne a déclarés après coup."
+        description="Départs oubliés, heures à corriger et journées non pointées."
       >
         <PendingCorrections />
       </Panel>

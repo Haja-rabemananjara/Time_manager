@@ -14,6 +14,15 @@ class CorrectionPersonSerializer(serializers.ModelSerializer):
 class CorrectionSerializer(serializers.ModelSerializer):
     requester = CorrectionPersonSerializer(read_only=True)
     reviewer = CorrectionPersonSerializer(read_only=True)
+    original_clock_in = serializers.DateTimeField(
+        source="original_clock.clock_in", read_only=True, allow_null=True
+    )
+    original_clock_out = serializers.DateTimeField(
+        source="original_clock.clock_out",
+        read_only=True,
+        allow_null=True,
+        help_text="null : départ oublié, ou pas de pointage d'origine.",
+    )
 
     class Meta:
         model = CorrectionRequest
@@ -22,6 +31,8 @@ class CorrectionSerializer(serializers.ModelSerializer):
             "requester",
             "reviewer",
             "original_clock",
+            "original_clock_in",
+            "original_clock_out",
             "resulting_clock",
             "proposed_clock_in",
             "proposed_clock_out",

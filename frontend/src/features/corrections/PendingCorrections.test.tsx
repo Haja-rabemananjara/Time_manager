@@ -26,6 +26,8 @@ const REQUEST = {
   },
   reviewer: null,
   original_clock: "c1",
+  original_clock_in: "2026-12-15T07:02:00.000Z",
+  original_clock_out: null,
   resulting_clock: null,
   // Tuesday 15 December 2026, 08:02 to 17:30 in Paris.
   proposed_clock_in: "2026-12-15T07:02:00.000Z",
@@ -88,8 +90,10 @@ describe("PendingCorrections", () => {
     const item = await screen.findByRole("listitem");
     expect(item).toHaveTextContent("Léa Martin");
     expect(item).toHaveTextContent(
-      "mardi 15 décembre : arrivée à 08:02, départ déclaré à 17:30",
+      "mardi 15 décembre : arrivée à 08:02, départ à 17:30",
     );
+    expect(item).toHaveTextContent("Départ oublié");
+    expect(item).toHaveTextContent("Enregistré : arrivée à 08:02, sans départ");
     expect(item).toHaveTextContent("« Oubli en partant »");
     expect(await checkA11y(container)).toHaveNoViolations();
   });
@@ -117,12 +121,52 @@ describe("PendingCorrections", () => {
     );
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
-        "Départ validé pour Léa Martin.",
+        "Correction validée pour Léa Martin.",
       ),
     );
     const [path, init] = posts()[0];
     expect(path).toBe("/v1/corrections/r1/approve/");
     expect(JSON.parse(String(init?.body))).toEqual({});
+  });
+
+  it("shows the times a correction replaces", async () => {
+    serve([{ ...REQUEST, original_clock_out: "2026-12-15T16:00:00.000Z" }]);
+    renderList();
+    const item = await screen.findByRole("listitem");
+    expect(item).toHaveTextContent("Heures à corriger");
+    expect(item).toHaveTextContent(
+      "Enregistré : arrivée à 08:02, départ à 17:00",
+    );
+  });
+
+  it("needs the work mode of a day nobody clocked", async () => {
+    serve([
+      {
+        ...REQUEST,
+        original_clock: null,
+        original_clock_in: null,
+        original_clock_out: null,
+      },
+    ]);
+    renderList();
+    const item = await screen.findByRole("listitem");
+    expect(item).toHaveTextContent("Pointage oublié");
+    expect(item).not.toHaveTextContent("Enregistré");
+    const approve = screen.getByRole("button", {
+      name: "Valider la correction de Léa Martin",
+    });
+    await userEvent.click(approve);
+    expect(toast.error).toHaveBeenCalledWith(
+      "Choisissez le mode de travail de cette journée.",
+    );
+    expect(posts()).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole("button", { name: "Télétravail" }));
+    await userEvent.click(approve);
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(String(posts()[0][1]?.body))).toEqual({
+      work_mode: "remote",
+    });
   });
 
   it("tells when the approval fails", async () => {

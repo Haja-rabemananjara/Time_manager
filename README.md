@@ -468,9 +468,10 @@ request can be pending per clock. For a forgotten arrival, the approver gives
 the work mode. The API is `/api/v1/corrections/` (`scope=mine|team`, `approve`,
 `reject`), documented in Swagger. Every decision is recorded in the audit log.
 
-In the web app, a clock marked incomplete shows "Déclarer mon départ" in
-« Mes pointages ». The person gives the time they left and a reason; the
-request goes to their managers, who see it on the manager page under
+In the web app, « Mes pointages » offers three requests: "Déclarer mon départ"
+on a clock marked incomplete, "Corriger" on a finished clock, and "Ajouter un
+pointage oublié" for a day nobody clocked. The person gives the times and a
+reason; the request goes to their managers, who see it on the manager page under
 « Pointages à corriger ». A person without a manager notifies the admins
 instead, who find the same list on their home page while a request waits. A
 refusal always

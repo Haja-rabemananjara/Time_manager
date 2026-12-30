@@ -5,6 +5,7 @@ import uuid
 import pytest
 from django.db import IntegrityError, connections, transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.test import APIClient
@@ -366,6 +367,21 @@ class TestVisibility:
         own = make_correction(data["manager"], make_clock(data["manager"]))
         response = client_for(data["admin"]).get(URL, {"scope": "team"})
         assert [row["id"] for row in response.data["results"]] == [str(own.id)]
+
+    def test_the_list_gives_the_times_to_replace(self, data):
+        clock = make_clock(data["employee"])
+        make_correction(data["employee"], clock)
+        row = client_for(data["manager"]).get(URL, {"scope": "team"}).data["results"][0]
+        assert parse_datetime(row["original_clock_in"]) == clock.clock_in
+        assert parse_datetime(row["original_clock_out"]) == clock.clock_out
+
+    def test_a_forgotten_day_has_no_time_to_replace(self, data):
+        clock = make_clock(data["employee"])
+        response = client_for(data["employee"]).post(
+            URL, body(clock, original_clock_id=None), format="json"
+        )
+        assert response.data["original_clock_in"] is None
+        assert response.data["original_clock_out"] is None
 
     def test_status_filter(self, data):
         correction = make_correction(data["employee"], make_clock(data["employee"]))

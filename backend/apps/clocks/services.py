@@ -148,7 +148,7 @@ def replace_clock(
     if original is not None:
         overlap = overlap.exclude(pk=original.pk)
     if overlap.exists():
-        raise ValidationError("Overlaps with another clock of this user.")
+        raise ValidationError("Ces heures en chevauchent d'autres, déjà pointées.")
 
     new = Clock.objects.create(
         user_id=user_id,

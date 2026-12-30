@@ -216,7 +216,7 @@ def visible_corrections(user, *, scope="mine", status=None):
     people without a manager. For a manager, their team.
     all: both, used to resolve a single request by id.
     """
-    qs = CorrectionRequest.objects.select_related("requester", "reviewer")
+    qs = CorrectionRequest.objects.select_related("requester", "reviewer", "original_clock")
     if scope == "mine":
         qs = qs.filter(requester=user)
     elif scope == "team":
