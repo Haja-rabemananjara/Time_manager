@@ -29,6 +29,11 @@ def legal_limits() -> LegalLimits:
     )
 
 
+def max_clock_hours() -> int:
+    """Longest believable clock: past it, the departure counts as forgotten."""
+    return SystemSettings.load().incomplete_after_hours
+
+
 def remote_max_days_per_week():
     """Most remote days one person may have in a week, None without a limit."""
     return SystemSettings.load().remote_max_days_per_week

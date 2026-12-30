@@ -17,6 +17,7 @@ from apps.clocks import services as clock_services
 from apps.corrections.models import CorrectionRequest
 from apps.notifications.models import Notification
 from apps.notifications.services import notify
+from apps.system.selectors import max_clock_hours
 from apps.teams import services as team_services
 from apps.users.models import User
 
@@ -30,6 +31,13 @@ class CorrectionConflict(APIException):
     default_code = "correction_conflict"
 
 
+def _assert_believable_length(clock_in, clock_out) -> None:
+    """Overtime can be declared, not a clock that would count as forgotten."""
+    longest = max_clock_hours()
+    if clock_out - clock_in > timedelta(hours=longest):
+        raise ValidationError(f"Un pointage dure au plus {longest} heures.")
+
+
 def _validate_proposal(clock_in, clock_out) -> None:
     now = timezone.now()
     if clock_out <= clock_in:
@@ -38,6 +46,7 @@ def _validate_proposal(clock_in, clock_out) -> None:
         raise ValidationError("Un pointage ne peut pas être dans le futur.")
     if clock_in < now - timedelta(days=MAX_BACKDATE_DAYS):
         raise ValidationError(f"Une correction remonte au plus à {MAX_BACKDATE_DAYS} jours.")
+    _assert_believable_length(clock_in, clock_out)
 
 
 def _lock(correction_id) -> CorrectionRequest:
@@ -154,6 +163,8 @@ def approve(*, correction_id, reviewer, comment="", work_mode=None):
     req = _lock(correction_id)
     _assert_can_review(reviewer, req)
     _assert_pending(req)
+    # Checked again: the request may be older than this rule or its setting.
+    _assert_believable_length(req.proposed_clock_in, req.proposed_clock_out)
 
     new_clock = clock_services.replace_clock(
         user_id=req.requester_id,

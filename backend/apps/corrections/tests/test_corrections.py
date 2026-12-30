@@ -17,6 +17,7 @@ from apps.corrections import services
 from apps.corrections.models import CorrectionRequest
 from apps.notifications.models import Notification
 from apps.schedules.models import WorkMode
+from apps.system.models import SystemSettings
 from apps.teams.models import Team, TeamMembership
 from apps.users.tests.factories import AdminFactory, ManagerFactory, UserFactory
 
@@ -139,6 +140,29 @@ class TestCreate:
         response = client_for(data["employee"]).post(URL, body(clock), format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
+    @pytest.mark.parametrize(("minutes", "expected"), [(14 * 60, 201), (14 * 60 + 1, 400)])
+    def test_a_clock_lasts_14_hours_at_most(self, data, minutes, expected):
+        clock = make_clock(data["employee"])
+        out = clock.clock_in + datetime.timedelta(minutes=minutes)
+        response = client_for(data["employee"]).post(
+            URL,
+            body(
+                clock,
+                proposed_clock_in=clock.clock_in.isoformat(),
+                proposed_clock_out=out.isoformat(),
+            ),
+            format="json",
+        )
+        assert response.status_code == expected
+        if expected == 400:
+            assert response.data["error"]["message"] == "Un pointage dure au plus 14 heures."
+
+    def test_the_longest_clock_follows_the_settings(self, data):
+        SystemSettings.objects.update_or_create(id=1, defaults={"incomplete_after_hours": 6})
+        clock = make_clock(data["employee"])
+        response = client_for(data["employee"]).post(URL, body(clock), format="json")
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+
     def test_blank_reason_is_refused(self, data):
         clock = make_clock(data["employee"])
         response = client_for(data["employee"]).post(URL, body(clock, reason="   "), format="json")
@@ -196,6 +220,14 @@ class TestApprove:
         assert correction.resulting_clock_id == new.id
         assert correction.reviewer_id == data["manager"].id
         assert correction.decided_at is not None
+
+    def test_a_request_too_long_cannot_be_approved(self, data):
+        clock = make_clock(data["employee"], days_ago=4, hours=60)
+        correction = make_correction(data["employee"], clock)
+        response = client_for(data["manager"]).post(action_url(correction, "approve"))
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        clock.refresh_from_db()
+        assert clock.status == Clock.Status.ACTIVE
 
     def test_only_the_new_clock_stays_active(self, data):
         clock = make_clock(data["employee"])
