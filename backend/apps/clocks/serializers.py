@@ -56,7 +56,7 @@ class ClockedInSerializer(ClockSerializer):
     def get_day_off(self, clock) -> bool:
         return is_off_today(clock.user)
 
-    
+
 class ClockRangeQuerySerializer(serializers.Serializer):
     """Validates the ?from=&to= query params for /me and /me/summary."""
 

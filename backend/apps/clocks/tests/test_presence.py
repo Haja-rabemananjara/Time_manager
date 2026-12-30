@@ -67,6 +67,7 @@ class TestRules:
         clock(user, TODAY, 9, clock_out=None)
 
         assert row_of(user) == ("office", "Au bureau", "Pointé au bureau à 9h00")
+
     def test_a_day_of_leave_in_the_planning_is_an_absence(self):
         user = UserFactory()
         slot(user, datetime.time(9, 0), type="leave")
