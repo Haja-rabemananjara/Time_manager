@@ -13,7 +13,9 @@ from core.permissions import IsManager
 
 class ThresholdsSerializer(serializers.Serializer):
     violations = serializers.IntegerField(help_text="Alerte au-dessus de ce nombre.")
-    gap_hours = serializers.FloatField(help_text="Alerte au-delà de cet écart, en heures.")
+    gap_hours = serializers.FloatField(
+        help_text="Alerte au-delà de cet écart, en heures : 2 h par semaine écoulée."
+    )
     remote_percent = serializers.FloatField(
         allow_null=True, help_text="Alerte au-dessus de cette part, null sans limite."
     )

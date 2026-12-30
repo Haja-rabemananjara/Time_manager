@@ -1,8 +1,8 @@
 """The same three indicators for every team, so that teams can be compared.
 
 Definitions and alert thresholds: legal violations above zero, average gap to
-the contract beyond 2 hours, and a remote share above what the company policy
-allows. Figures are per team only, never per person.
+the contract beyond 2 hours per week of the period, and a remote share above
+what the company policy allows. Figures are per team only, never per person.
 """
 
 from collections import defaultdict
@@ -15,8 +15,11 @@ from apps.system.selectors import remote_max_days_per_week
 from apps.teams.models import TeamMembership
 
 
-def thresholds():
-    """What raises an alert. The remote one follows the company settings."""
+def thresholds(gap_hours=alerts.HOURS_GAP):
+    """What raises an alert. The remote one follows the company settings.
+
+    The gap is the one of a week by default, a longer period passes its own.
+    """
     days = remote_max_days_per_week()
     return {
         "violations": 0,
@@ -80,7 +83,7 @@ def compare_teams(teams, date_from, date_to):
     everyone = list({user.pk: user for users in members.values() for user in users}.values())
     data = kpis.period_data(everyone, date_from, date_to)
     violations = compliance.find_violations_bulk(everyone, date_from, date_to)
-    limits = thresholds()
+    limits = thresholds(alerts.gap_limit(date_from, date_to, data.today))
 
     rows = []
     for team in teams:
