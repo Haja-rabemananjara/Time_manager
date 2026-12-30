@@ -3,12 +3,12 @@
 Read-only. The status of each person is derived from data the app already
 stores, in this order of precedence:
 
-1. A sensitive absence (sick leave, family leave) gives ``unavailable``.
+1. An open clock started today gives ``office`` or ``remote``, from its
+   work mode. Someone at work is shown there, even on a day off.
+2. A sensitive absence (sick leave, family leave) gives ``unavailable``.
    The reason is never returned, to anyone, so the 3D view and the lists
    cannot leak it.
-2. Any other absence covering today gives ``leave``.
-3. An open clock started today gives ``office`` or ``remote``, from its
-   work mode.
+3. Any other absence covering today gives ``leave``.
 4. Otherwise the person is ``absent``.
 
 Meetings and business trips have no source in the backend yet, so they are
@@ -104,24 +104,22 @@ def presence_for(actor, day=None):
 
 
 def _entry(person, absences, clocks, team_info):
-    status = _absence_status(absences)
     arrival = departure = None
     work_mode = None
+    open_clock = next(
+        (c for c in clocks if c.clock_out is None and c.status == Clock.Status.ACTIVE), None
+    )
 
-    if status is None:
-        open_clock = next(
-            (c for c in clocks if c.clock_out is None and c.status == Clock.Status.ACTIVE), None
-        )
-        if open_clock is not None:
-            status = (
-                PresenceStatus.REMOTE if open_clock.work_mode == "remote" else PresenceStatus.OFFICE
-            )
-            work_mode = open_clock.work_mode
-        else:
-            status = PresenceStatus.ABSENT
-        if clocks:
+    if open_clock is not None:
+        work_mode = open_clock.work_mode
+        status = PresenceStatus.REMOTE if work_mode == "remote" else PresenceStatus.OFFICE
+        arrival = clocks[0].clock_in
+    else:
+        status = _absence_status(absences) or PresenceStatus.ABSENT
+        # Away on a day off: the times would say more than the status.
+        if clocks and not absences:
             arrival = clocks[0].clock_in
-            departure = None if open_clock is not None else clocks[-1].clock_out
+            departure = clocks[-1].clock_out
 
     return {
         "id": str(person.pk),
