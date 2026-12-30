@@ -1,4 +1,4 @@
-"""Teams compared on legal violations, contract gap and remote share."""
+"""Teams compared on legal violations, contract gap, remote and on-site shares."""
 
 from datetime import date, datetime, timedelta
 
@@ -6,7 +6,7 @@ import pytest
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from apps.clocks.models import Clock
+from apps.clocks.models import Clock, Kiosk
 from apps.clocks.selectors import LOCAL_TZ
 from apps.system.models import SystemSettings
 from apps.teams.models import Team, TeamMembership
@@ -29,12 +29,30 @@ def contract(user):
     WorkContract.objects.create(user=user, weekly_hours=35, start_date=date(2026, 1, 1))
 
 
-def work(user, day_index, hours, mode):
+def work(user, day_index, hours, mode, **fields):
     start = datetime.combine(MONDAY + timedelta(days=day_index), datetime.min.time(), LOCAL_TZ)
     start += timedelta(hours=8)
     Clock.objects.create(
-        user=user, clock_in=start, clock_out=start + timedelta(hours=hours), work_mode=mode
+        user=user,
+        clock_in=start,
+        clock_out=start + timedelta(hours=hours),
+        work_mode=mode,
+        **fields,
     )
+
+
+def a_kiosk():
+    return Kiosk.objects.create(
+        name="Accueil", location="Hall", totp_secret="s", device_key_hash="h"
+    )
+
+
+def team_of(size):
+    team = Team.objects.create(name="Grande", manager=ManagerFactory())
+    people = [UserFactory() for _ in range(size)]
+    for person in people:
+        TeamMembership.objects.create(team=team, user=person, joined_at=date(2026, 1, 1))
+    return people
 
 
 def compare(user, **params):
@@ -116,3 +134,43 @@ def test_a_manager_only_compares_their_own_teams():
 def test_an_employee_is_refused_and_the_period_is_checked():
     assert compare(UserFactory()).status_code == 403
     assert compare(AdminFactory(), to="2026-02-01").status_code == 400
+
+
+def test_the_onsite_share_counts_the_days_scanned_at_a_kiosk():
+    door = a_kiosk()
+    people = team_of(5)
+    for person in people:
+        work(person, 0, 7, "office")
+    work(people[0], 1, 7, "office", source="qr", kiosk=door)
+    work(people[1], 1, 7, "office", clock_out_source="qr", clock_out_kiosk=door)
+    for person in people[2:]:
+        work(person, 1, 7, "office")
+
+    [row] = compare(AdminFactory()).data["teams"]
+
+    assert row["onsite_percent"] == 20.0
+    assert row["alerts"] == []
+
+
+def test_the_onsite_share_is_hidden_under_five_people_who_clocked():
+    door = a_kiosk()
+    people = team_of(5)
+    for person in people[:4]:
+        work(person, 0, 7, "office", source="qr", kiosk=door)
+
+    [row] = compare(AdminFactory()).data["teams"]
+
+    assert row["members"] == 5
+    assert row["onsite_percent"] is None
+
+
+def test_a_kiosk_clock_is_an_ordinary_presence():
+    door = a_kiosk()
+    _, member = make_team("A")
+    contract(member)
+    for day in range(5):
+        work(member, day, 7, "office", source="qr", kiosk=door)
+
+    [row] = compare(AdminFactory()).data["teams"]
+
+    assert (row["violations"], row["gap_hours"], row["remote_percent"]) == (0, 0.0, 0.0)

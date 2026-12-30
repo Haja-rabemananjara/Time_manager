@@ -15,7 +15,7 @@ from apps.clocks.selectors import LOCAL_TZ
 from apps.reports import comparison, compliance, kpis
 
 # Below this number of people, a figure could point at someone.
-MIN_PEOPLE = 5
+MIN_PEOPLE = comparison.MIN_PEOPLE
 
 INDICATORS = ("avg_hours", "violations", "gap_hours", "remote_percent")
 

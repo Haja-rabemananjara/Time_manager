@@ -82,7 +82,7 @@ def test_a_key_allowed_for_another_entity_is_refused():
 
 def test_an_unknown_entity_type_is_refused():
     with pytest.raises(AuditPayloadError, match="Type d'entité"):
-        call(entity_type="Kiosk", details={})
+        call(entity_type="Unknown", details={})
 
 
 def test_an_unknown_action_is_refused():

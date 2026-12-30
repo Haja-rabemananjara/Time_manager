@@ -32,6 +32,7 @@ ALLOWED_DETAILS = {
     "Assistant": {"scope"},
     "Clock": {"user"},
     "Mfa": {"change"},
+    "Kiosk": {"change"},
 }
 
 # Never allowed, whatever the allow-list says (matched inside the key name).
