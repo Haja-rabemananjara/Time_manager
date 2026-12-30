@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 
 import { clockKeys } from "@/features/clocks/hooks";
+import type { WorkMode } from "@/features/dashboard/hooks/use-clock";
 
 import * as api from "./api";
 import type { CorrectionDraft } from "./types";
@@ -49,13 +50,16 @@ export function useRemindManager(until: string) {
   });
 }
 
+/** Approves, or refuses when there is a comment. */
+type Decision = { id: string; comment?: string; workMode?: WorkMode };
+
 /** A decision changes the request list and, once approved, the clocks. */
 export function useDecideCorrection() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, comment }: { id: string; comment?: string }) =>
+    mutationFn: ({ id, comment, workMode }: Decision) =>
       comment === undefined
-        ? api.approveCorrection(id)
+        ? api.approveCorrection(id, workMode)
         : api.rejectCorrection(id, comment),
     onSuccess: () =>
       Promise.all([

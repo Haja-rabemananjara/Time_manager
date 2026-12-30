@@ -1,3 +1,4 @@
+import type { WorkMode } from "@/features/dashboard/hooks/use-clock";
 import { fetchAll } from "@/features/planning/api";
 import { apiFetch } from "@/lib/api-client";
 
@@ -22,8 +23,9 @@ export async function createCorrection(
   return send(URL, draft);
 }
 
-export const approveCorrection = (id: string) =>
-  send(`${URL}${id}/approve/`, {});
+/** The work mode is only needed for a day nobody clocked. */
+export const approveCorrection = (id: string, workMode?: WorkMode) =>
+  send(`${URL}${id}/approve/`, workMode ? { work_mode: workMode } : {});
 
 export const rejectCorrection = (id: string, comment: string) =>
   send(`${URL}${id}/reject/`, { comment });
