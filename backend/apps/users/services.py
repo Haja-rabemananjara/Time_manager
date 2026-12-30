@@ -106,8 +106,9 @@ def set_user_active(*, user, actor, is_active, deleted=False):
 
 
 # Personal fields whose change is journaled by name only, never by value.
-# Email and phone are deliberately absent: they never reach the journal.
-AUDITED_USER_FIELDS = ("first_name", "last_name", "pole")
+# The e-mail opens the account, so its change must leave a trace. The phone is
+# deliberately absent.
+AUDITED_USER_FIELDS = ("email", "first_name", "last_name", "pole")
 
 # As the web app names them.
 ROLE_LABELS = {

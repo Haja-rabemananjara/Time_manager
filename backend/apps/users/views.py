@@ -88,6 +88,10 @@ class AnyAccept(DefaultContentNegotiation):
     partial_update=extend_schema(
         tags=["Users"],
         summary="Modifier un utilisateur",
+        description=(
+            "L'adresse e-mail, le rôle et l'activation sont réservés aux admins. "
+            "L'adresse sert à se connecter, aussi avec Microsoft."
+        ),
         request=UserUpdateSerializer,
         responses={200: UserSerializer, 400: None, 401: None, 403: None, 404: None},
         examples=[

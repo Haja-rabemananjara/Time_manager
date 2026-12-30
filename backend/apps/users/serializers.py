@@ -59,7 +59,16 @@ class UserCreateSerializer(serializers.ModelSerializer):
 class UserUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "phone", "pole", "role", "is_active"]
+        fields = ["email", "first_name", "last_name", "phone", "pole", "role", "is_active"]
+        # validate_email checks that the address is free, with its own message.
+        extra_kwargs = {"email": {"validators": []}}
+
+    def validate_email(self, value):
+        if value.lower() == self.instance.email.lower():
+            return self.instance.email
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("Un compte existe déjà avec cet email.")
+        return value.lower()
 
     def validate(self, attrs):
         if self.instance.deleted_at is not None:
@@ -69,7 +78,7 @@ class UserUpdateSerializer(serializers.ModelSerializer):
         actor = self.context["request"].user
         reserved = []
         if actor.role != User.Role.ADMIN:
-            reserved += ["role", "is_active"]
+            reserved += ["email", "role", "is_active"]
         if actor.role == User.Role.EMPLOYEE:
             reserved += ["pole"]
         for field in reserved:

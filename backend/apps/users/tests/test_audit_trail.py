@@ -49,7 +49,7 @@ def test_an_unchanged_value_leaves_no_line():
     assert not AuditLog.objects.exists()
 
 
-def test_email_and_phone_never_reach_the_journal():
+def test_the_values_of_email_and_phone_never_reach_the_journal():
     admin, user = AdminFactory(), UserFactory(phone="0601020304")
     old_email = user.email
     update_user(
@@ -60,6 +60,7 @@ def test_email_and_phone_never_reach_the_journal():
         email="someone-else@primebank.test",
     )
     log = lines(user, AuditLog.Action.USER_UPDATED).get()
+    assert log.details == {"fields": ["email", "first_name"]}
     dump = str(log.details) + log.entity_type
     assert not any(word in log.details for word in FORBIDDEN)
     for secret in ("0601020304", "0699887766", "someone-else@primebank.test", old_email):
