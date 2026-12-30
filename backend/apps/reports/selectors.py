@@ -6,6 +6,7 @@ from apps.clocks.selectors import get_daily_hours, period_bounds
 from apps.reports import kpis
 from apps.schedules.models import Schedule, WorkMode
 from apps.users.models import User
+from core.holidays import holiday_name
 
 
 def _period_days(date_from, date_to):
@@ -123,5 +124,6 @@ def team_hours(team, date_from, date_to):
         "date_to": date_to,
         "daily_avg": round(sum(m["daily_avg"] for m in per_member) / count, 2) if count else 0.0,
         "weekly_avg": round(sum(m["weekly_avg"] for m in per_member) / count, 2) if count else 0.0,
+        "holidays": [day for day in _period_days(date_from, date_to) if holiday_name(day)],
         "per_member": per_member,
     }

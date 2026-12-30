@@ -415,6 +415,13 @@ following one writes nothing to the log. The API behind it is
 - One open clock per person: a second clock-in creates nothing and returns the open one (HTTP 200), so a double click or a retry is harmless. A partial unique index in the database enforces it.
 - Night shifts are not part of the company's organisation. If a clock still crosses midnight, reports split its hours by calendar day, while legal checks count them on the day it started.
 
+## Public holidays
+
+The eleven French public holidays are computed for any year in
+`backend/core/holidays.py`. They owe no hours, and a slot planned on one of them
+is not expected in the KPIs. Hours clocked on a public holiday still count. The
+two extra days of Alsace-Moselle are left out, and Whit Monday counts as a day off.
+
 ## Monthly statement of hours
 
 « Mes pointages » offers a PDF of any finished month among the last twelve:

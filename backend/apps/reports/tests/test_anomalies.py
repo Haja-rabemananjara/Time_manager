@@ -55,10 +55,11 @@ def kinds(user, now=None):
         (datetime.date(2026, 11, 4), datetime.date(2026, 11, 3)),
         (datetime.date(2026, 11, 9), datetime.date(2026, 11, 6)),
         (datetime.date(2026, 11, 8), datetime.date(2026, 11, 6)),
+        (datetime.date(2026, 12, 28), datetime.date(2026, 12, 24)),
     ],
-    ids=["a weekday", "a monday", "a sunday"],
+    ids=["a weekday", "a monday", "a sunday", "after christmas"],
 )
-def test_the_previous_workday_skips_the_weekend(today, expected):
+def test_the_previous_workday_skips_weekends_and_holidays(today, expected):
     assert anomalies.previous_workday(today) == expected
 
 

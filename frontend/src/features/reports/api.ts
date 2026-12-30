@@ -40,6 +40,8 @@ export type TeamReport = {
   date_to: string;
   daily_avg: number;
   weekly_avg: number;
+  /** Public holidays of the period: nothing is due on those days. */
+  holidays: string[];
   per_member: MemberStats[];
 };
 

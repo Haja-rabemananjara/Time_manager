@@ -217,6 +217,7 @@ export function ReportsPage() {
         { from, to },
         today,
         data.contracts,
+        data.reports[0]?.holidays,
       ),
       completion: directionCompletion(data, rows, POLE_ORDER),
       presence: sitePresence(data, ids, POLE_ORDER),

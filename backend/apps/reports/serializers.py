@@ -109,6 +109,9 @@ class TeamReportSerializer(serializers.Serializer):
     date_to = serializers.DateField()
     daily_avg = serializers.FloatField(help_text="Moyenne des membres.")
     weekly_avg = serializers.FloatField(help_text="Moyenne des membres.")
+    holidays = serializers.ListField(
+        child=serializers.DateField(), help_text="Jours fériés de la période : rien n'est dû."
+    )
     per_member = MemberStatsSerializer(many=True)
     violations = TeamViolationSerializer(many=True)
 

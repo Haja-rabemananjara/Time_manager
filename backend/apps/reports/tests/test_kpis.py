@@ -120,6 +120,31 @@ def test_leave_and_weekend_are_not_due():
     assert kpis.hours_balance(user, saturday, saturday + datetime.timedelta(days=1)) == 0.0
 
 
+def test_a_public_holiday_is_neither_due_nor_planned():
+    """Christmas 2026 is a Friday, planned by the usual week and not worked."""
+    user = UserFactory()
+    eve, christmas = datetime.date(2026, 12, 24), datetime.date(2026, 12, 25)
+    WorkContract.objects.create(user=user, start_date=eve, weekly_hours=35)
+    plan(user, eve)
+    plan(user, christmas)
+    clock(user, eve, (9, 0), (16, 0))
+    after = datetime.date(2026, 12, 28)
+    data = kpis.period_data([user], eve, christmas, today=after)
+    assert kpis._contract_hours(data, user) == 7.0
+    assert kpis._hours_balance(data, user) == 0.0
+    assert kpis._completeness(data, user) == 100.0
+    assert kpis._planning_compliance(data, user) == 100.0
+
+
+def test_hours_worked_on_a_public_holiday_still_count():
+    user = UserFactory()
+    christmas = datetime.date(2026, 12, 25)
+    WorkContract.objects.create(user=user, start_date=christmas, weekly_hours=35)
+    clock(user, christmas, (9, 0), (12, 0))
+    data = kpis.period_data([user], christmas, christmas, today=datetime.date(2026, 12, 28))
+    assert kpis._hours_balance(data, user) == 3.0
+
+
 def test_today_is_not_judged_on_completeness():
     user = UserFactory()
     plan(user, MONDAY)
