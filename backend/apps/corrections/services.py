@@ -212,7 +212,8 @@ def reject(*, correction_id, reviewer, comment):
 def visible_corrections(user, *, scope="mine", status=None):
     """Requests the user may see.
 
-    mine: their own. team: those of the people they manage (admin: all).
+    mine: their own. team: those they have to decide on. For an admin, the
+    people without a manager. For a manager, their team.
     all: both, used to resolve a single request by id.
     """
     qs = CorrectionRequest.objects.select_related("requester", "reviewer")
@@ -221,7 +222,10 @@ def visible_corrections(user, *, scope="mine", status=None):
     elif scope == "team":
         if user.role == User.Role.MANAGER:
             qs = qs.filter(requester_id__in=team_services.managed_user_ids(user.id))
-        elif user.role != User.Role.ADMIN:
+        elif user.role == User.Role.ADMIN:
+            others = team_services.ids_left_to_managers(user.id)
+            qs = qs.exclude(requester=user).exclude(requester_id__in=others)
+        else:
             raise PermissionDenied()
     elif scope == "all":
         if user.role == User.Role.MANAGER:

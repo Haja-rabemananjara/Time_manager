@@ -346,11 +346,26 @@ class TestVisibility:
         response = client_for(data["manager"]).get(URL, {"scope": "team"})
         assert [row["id"] for row in response.data["results"]] == [str(inside.id)]
 
-    def test_admin_sees_every_request(self, data):
+    def test_admin_lists_only_people_without_a_manager(self, data):
         make_correction(data["employee"], make_clock(data["employee"]))
+        make_correction(data["admin"], make_clock(data["admin"]))
+        alone = make_correction(data["manager"], make_clock(data["manager"]))
+        response = client_for(data["admin"]).get(URL, {"scope": "team"})
+        assert [row["id"] for row in response.data["results"]] == [str(alone.id)]
+
+    def test_admin_who_leads_a_team_lists_its_requests(self, data):
+        Team.objects.filter(name="Support").update(manager=data["admin"])
+        inside = make_correction(data["employee"], make_clock(data["employee"]))
         make_correction(data["outsider"], make_clock(data["outsider"]))
         response = client_for(data["admin"]).get(URL, {"scope": "team"})
-        assert len(response.data["results"]) == 2
+        assert [row["id"] for row in response.data["results"]] == [str(inside.id)]
+
+    def test_a_manager_in_their_own_team_has_no_manager(self, data):
+        team = Team.objects.get(name="Support")
+        TeamMembership.objects.create(team=team, user=data["manager"], joined_at=TODAY)
+        own = make_correction(data["manager"], make_clock(data["manager"]))
+        response = client_for(data["admin"]).get(URL, {"scope": "team"})
+        assert [row["id"] for row in response.data["results"]] == [str(own.id)]
 
     def test_status_filter(self, data):
         correction = make_correction(data["employee"], make_clock(data["employee"]))
