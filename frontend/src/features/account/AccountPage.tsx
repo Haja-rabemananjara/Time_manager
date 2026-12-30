@@ -16,8 +16,8 @@ import {
   userInitials,
   type User,
 } from "@/features/users/types";
-import { formatInstant } from "@/lib/day";
 
+import { ArrivalRow } from "./components/ArrivalRow";
 import { ContractSection } from "./components/ContractSection";
 import { DeleteAccountSection } from "./components/DeleteAccountSection";
 import { useChangePassword } from "./hooks/use-change-password";
@@ -243,16 +243,7 @@ export function AccountPage() {
                   {state.me.pole ? POLE_LABELS[state.me.pole] : "Aucun"}
                 </dd>
               </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Arrivée</dt>
-                <dd className="font-medium">
-                  {formatInstant(state.me.date_joined, {
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                  })}
-                </dd>
-              </div>
+              <ArrivalRow me={state.me} />
             </dl>
           </aside>
 
