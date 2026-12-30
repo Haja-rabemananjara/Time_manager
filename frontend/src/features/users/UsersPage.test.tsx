@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeToken } from "@/test/fake-token";
@@ -259,6 +260,29 @@ describe("UsersPage", () => {
         body: undefined,
       }),
     );
+  });
+
+  it("shows why the server refuses a deactivation", async () => {
+    const message = "C'est le dernier administrateur actif.";
+    const shown = vi.spyOn(toast, "error");
+    mockedFetch.mockImplementation(async (_path, init) =>
+      init?.method === "DELETE"
+        ? new Response(JSON.stringify({ error: { message } }), { status: 400 })
+        : json(page([marie])),
+    );
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Actions pour Marie Dupont" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Désactiver/ }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Désactiver",
+      }),
+    );
+    await waitFor(() => expect(shown).toHaveBeenCalledWith(message));
   });
 
   it("keeps the list on screen while it is read again", async () => {

@@ -40,7 +40,7 @@ import { getCurrentUser } from "@/features/auth/token-storage";
 import { ImportUsersDialog } from "./components/ImportUsersDialog";
 import { SortableHead } from "./components/SortableHead";
 import { UserFormDialog } from "./components/UserFormDialog";
-import { useUserActions } from "./hooks/use-user-actions";
+import { ApiError, useUserActions } from "./hooks/use-user-actions";
 import { useUsers } from "./hooks/use-users";
 import type { UserFormValues } from "./schemas";
 import {
@@ -174,8 +174,12 @@ export function UsersPage() {
         toast.success(`${fullName(toToggle)} a été réactivé.`);
       }
       reload();
-    } catch {
-      toast.error("L'action n'a pas abouti. Réessayez.");
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : "L'action n'a pas abouti. Réessayez.",
+      );
     } finally {
       setToToggle(null);
     }
