@@ -148,7 +148,7 @@ export function UsersPage() {
   async function saveUser(values: UserFormValues) {
     const { password, ...details } = values;
     if (editing) {
-        const changes: Partial<UserFormValues> = { ...details };
+      const changes: Partial<UserFormValues> = { ...details };
       if (!isAdmin) {
         delete changes.email;
         delete changes.role;

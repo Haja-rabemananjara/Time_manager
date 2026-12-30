@@ -132,7 +132,6 @@ describe("UserFormDialog", () => {
       expect(screen.queryByRole("note")).not.toBeInTheDocument();
     });
 
-
     it("says nothing while the role stays the same", () => {
       edit(marie);
       expect(screen.queryByRole("note")).not.toBeInTheDocument();

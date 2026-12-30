@@ -98,7 +98,7 @@ export function UserFormDialog({
 
   const role = useWatch({ control, name: "role" });
 
-    const email = useWatch({ control, name: "email" });
+  const email = useWatch({ control, name: "email" });
   const newEmail =
     user && email.trim().toLowerCase() !== user.email.toLowerCase();
 

@@ -282,7 +282,7 @@ class UpdateTests(UserApiTestCase):
         response = self.client.patch(detail(self.member), body)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["email"], "member@primebank.test")
-        
+
     def test_put_is_not_allowed(self):
         self.client.force_authenticate(self.admin)
         response = self.client.put(detail(self.member), {})
