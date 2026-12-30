@@ -23,6 +23,13 @@ def fast_hasher(settings):
     settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 
+@pytest.fixture(autouse=True)
+def on_that_monday(monkeypatch):
+    """A remote day is asked for today or later: today is MONDAY."""
+    now = datetime.datetime.combine(MONDAY, datetime.time(8), tzinfo=datetime.UTC)
+    monkeypatch.setattr("django.utils.timezone.now", lambda: now)
+
+
 @pytest.fixture
 def team_data():
     manager = ManagerFactory()
@@ -105,6 +112,42 @@ def ask_for(user, day):
         "work_mode": "remote",
     }
     return client_for(user).post(URL, body, format="json")
+
+
+class TestAskedDate:
+    @pytest.mark.parametrize(
+        ("day", "reason"),
+        [
+            (datetime.date(2026, 1, 2), "aujourd'hui ou un jour à venir"),
+            (datetime.date(2026, 1, 10), "week-end"),
+            (datetime.date(2026, 1, 11), "week-end"),
+            (datetime.date(2026, 5, 1), "férié : Fête du Travail"),
+        ],
+    )
+    def test_only_a_coming_working_day_can_be_asked(self, team_data, day, reason):
+        member = team_data["member"]
+
+        response = ask_for(member, day)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert reason in response.data["error"]["message"]
+        assert not Schedule.objects.filter(user=member).exists()
+
+    def test_a_past_office_day_stays_at_the_office(self, team_data):
+        slot = office_day(team_data["member"], team_data["manager"], date=datetime.date(2026, 1, 2))
+
+        response = client_for(team_data["member"]).post(request_url(slot))
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        slot.refresh_from_db()
+        assert slot.work_mode == "office"
+
+    def test_today_is_read_in_paris(self, team_data, monkeypatch):
+        """At 23:30 UTC on Monday it is already Tuesday in Paris."""
+        late = datetime.datetime(2026, 1, 5, 23, 30, tzinfo=datetime.UTC)
+        monkeypatch.setattr("django.utils.timezone.now", lambda: late)
+
+        assert ask_for(team_data["member"], MONDAY).status_code == status.HTTP_400_BAD_REQUEST
 
 
 class TestManagerWeeklyLimit:

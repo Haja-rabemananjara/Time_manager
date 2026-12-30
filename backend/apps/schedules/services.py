@@ -1,4 +1,5 @@
 import datetime
+from zoneinfo import ZoneInfo
 
 from django.db import transaction
 from django.db.models import Q
@@ -12,6 +13,9 @@ from apps.schedules.models import Schedule, ScheduleTemplate, WorkMode
 from apps.system.selectors import remote_max_days_per_week
 from apps.teams.services import managers_of
 from apps.users.models import User
+from core.holidays import holiday_name
+
+BUSINESS_TZ = ZoneInfo("Europe/Paris")
 
 
 class ScheduleOverlapError(Exception):
@@ -67,6 +71,16 @@ def _check_template_overlap(template):
         raise ScheduleOverlapError
 
 
+def _check_remote_date(day):
+    """A remote day is asked for a coming working day, today included."""
+    if day < timezone.localdate(timezone=BUSINESS_TZ):
+        raise RemoteRequestError("Le télétravail se demande pour aujourd'hui ou un jour à venir.")
+    if day.weekday() >= 5:
+        raise RemoteRequestError("Le télétravail ne se demande pas pour un week-end.")
+    if holiday := holiday_name(day):
+        raise RemoteRequestError(f"Ce jour est férié : {holiday}.")
+
+
 def _check_remote_quota(schedule):
     """Without anyone to decide, the rule decides: the on-site days come first.
 
@@ -101,6 +115,7 @@ def _settle_remote_request(schedule):
     one above them, so their remote day is approved at once, as long as the
     on-site days of the week are kept.
     """
+    _check_remote_date(schedule.date)
     managers = list(managers_of(schedule.user_id))
     if not managers:
         _check_remote_quota(schedule)

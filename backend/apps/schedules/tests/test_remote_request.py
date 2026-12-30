@@ -23,6 +23,13 @@ def fast_hasher(settings):
     settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 
+@pytest.fixture(autouse=True)
+def on_that_monday(monkeypatch):
+    """A remote day is asked for today or later: today is MONDAY."""
+    now = datetime.datetime.combine(MONDAY, datetime.time(8), tzinfo=datetime.UTC)
+    monkeypatch.setattr("django.utils.timezone.now", lambda: now)
+
+
 @pytest.fixture
 def team_data():
     manager = ManagerFactory()
@@ -124,7 +131,7 @@ def test_an_employee_still_cannot_create_a_template(team_data):
 
 def test_pending_filter_ignores_the_period(team_data):
     """Le panneau des demandes doit voir une demande lointaine."""
-    far = {"date": (MONDAY + datetime.timedelta(days=90)).isoformat()}
+    far = {"date": (MONDAY + datetime.timedelta(days=84)).isoformat()}
     post(team_data["member"], payload(team_data["member"], **far))
 
     client = APIClient()
