@@ -105,8 +105,11 @@ class AnyAccept(DefaultContentNegotiation):
     destroy=extend_schema(
         tags=["Users"],
         summary="Désactiver un utilisateur (admin)",
-        description="Réservé aux admins. Désactivation logique, le compte n'est pas effacé.",
-        responses={204: None, 401: None, 403: None, 404: None},
+        description=(
+            "Réservé aux admins. Désactivation logique, le compte n'est pas effacé. "
+            "Refusé (400) tant que la personne dirige une équipe."
+        ),
+        responses={204: None, 400: None, 401: None, 403: None, 404: None},
     ),
 )
 class UserViewSet(viewsets.ModelViewSet):
@@ -240,8 +243,11 @@ class UserViewSet(viewsets.ModelViewSet):
         methods=["DELETE"],
         tags=["Users"],
         summary="Supprimer mon compte",
-        description="Suppression logique : le compte est désactivé.",
-        responses={204: None, 401: None},
+        description=(
+            "Suppression logique : le compte est désactivé. "
+            "Refusée (400) tant qu'on dirige une équipe."
+        ),
+        responses={204: None, 400: None, 401: None},
     )
     @action(detail=False, methods=["get", "patch", "delete"])
     def me(self, request):

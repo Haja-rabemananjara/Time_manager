@@ -69,6 +69,15 @@ def _keep_one_admin(user):
         )
 
 
+def _leave_no_team_behind(user):
+    """Refuses a departure that would leave a team without anyone to manage it."""
+    teams = list(user.managed_teams.values_list("name", flat=True))
+    if teams:
+        raise ValidationError(
+            f"Un administrateur doit d'abord nommer un autre manager pour : {', '.join(teams)}."
+        )
+
+    
 @transaction.atomic
 def set_user_active(*, user, actor, is_active, deleted=False):
     """Activates or deactivates an account.
@@ -80,6 +89,8 @@ def set_user_active(*, user, actor, is_active, deleted=False):
         return user
     if user.role == User.Role.ADMIN and not is_active:
         _keep_one_admin(user)
+    if not is_active:
+        _leave_no_team_behind(user)
     user.is_active = is_active
     if is_active:
         user.deactivated_at = None
