@@ -250,6 +250,7 @@ def world():
 
     employee, target, outsider = UserFactory(), UserFactory(), UserFactory()
     manager, other, admin = ManagerFactory(), ManagerFactory(), AdminFactory()
+    AdminFactory()  # A second one: the last admin cannot delete their account.
     team = Team.objects.create(name="Support", manager=manager)
     empty_team = Team.objects.create(name="Empty", manager=manager)
     Team.objects.create(name="Finance", manager=other)

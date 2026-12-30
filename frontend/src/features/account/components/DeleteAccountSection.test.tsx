@@ -65,7 +65,7 @@ describe("DeleteAccountSection", () => {
     );
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
   });
-  
+
   it("forgets the typed e-mail on cancel", async () => {
     await openDialog();
     await userEvent.click(screen.getByRole("button", { name: "Annuler" }));

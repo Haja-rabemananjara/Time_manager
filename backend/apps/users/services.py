@@ -57,7 +57,6 @@ def _erase_wallpaper_image(user):
     preferences.save(update_fields=["wallpaper_image", "wallpaper", "updated_at"])
 
 
-@transaction.atomic
 def _keep_one_admin(user):
     """Refuses to lose the last active admin: nobody could manage accounts any more.
 
@@ -68,6 +67,9 @@ def _keep_one_admin(user):
         raise ValidationError(
             "C'est le dernier administrateur actif : nommez-en un autre avant cette action."
         )
+
+
+@transaction.atomic
 def set_user_active(*, user, actor, is_active, deleted=False):
     """Activates or deactivates an account.
 
