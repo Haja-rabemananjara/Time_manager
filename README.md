@@ -462,9 +462,10 @@ An employee can ask to correct one of their clocks, or to add a forgotten
 arrival, with a reason (up to 30 days back, never in the future). A manager of
 the team, or an admin, approves or rejects it; nobody decides their own
 request, so a manager's request goes to an admin. Approving never edits the
-original clock: it creates a new one linked through `replaces` and marks the
-original `superseded`, in one transaction, so hours are counted once. Only one
-request can be pending per clock. For a forgotten arrival, the approver gives
+In the web app, « Mes pointages » offers three requests: "Déclarer mon départ"
+on a clock marked incomplete, "Corriger" on a finished clock, and "Ajouter un
+pointage oublié" for a day nobody clocked. The person gives the times and a
+reason; the request goes to their managers, who see it on the manager page under
 the work mode. The API is `/api/v1/corrections/` (`scope=mine|team`, `approve`,
 `reject`), documented in Swagger. Every decision is recorded in the audit log.
 
