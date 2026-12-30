@@ -91,6 +91,7 @@ MATRIX = [
     ("GET", "users/{target}/", None, 401, 404, 404, 200, 200),
     ("PATCH", "users/{target}/", {"phone": "0601020304"}, 401, 404, 404, 200, 200),
     ("PATCH", "users/{target}/", {"role": "manager"}, 401, 404, 404, 400, 200),
+    ("PATCH", "users/{target}/", {"email": "new@primebank.test"}, 401, 404, 404, 400, 200),
     ("PATCH", "users/{target}/", {"is_active": False}, 401, 404, 404, 400, 200),
     ("DELETE", "users/{target}/", None, 401, 403, 403, 403, 204),
     ("POST", "users/import/", None, 401, 403, 403, 403, 400),
