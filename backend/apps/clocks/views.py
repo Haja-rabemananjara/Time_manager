@@ -21,6 +21,7 @@ from .selectors import (
     presence,
 )
 from .serializers import (
+    ClockedInSerializer,
     ClockInSerializer,
     ClockRangeQuerySerializer,
     ClockSerializer,
@@ -43,10 +44,11 @@ class ClockInView(ClockRateLimitMixin, APIView):
         description=(
             "Ouvre un pointage pour l'utilisateur connecté. "
             "Idempotent : si un pointage est déjà ouvert, il est renvoyé tel quel "
-            "avec un statut 200 au lieu de 201."
+            "avec un statut 200 au lieu de 201. Pointer un jour de congé est permis : "
+            "les heures comptent, et day_off vaut vrai pour prévenir la personne."
         ),
         request=ClockInSerializer,
-        responses={201: ClockSerializer, 200: ClockSerializer, 400: None, 401: None},
+        responses={201: ClockedInSerializer, 200: ClockedInSerializer, 400: None, 401: None},
         examples=[
             OpenApiExample(
                 "Arrivée au bureau",
@@ -62,7 +64,7 @@ class ClockInView(ClockRateLimitMixin, APIView):
 
         clock, created = clock_in(user=request.user, work_mode=data["work_mode"])
         http_status = status.HTTP_201_CREATED if created else status.HTTP_200_OK
-        return Response(ClockSerializer(clock).data, status=http_status)
+        return Response(ClockedInSerializer(clock).data, status=http_status)
 
 
 @clock_ratelimit

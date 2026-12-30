@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.clocks.models import Clock
+from apps.clocks.selectors import is_off_today
 from apps.schedules.models import WorkMode
 
 PRESENCE_STATUSES = ["office", "remote", "absent", "forgotten", "missing", "idle"]
@@ -41,6 +42,21 @@ class ClockSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class ClockedInSerializer(ClockSerializer):
+    """The clock just opened, and whether the day was meant to be off."""
+
+    day_off = serializers.SerializerMethodField(
+        help_text="Vrai si un congé ou une absence est enregistré aujourd'hui."
+    )
+
+    class Meta(ClockSerializer.Meta):
+        fields = [*ClockSerializer.Meta.fields, "day_off"]
+        read_only_fields = fields
+
+    def get_day_off(self, clock) -> bool:
+        return is_off_today(clock.user)
+
+    
 class ClockRangeQuerySerializer(serializers.Serializer):
     """Validates the ?from=&to= query params for /me and /me/summary."""
 
