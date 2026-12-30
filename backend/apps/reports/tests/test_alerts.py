@@ -121,6 +121,31 @@ class TestContract:
         )
         assert alerts.build([user], MONDAY, SUNDAY) == []
 
+    @pytest.mark.parametrize(
+        ("days", "limit"), [(1, 2.0), (7, 2.0), (14, 4.0), (28, 8.0), (91, 26.0)]
+    )
+    def test_the_allowed_gap_grows_with_the_period(self, days, limit):
+        end = MONDAY + datetime.timedelta(days=days - 1)
+        long_after = datetime.date(2028, 1, 3)
+        assert alerts.gap_limit(MONDAY, end, long_after) == limit
+
+    def test_the_coming_days_do_not_raise_the_allowed_gap(self):
+        in_two_weeks = MONDAY + datetime.timedelta(days=14)
+        assert alerts.gap_limit(MONDAY, datetime.date(2026, 12, 31), in_two_weeks) == 4.0
+
+    def test_the_same_gap_is_an_alert_over_a_week_not_over_a_month(self):
+        """Three hours too many in the first week, then three normal weeks."""
+        user = UserFactory()
+        contract(user)
+        for week in range(4):
+            for offset in range(5):
+                day = MONDAY + datetime.timedelta(days=7 * week + offset)
+                if day != datetime.date(2026, 11, 11):  # A public holiday: nothing is due.
+                    work(user, day, 9, 19 if day == MONDAY else 16)
+        month_end = MONDAY + datetime.timedelta(days=27)
+        assert kinds(alerts.build([user], MONDAY, SUNDAY)) == [alerts.Kind.OVER_CONTRACT]
+        assert alerts.build([user], MONDAY, month_end) == []
+        
     def test_a_gap_under_two_hours_raises_nothing(self):
         user = UserFactory()
         contract(user)
