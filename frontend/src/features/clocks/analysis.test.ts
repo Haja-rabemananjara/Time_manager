@@ -99,6 +99,17 @@ describe("clockRows", () => {
     expect(rows[1].clockIn).toBe("2026-11-02T09:00:00+01:00");
   });
 
+  it("offers to correct a finished clock for 30 days", () => {
+    const at = (day: string) =>
+      clockRows([clock()], new Date(`${day}T12:00:00Z`))[0].correctable;
+    expect(at("2026-12-01")).toBe(true);
+    expect(at("2026-12-03")).toBe(false);
+    const running = clock({ clock_out: null });
+    expect(
+      clockRows([running], new Date(running.clock_in))[0].correctable,
+    ).toBe(false);
+  });
+  
   it("hides a replaced clock", () => {
     expect(clockRows([clock({ status: "superseded" })])).toEqual([]);
   });

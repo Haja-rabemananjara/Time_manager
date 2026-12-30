@@ -17,14 +17,14 @@ type Props = {
   rows: ClockRow[];
   /** Clocks with a correction request waiting for the manager. */
   pending?: Set<string>;
-  onDeclare?: (row: ClockRow) => void;
+  onCorrect?: (row: ClockRow) => void;
 };
 
 /** Every clock of the period, newest first. */
 export function ClockHistoryTable({
   rows,
   pending = new Set(),
-  onDeclare,
+  onCorrect,
 }: Props) {
   if (rows.length === 0) {
     return (
@@ -43,6 +43,11 @@ export function ClockHistoryTable({
           <TableHead className="text-right">Durée</TableHead>
           <TableHead className="hidden sm:table-cell">Mode</TableHead>
           <TableHead className="hidden sm:table-cell">Statut</TableHead>
+          {onCorrect && (
+            <TableHead>
+              <span className="sr-only">Correction</span>
+            </TableHead>
+          )}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -57,12 +62,12 @@ export function ClockHistoryTable({
                 <span className="text-xs text-muted-foreground">
                   Demande envoyée
                 </span>
-              ) : onDeclare ? (
+              ) : onCorrect ? (
                 <Button
                   variant="outline"
                   size="sm"
                   aria-label={`Déclarer mon départ du ${row.day}`}
-                  onClick={() => onDeclare(row)}
+                  onClick={() => onCorrect(row)}
                 >
                   <PencilLineIcon aria-hidden />
                   Déclarer mon départ
@@ -76,6 +81,26 @@ export function ClockHistoryTable({
             </TableCell>
             <TableCell className="hidden sm:table-cell">{row.mode}</TableCell>
             <TableCell className="hidden sm:table-cell">{row.status}</TableCell>
+            {onCorrect && (
+              <TableCell className="text-right">
+                {row.correctable &&
+                  (pending.has(row.id) ? (
+                    <span className="text-xs text-muted-foreground">
+                      Demande envoyée
+                    </span>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Corriger le pointage du ${row.day}, ${row.arrival}`}
+                      onClick={() => onCorrect(row)}
+                    >
+                      <PencilLineIcon aria-hidden />
+                      <span className="hidden sm:inline">Corriger</span>
+                    </Button>
+                  ))}
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>

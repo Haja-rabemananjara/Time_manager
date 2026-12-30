@@ -193,4 +193,31 @@ describe("MyClocksPage, a forgotten departure", () => {
     renderPage();
     expect(await screen.findByText("Demande envoyée")).toBeInTheDocument();
   });
+
+  it("opens the form to add a day nobody clocked, and closes it", async () => {
+    serve();
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Ajouter un pointage oublié" }),
+    );
+    expect(await screen.findByLabelText("Jour")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("lists the added days still waiting", async () => {
+    corrections = [
+      {
+        id: "r2",
+        original_clock: null,
+        proposed_clock_in: "2026-12-15T08:00:00Z",
+        proposed_clock_out: "2026-12-15T16:00:00Z",
+      },
+    ];
+    serve();
+    renderPage();
+    expect(
+      await screen.findByText(/Ajout en attente de validation/),
+    ).toHaveTextContent("mardi 15 décembre, 09:00 – 17:00");
+  });
 });
