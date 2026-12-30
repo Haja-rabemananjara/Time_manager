@@ -84,7 +84,7 @@ describe("UserFormDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  describe("when the role changes", () => {
+  describe("when an account is edited", () => {
     const marie: User = {
       id: "u1",
       email: "marie@primebank.fr",
@@ -98,13 +98,13 @@ describe("UserFormDialog", () => {
       date_joined: "2026-01-05",
     };
 
-    function edit(user: User) {
+    function edit(user: User, actorRole: "admin" | "manager" = "admin") {
       render(
         <UserFormDialog
           open
           onOpenChange={vi.fn()}
           user={user}
-          actorRole="admin"
+          actorRole={actorRole}
           onSubmit={vi.fn()}
           isPending={false}
         />,
@@ -115,6 +115,23 @@ describe("UserFormDialog", () => {
       await userEvent.click(screen.getByLabelText("Rôle"));
       await userEvent.click(await screen.findByRole("option", { name: label }));
     }
+
+    it("lets only an admin change the e-mail", () => {
+      edit(marie, "manager");
+      expect(screen.getByLabelText("Adresse e-mail")).toBeDisabled();
+    });
+
+    it("warns that the new e-mail opens the account", async () => {
+      edit(marie);
+      const email = screen.getByLabelText("Adresse e-mail");
+      await userEvent.type(email, "x");
+      expect(screen.getByRole("note")).toHaveTextContent(
+        "Marie se connectera avec cette adresse",
+      );
+      await userEvent.type(email, "{Backspace}");
+      expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    });
+
 
     it("says nothing while the role stays the same", () => {
       edit(marie);

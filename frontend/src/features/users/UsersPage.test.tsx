@@ -314,7 +314,7 @@ describe("UsersPage", () => {
     expect(screen.queryByLabelText("Chargement")).not.toBeInTheDocument();
   });
 
-  it("edits a user without changing the e-mail", async () => {
+  it("edits a user, e-mail included", async () => {
     mockedFetch.mockImplementation(async (_path, init) =>
       init?.method === "PATCH"
         ? json({ ...marie, phone: "0601020304" })
@@ -329,7 +329,9 @@ describe("UsersPage", () => {
       await screen.findByRole("menuitem", { name: /Modifier/ }),
     );
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByLabelText("Adresse e-mail")).toBeDisabled();
+    const email = within(dialog).getByLabelText("Adresse e-mail");
+    await userEvent.clear(email);
+    await userEvent.type(email, "marie.martin@primebank.fr");
     expect(
       within(dialog).queryByLabelText(/Mot de passe initial/),
     ).not.toBeInTheDocument();
@@ -350,8 +352,32 @@ describe("UsersPage", () => {
       mockedFetch.mock.calls.find(([, init]) => init?.method === "PATCH")![1]!
         .body as string,
     );
-    expect(body).not.toHaveProperty("email");
+    expect(body).toMatchObject({ email: "marie.martin@primebank.fr" });
     expect(body).not.toHaveProperty("password");
+  });
+
+  it("sends neither the e-mail nor the role for a manager", async () => {
+    sessionStorage.setItem("tm.access", fakeToken("manager"));
+    mockedFetch.mockImplementation(async (_path, init) =>
+      init?.method === "PATCH" ? json(marie) : json(page([marie])),
+    );
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Actions pour Marie Dupont" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Modifier/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Enregistrer/ }),
+    );
+    const sent = () =>
+      mockedFetch.mock.calls.find(([, init]) => init?.method === "PATCH");
+    await waitFor(() => expect(sent()).toBeDefined());
+    const body = JSON.parse(String(sent()![1]!.body));
+    expect(body).toMatchObject({ first_name: "Marie" });
+    expect(body).not.toHaveProperty("email");
+    expect(body).not.toHaveProperty("role");
   });
 
   it("asks the API to sort when a column header is clicked", async () => {
