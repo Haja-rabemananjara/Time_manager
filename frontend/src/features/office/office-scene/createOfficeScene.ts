@@ -86,19 +86,19 @@ type CameraView = { position: THREE.Vector3; target: THREE.Vector3 };
 
 /** Camera views. Copied before use, never mutated. */
 const PRESET_VIEWS: Record<Exclude<CameraPreset, "top">, CameraView> = {
-  // Framed on the single head office (24 wide, three floors, 21 high). Low
+  // Framed on the single head office (32 wide, five floors, 37.5 high). Low
   // enough to see the back row of each floor under the floor above.
   overview: {
-    position: new THREE.Vector3(0, 24, 50),
-    target: new THREE.Vector3(0, 10.4, 0),
+    position: new THREE.Vector3(0, 36, 72),
+    target: new THREE.Vector3(0, 18, 0),
   },
   isometric: {
-    position: new THREE.Vector3(38, 28, 46),
-    target: new THREE.Vector3(0, 9.5, 0),
+    position: new THREE.Vector3(55, 43, 67),
+    target: new THREE.Vector3(0, 16.5, 0),
   },
   front: {
-    position: new THREE.Vector3(0, 15, 57),
-    target: new THREE.Vector3(0, 11, 0),
+    position: new THREE.Vector3(0, 24.5, 80),
+    target: new THREE.Vector3(0, 18.5, 0),
   },
 };
 
@@ -171,7 +171,7 @@ export function createOfficeScene(
   // Rotation and zoom only: the office can never slide out of the frame.
   controls.enablePan = false;
   controls.minDistance = 10;
-  controls.maxDistance = 100;
+  controls.maxDistance = 130;
   controls.maxPolarAngle = Math.PI / 2.05;
   controls.rotateSpeed = 0.7;
   controls.zoomSpeed = 0.9;
@@ -512,7 +512,11 @@ export function createOfficeScene(
     if (!spec) return;
     const height = spec.floors * FLOOR_HEIGHT;
     const target = new THREE.Vector3(spec.x, height * 0.49, 0);
-    const position = new THREE.Vector3(spec.x, height, 47);
+    const position = new THREE.Vector3(
+      spec.x,
+      height,
+      Math.max(47, height * 1.7),
+    );
     focusOn(null);
     flyTo(position, target, 900);
   };
@@ -531,8 +535,12 @@ export function createOfficeScene(
       zone &&
       planFloor(zone, spec.width).areas.find((item) => item.team === team);
     const x = spec.x + (area?.centre ?? 0);
-    // Wide enough for the area, without getting so close that the context is lost.
-    const distance = Math.max(20, (area?.width ?? spec.width) * 1.25);
+    // Wide enough for the area, without getting so close that the context is
+    // lost, and under CLOSE_VIEW_DISTANCE so the names stay readable.
+    const distance = Math.min(
+      36,
+      Math.max(20, (area?.width ?? spec.width) * 1.25),
+    );
     const floorY = floor * FLOOR_HEIGHT;
     focusOn(floor);
     flyTo(

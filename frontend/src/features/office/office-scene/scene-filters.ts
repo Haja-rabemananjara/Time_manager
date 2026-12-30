@@ -176,11 +176,11 @@ export function headcounts(occupants: Occupant[]): Record<TeamKey, Headcount> {
   return counts;
 }
 
-/** "4 sur 6 postes occupés", or `emptyText` for a team with nobody. */
+/** "4 au bureau sur 6 personnes", or `emptyText` for a team with nobody. */
 export function headcountText(count: Headcount, emptyText: string): string {
   if (count.total === 0) return emptyText;
-  const plural = count.total > 1 ? "s" : "";
+  const people = `personne${count.total > 1 ? "s" : ""}`;
   if (count.unknown === count.total)
-    return `${count.total} poste${plural}, présence inconnue`;
-  return `${count.present} sur ${count.total} poste${plural} occupé${plural}`;
+    return `${count.total} ${people}, présence inconnue`;
+  return `${count.present} au bureau sur ${count.total} ${people}`;
 }

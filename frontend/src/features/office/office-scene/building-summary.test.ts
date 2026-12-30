@@ -33,13 +33,15 @@ describe("summarizeBuilding", () => {
     expect(summarizeBuilding(99, [])).toBeNull();
   });
 
-  it("describes the head office: three floors, one department each, no common area", () => {
+  it("describes the head office: one floor per pole, no common area", () => {
     const summary = summarizeBuilding(0, []);
 
     expect(summary?.floors.map((floor) => floor.label)).toEqual(
       DEPARTMENTS.map((d) => d.label),
     );
-    expect(summary?.floors.map((floor) => floor.floor)).toEqual([1, 2, 3]);
+    expect(summary?.floors.map((floor) => floor.floor)).toEqual(
+      DEPARTMENTS.map((_, index) => index + 1),
+    );
     expect(summary?.floors.some((floor) => floor.isCommon)).toBe(false);
   });
 

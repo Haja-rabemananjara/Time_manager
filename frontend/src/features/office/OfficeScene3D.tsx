@@ -54,6 +54,9 @@ type OfficeScene3DProps = {
 
 const NO_DESKS: Desk[] = [];
 
+export const WEBGL_MISSING =
+  "La vue 3D n'est pas disponible sur ce navigateur (WebGL désactivé). La liste de présence donne les mêmes informations.";
+
 /**
  * 3D office view: the head office on its street, one area per team on its
  * floor, one workstation per desk. Everybody sits at their desk, faded when
@@ -111,11 +114,21 @@ export function OfficeScene3D({
     const container = containerRef.current;
     if (!container) return;
 
-    const scene = createOfficeScene(container, {
-      onBuildingSelect: (index) => onSelectRef.current?.(index),
-      onPersonSelect: (personId) => onSelectPersonRef.current?.(personId),
-      onPersonHover: setHover,
-    });
+    let scene: OfficeScene;
+    try {
+      scene = createOfficeScene(container, {
+        onBuildingSelect: (index) => onSelectRef.current?.(index),
+        onPersonSelect: (personId) => onSelectPersonRef.current?.(personId),
+        onPersonHover: setHover,
+      });
+    } catch {
+      const message = document.createElement("p");
+      message.className =
+        "flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground";
+      message.textContent = WEBGL_MISSING;
+      container.replaceChildren(message);
+      return () => container.replaceChildren();
+    }
     sceneRef.current = scene;
 
     const resize = () => {
