@@ -46,7 +46,7 @@ def _validate_proposal(clock_in, clock_out) -> None:
         raise ValidationError("Un pointage ne peut pas être dans le futur.")
     if clock_in < now - timedelta(days=MAX_BACKDATE_DAYS):
         raise ValidationError(f"Une correction remonte au plus à {MAX_BACKDATE_DAYS} jours.")
-        _assert_believable_length(clock_in, clock_out)
+    _assert_believable_length(clock_in, clock_out)
 
 
 def _lock(correction_id) -> CorrectionRequest:

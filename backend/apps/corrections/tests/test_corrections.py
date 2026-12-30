@@ -16,8 +16,8 @@ from apps.clocks.models import Clock
 from apps.corrections import services
 from apps.corrections.models import CorrectionRequest
 from apps.notifications.models import Notification
-from apps.system.models import SystemSettings
 from apps.schedules.models import WorkMode
+from apps.system.models import SystemSettings
 from apps.teams.models import Team, TeamMembership
 from apps.users.tests.factories import AdminFactory, ManagerFactory, UserFactory
 
