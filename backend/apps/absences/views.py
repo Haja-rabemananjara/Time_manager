@@ -157,7 +157,8 @@ class AbsenceViewSet(viewsets.ModelViewSet):
         summary="Demander un congé",
         description=(
             "Pour soi-même, à partir d'aujourd'hui. Prévient ses managers, ou les admins "
-            "s'il n'y en a pas. 409 si une absence ou une demande existe sur ces dates."
+            "s'il n'y en a pas. 409 si une absence ou une demande existe sur ces dates. "
+            "Congés payés et RTT : 24 jours ouvrables au plus ; autres motifs : un an."
         ),
         request=LeaveRequestCreateSerializer,
         responses={201: LeaveRequestSerializer, 400: None, 409: None},
