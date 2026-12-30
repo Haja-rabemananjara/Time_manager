@@ -492,6 +492,8 @@ manager notifies the admins, who find the request on their home page. Accepting
 records the absence and closes the request in one transaction, so a pending
 request never counts in the KPIs. A refusal always carries a comment, and
 nobody decides on their own request. A sick leave is declared, not requested.
+Paid leave and RTT are limited to 24 working days (Saturdays included) per
+request, the other types to one year.
 The API is `/api/v1/leave-requests/` (`scope=mine|team`, `approve`, `reject`).
 
 ## Signed-in devices
