@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
@@ -164,6 +165,23 @@ describe("AccountPage", () => {
     expect(
       await screen.findByText("Mot de passe actuel incorrect."),
     ).toBeInTheDocument();
+  });
+
+  it("says that the other devices are signed out with the new password", async () => {
+    const shown = vi.spyOn(toast, "success");
+    routeFetch(json(me), new Response(null, { status: 204 }));
+    renderPage();
+    await fillPasswordForm(
+      "ancien",
+      "un-nouveau-mot-de-passe",
+      "un-nouveau-mot-de-passe",
+    );
+    await waitFor(() =>
+      expect(shown).toHaveBeenCalledWith(
+        "Votre mot de passe a été modifié. Vos autres appareils sont déconnectés.",
+      ),
+    );
+    expect(screen.getByLabelText("Mot de passe actuel")).toHaveValue("");
   });
 
   it("deletes the account only after the e-mail is typed", async () => {
