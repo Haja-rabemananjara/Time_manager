@@ -5,13 +5,10 @@ the server needs it to compute the expected code. Recovery codes are random
 and long, so a plain SHA-256 is enough to keep them unreadable.
 """
 
-import base64
 import hashlib
 import secrets
 
 import pyotp
-from cryptography.fernet import Fernet
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.db import transaction
@@ -20,6 +17,7 @@ from rest_framework.exceptions import AuthenticationFailed, ValidationError
 
 from apps.audit.services import record
 from apps.notifications.services import notify
+from core.crypto import decrypt, encrypt
 
 from .models import RecoveryCode, TotpDevice
 
@@ -37,23 +35,6 @@ INVALID_CODE = "Code invalide ou expiré."
 class LoginTokenInvalid(AuthenticationFailed):
     default_detail = "Étape de connexion expirée. Reconnectez-vous."
     default_code = "mfa_token_invalid"
-
-
-def _fernet() -> Fernet:
-    """The configured key, or one derived from SECRET_KEY outside production."""
-    key = settings.MFA_ENCRYPTION_KEY
-    if not key:
-        digest = hashlib.sha256(settings.SECRET_KEY.encode()).digest()
-        key = base64.urlsafe_b64encode(digest).decode()
-    return Fernet(key)
-
-
-def _encrypt(secret: str) -> str:
-    return _fernet().encrypt(secret.encode()).decode()
-
-
-def _decrypt(token: str) -> str:
-    return _fernet().decrypt(token.encode()).decode()
 
 
 def _hash(code: str) -> str:
@@ -90,7 +71,7 @@ def start_setup(user) -> str:
     secret = pyotp.random_base32()
     TotpDevice.objects.update_or_create(
         user=user,
-        defaults={"encrypted_secret": _encrypt(secret), "last_used_step": None},
+        defaults={"encrypted_secret": encrypt(secret), "last_used_step": None},
     )
     return pyotp.TOTP(secret).provisioning_uri(name=user.email, issuer_name=ISSUER)
 
@@ -99,7 +80,7 @@ def _accept_totp(device: TotpDevice, code: str) -> bool:
     """Checks a 6-digit code once: a step already used is refused (no replay)."""
     if not (len(code) == 6 and code.isdigit()):
         return False
-    totp = pyotp.TOTP(_decrypt(device.encrypted_secret))
+    totp = pyotp.TOTP(decrypt(device.encrypted_secret))
     current = int(timezone.now().timestamp()) // STEP_SECONDS
     for step in range(current - DRIFT_STEPS, current + DRIFT_STEPS + 1):
         if device.last_used_step is not None and step <= device.last_used_step:

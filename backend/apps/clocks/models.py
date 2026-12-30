@@ -11,7 +11,7 @@ class Kiosk(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=100)
     location = models.CharField(max_length=150)
-    totp_secret = models.CharField(max_length=64)
+    totp_secret = models.CharField(max_length=255)
     device_key_hash = models.CharField(max_length=128)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -47,6 +47,13 @@ class Clock(models.Model):
         blank=True,
         related_name="clocks",
     )
+    clock_out_kiosk = models.ForeignKey(
+        Kiosk,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="clock_outs",
+    )
     replaces = models.OneToOneField(
         "self",
         on_delete=models.PROTECT,
@@ -60,6 +67,9 @@ class Clock(models.Model):
     work_mode = models.CharField(max_length=10, choices=WorkMode.choices)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
     source = models.CharField(max_length=10, choices=Source.choices, default=Source.MANUAL)
+    clock_out_source = models.CharField(
+        max_length=10, choices=Source.choices, null=True, blank=True
+    )
     client_ip = models.GenericIPAddressField(null=True, blank=True)
     justification = models.TextField(blank=True, default="")
     needs_review = models.BooleanField(default=False)
@@ -83,6 +93,11 @@ class Clock(models.Model):
             models.CheckConstraint(
                 condition=~models.Q(source="qr") | models.Q(kiosk__isnull=False),
                 name="clock_qr_requires_kiosk",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(clock_out_source="qr")
+                | models.Q(clock_out_kiosk__isnull=False),
+                name="clock_out_qr_requires_kiosk",
             ),
         ]
 

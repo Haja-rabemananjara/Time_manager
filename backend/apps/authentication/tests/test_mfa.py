@@ -5,7 +5,7 @@ from unittest import mock
 
 import pyotp
 from django.core import mail, signing
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -15,6 +15,7 @@ from apps.authentication import mfa
 from apps.authentication.models import RecoveryCode, Session, TotpDevice
 from apps.notifications.models import Notification
 from apps.users.tests.factories import UserFactory
+from core import crypto
 
 PASSWORD = "TestPass123!"
 NOW = datetime(2026, 12, 30, 12, 0, 10, tzinfo=UTC)
@@ -31,7 +32,7 @@ class FrozenClock:
 
 
 def secret_of(user) -> str:
-    return mfa._decrypt(TotpDevice.objects.get(user=user).encrypted_secret)
+    return crypto.decrypt(TotpDevice.objects.get(user=user).encrypted_secret)
 
 
 def code_of(user, shift: int = 0) -> str:
@@ -54,11 +55,7 @@ class SecretStorageTests(FrozenClock, TestCase):
         secret = pyotp.parse_uri(uri).secret
         stored = TotpDevice.objects.get(user=user).encrypted_secret
         self.assertNotIn(secret, stored)
-        self.assertEqual(mfa._decrypt(stored), secret)
-
-    @override_settings(MFA_ENCRYPTION_KEY="")
-    def test_without_a_key_one_is_derived_from_the_secret_key(self):
-        self.assertEqual(mfa._decrypt(mfa._encrypt("abc")), "abc")
+        self.assertEqual(crypto.decrypt(stored), secret)
 
     def test_the_address_names_the_app_and_the_user(self):
         user = UserFactory(email="haja@primebank.com")

@@ -1,4 +1,4 @@
-import { PencilLineIcon } from "lucide-react";
+import { MapPinIcon, PencilLineIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -79,7 +79,17 @@ export function ClockHistoryTable({
             <TableCell className="text-right tabular-nums">
               {row.minutes === null ? "–" : formatMinutes(row.minutes)}
             </TableCell>
-            <TableCell className="hidden sm:table-cell">{row.mode}</TableCell>
+            <TableCell className="hidden sm:table-cell">
+              <span className="inline-flex items-center gap-1">
+                {row.mode}
+                {row.kiosk && (
+                  <>
+                    <MapPinIcon aria-hidden className="size-3.5 text-primary" />
+                    <span className="sr-only">, pointé à une borne</span>
+                  </>
+                )}
+              </span>
+            </TableCell>
             <TableCell className="hidden sm:table-cell">{row.status}</TableCell>
             {onCorrect && (
               <TableCell className="text-right">
