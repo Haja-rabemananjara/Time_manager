@@ -124,7 +124,7 @@ def test_an_employee_still_cannot_create_a_template(team_data):
 
 def test_pending_filter_ignores_the_period(team_data):
     """Le panneau des demandes doit voir une demande lointaine."""
-    far = {"date": (MONDAY + datetime.timedelta(days=90)).isoformat()}
+    far = {"date": (MONDAY + datetime.timedelta(days=84)).isoformat()}
     post(team_data["member"], payload(team_data["member"], **far))
 
     client = APIClient()
