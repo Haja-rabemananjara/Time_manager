@@ -133,6 +133,9 @@ cp .env.example .env
 docker compose up --build
 ```
 
+This stack uses the production settings: set `MFA_ENCRYPTION_KEY` in `.env`
+first (see [Two-step sign-in](#two-step-sign-in)), or the backend does not start.
+
 | Service              | URL                       |
 | -------------------- | ------------------------- |
 | Frontend             | <http://localhost>          |
@@ -188,10 +191,12 @@ cp .env.prod.example .env.prod
 docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
 ```
 
-`.env.prod` is never committed. Generate a fresh secret key for it:
+`.env.prod` is never committed. Generate a fresh secret key and a key for the
+two-step sign-in for it:
 
 ```bash
-python -c "import secrets; print(secrets.token_urlsafe(64))"
+python -c "import secrets; print(secrets.token_urlsafe(64))"                       # DJANGO_SECRET_KEY
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"  # MFA_ENCRYPTION_KEY
 ```
 
 What differs from the local stack:
@@ -231,7 +236,8 @@ Images are built on a PC and sent over SSH: nothing is built on the server.
 - An Elastic IP on the instance, and a DNS `A` record pointing to it.
 - `.env.prod` from `.env.prod.example`: new secrets, `SITE_ADDRESS` and
   `DJANGO_ALLOWED_HOSTS` = the host name, `FRONTEND_URL` = `https://` + the host
-  name, `AZURE_CLIENT_ID` / `AZURE_TENANT_ID`, `ASSISTANT_API_KEY` (Groq, `gsk_`).
+  name, `AZURE_CLIENT_ID` / `AZURE_TENANT_ID`, `ASSISTANT_API_KEY` (Groq, `gsk_`),
+  `MFA_ENCRYPTION_KEY` (its own key, saved with the other secrets).
   Never `DEMO_PASSWORD`.
 - Microsoft Entra ID, *Authentication*: add `https://<host>/redirect.html` as a
   single-page application address. Every new address of the site needs it.
@@ -497,6 +503,34 @@ its next request, without waiting for the access token to expire. Logging out
 closes the session too. A session unused for 7 days is deleted at the next
 login. API: `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/<id>`,
 `DELETE /api/v1/auth/sessions/others`.
+
+## Two-step sign-in
+
+Optional, for the password login only: the Microsoft login keeps the rules of
+Entra ID. In Paramètres > « Double authentification » a person scans a QR code
+with an authenticator app (Microsoft Authenticator, Google Authenticator), or
+types its key, then confirms with a first code and gets 8 single-use recovery
+codes, shown once.
+
+```
+email + password -> MFA off: tokens
+                 -> MFA on:  { mfa_required, mfa_token } (5 min)
+mfa_token + code -> tokens   (POST /api/v1/auth/mfa/verify)
+```
+
+- The secret is encrypted with `MFA_ENCRYPTION_KEY` (Fernet); recovery codes are
+  hashed. Losing the key disables every two-step sign-in: keep a copy. Empty in
+  development, a key derived from `DJANGO_SECRET_KEY` is used; production refuses
+  to start without one.
+- A code is accepted once (no replay), 5 attempts per 10 minutes.
+- Turning it off asks for the password and a code. Activation, deactivation and
+  each recovery code used are audited and sent by e-mail, whatever the
+  notification settings.
+- Known limits: no "remember this device"; an account without a password
+  (Microsoft only) cannot turn it off by itself.
+
+API: `GET /api/v1/auth/mfa`, `POST /api/v1/auth/mfa/setup`, `.../confirm`,
+`.../verify`, `.../recovery-codes`, `.../disable`.
 
 ## Idle logout
 
