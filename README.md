@@ -226,7 +226,8 @@ timemanager.hajalab.fr (DNS A record, OVH)
 
 The machine runs `docker-compose.prod.yml` plus `docker-compose.azure.yml`,
 which adds Caddy (the name is historical, nothing in it is specific to Azure).
-Images are built on a PC and sent over SSH: nothing is built on the server.
+Images are built by GitHub Actions on the personal mirror and pulled from GHCR:
+nothing is built on the server, nor on a PC.
 
 **Once, before the first deployment**
 
@@ -237,50 +238,54 @@ Images are built on a PC and sent over SSH: nothing is built on the server.
 - `.env.prod` from `.env.prod.example`: new secrets, `SITE_ADDRESS` and
   `DJANGO_ALLOWED_HOSTS` = the host name, `FRONTEND_URL` = `https://` + the host
   name, `AZURE_CLIENT_ID` / `AZURE_TENANT_ID`, `ASSISTANT_API_KEY` (Groq, `gsk_`),
-  `MFA_ENCRYPTION_KEY` (its own key, saved with the other secrets).
-  Never `DEMO_PASSWORD`.
+  `MFA_ENCRYPTION_KEY` (its own key, saved with the other secrets),
+  `IMAGE_REGISTRY=ghcr.io/haja-rabemananjara`. Never `DEMO_PASSWORD`.
+- If the GHCR packages are private: `sudo docker login ghcr.io` once on the VM,
+  with a token that can read packages.
 - Microsoft Entra ID, *Authentication*: add `https://<host>/redirect.html` as a
   single-page application address. Every new address of the site needs it.
 
 **Session variables** (in zsh, write `${=PROD}` where bash takes `$PROD`)
 
 ```bash
-HOST=timemanager.hajalab.fr
+VM=timemanager.hajalab.fr
 KEY=~/.ssh/timemanager.pem
 PROD="docker compose --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.azure.yml"
-IMAGES=ghcr.io/epitechmscpropromo2028/time-manager
-export APP_VERSION=$(git rev-parse --short HEAD)   # or a tag: vX.Y.Z
+export APP_VERSION=vX.Y.Z   # a published tag
 ```
 
-**Deploy or update the application** (from a clean working tree)
+**Deploy or update the application**
+
+1. Publish the images: push a tag (see [Versions](#versions-and-releases-semver)).
+   On the mirror, `release.yml` builds both images, scans them with Trivy and
+   pushes `ghcr.io/haja-rabemananjara/time-manager-{backend,frontend}:<tag>`.
+2. Send the compose files, pull the tag and restart:
 
 ```bash
-${=PROD} build backend frontend
-docker save $IMAGES-backend:$APP_VERSION $IMAGES-frontend:$APP_VERSION | gzip \
-  | ssh -i $KEY ubuntu@$HOST 'gunzip | sudo docker load'
 tar cz docker-compose.prod.yml docker-compose.azure.yml caddy nginx .env.prod \
-  | ssh -i $KEY ubuntu@$HOST 'mkdir -p app && tar xz -C app && chmod 600 app/.env.prod'
-ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD up -d --no-build"
+  | ssh -i $KEY ubuntu@$VM 'mkdir -p app && tar xz -C app && chmod 600 app/.env.prod'
+ssh -i $KEY ubuntu@$VM "cd app && sudo APP_VERSION=$APP_VERSION $PROD pull && sudo APP_VERSION=$APP_VERSION $PROD up -d --no-build"
 ```
 
-`init`, `backend` and `scheduler` share one image: build only `backend` and
-`frontend`, or the three builds collide. The previous image stays on the
-machine, so going back is the last command with the old `APP_VERSION`.
+`init` migrates the database before the backend starts. The previous image
+stays on the machine, so going back is the last command with the old `APP_VERSION`.
 
 **Change settings only** (`.env.prod`): send the file again (the `tar` line),
 then recreate the backend. If the site answers 502 afterwards, restart nginx.
 
 ```bash
-ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD up -d --no-build --force-recreate backend"
-ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD restart nginx"
+ssh -i $KEY ubuntu@$VM "cd app && sudo APP_VERSION=$APP_VERSION $PROD up -d --no-build --force-recreate backend"
+ssh -i $KEY ubuntu@$VM "cd app && sudo APP_VERSION=$APP_VERSION $PROD restart nginx"
 ```
 
-The Microsoft client and tenant IDs are written into the frontend when it is built: after changing them, rebuild and send the frontend too.
+The Microsoft client and tenant IDs are written into the frontend when it is
+built, from the mirror's repository variables `AZURE_CLIENT_ID` and
+`AZURE_TENANT_ID`: after changing them, publish a new tag.
 
 **Demo data** (the password is typed on the server and differs from the local one)
 
 ```bash
-ssh -t -i $KEY ubuntu@$HOST "cd app && read -rsp 'Demo password: ' DEMO_PASSWORD && echo && export DEMO_PASSWORD && \
+ssh -t -i $KEY ubuntu@$VM "cd app && read -rsp 'Demo password: ' DEMO_PASSWORD && echo && export DEMO_PASSWORD && \
   sudo --preserve-env=DEMO_PASSWORD APP_VERSION=$APP_VERSION $PROD run --rm -e DEMO_PASSWORD -e POSTGRES_HOST=db \
   -e DJANGO_SETTINGS_MODULE=config.settings.dev backend python manage.py seed_demo --reset --weeks 12"
 ```
@@ -291,8 +296,8 @@ but the demo teams are created again: give them back to their managers.
 **Logs and state**
 
 ```bash
-ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD ps -a"
-ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD logs backend --tail 50"
+ssh -i $KEY ubuntu@$VM "cd app && sudo APP_VERSION=$APP_VERSION $PROD ps -a"
+ssh -i $KEY ubuntu@$VM "cd app && sudo APP_VERSION=$APP_VERSION $PROD logs backend --tail 50"
 ```
 
 Data lives in Docker volumes (`tm-prod_pg_data`, `tm-prod_media_data`,
@@ -420,6 +425,34 @@ following one writes nothing to the log. The API behind it is
 
 - One open clock per person: a second clock-in creates nothing and returns the open one (HTTP 200), so a double click or a retry is harmless. A partial unique index in the database enforces it.
 - Night shifts are not part of the company's organisation. If a clock still crosses midnight, reports split its hours by calendar day, while legal checks count them on the day it started.
+
+## Clock-in kiosk
+
+A screen at the entrance shows a QR code and the same 6-digit code, both
+changing every 30 seconds. The employee scans it with their phone, or types the
+code from « Pointer avec le code de la borne », then taps once: the button
+records the arrival or the departure according to the open clock, never the
+time of day.
+
+```
+screen /kiosk  -- GET /api/v1/kiosks/code (X-Kiosk-Key) -->  code + seconds left
+phone /scan?c=482193  -- POST /api/v1/clocks/in|out {kiosk_code} -->  source qr + kiosk
+```
+
+- Create a kiosk: `python manage.py create_kiosk Accueil --location Hall`
+  (online: `$PROD exec backend ...` on the VM). The key is shown once; only its
+  SHA-256 hash is stored. Open `/kiosk` on the screen and paste it: it stays in
+  that browser. `/kiosk?reset` forgets it; a disabled kiosk asks for a new key.
+- The code is computed by the server from a seed encrypted with
+  `MFA_ENCRYPTION_KEY`, which never reaches the screen. It is valid during its
+  30 seconds and the previous ones (typing time), never the next ones, and it is
+  not single use: everyone arriving at once scans the same one. Clocking stays
+  limited to 10 requests per minute per person.
+- A kiosk clock forces the office mode and counts like any other clock in every
+  KPI. Reports only add « Confirmé en borne » to the team comparison: the share
+  of clocked days with a scan, hidden under 5 people. No geolocation, no photo.
+- On the phone, sign in with « Rester connecté »: the camera opens the link in
+  a new tab, which cannot read a session kept for one tab only.
 
 ## Public holidays
 
@@ -641,9 +674,9 @@ Format: `vMAJOR.MINOR.PATCH` (e.g. `v0.1.0`). An `-rc.1` does not move `latest`.
 | `v1.0.0` | Final defence |
 
 To publish: `git tag -a vX.Y.Z -m "message"` then `git push origin vX.Y.Z`.
-There is no release workflow: the school repository cannot publish to GHCR.
-To put a tag online, `git checkout vX.Y.Z`, set `APP_VERSION=vX.Y.Z` and follow
-[Online](#online).
+`release.yml` runs on the personal mirror only (repository variable
+`RELEASE_ENABLED=true`): the school repository cannot publish to GHCR. Once the
+images are published, set `APP_VERSION=vX.Y.Z` and follow [Online](#online).
 
 ---
 
