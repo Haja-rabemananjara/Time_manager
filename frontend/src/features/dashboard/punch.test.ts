@@ -23,6 +23,12 @@ describe("punchMessage", () => {
     );
   });
 
+  it("warns when the day was meant to be off", () => {
+    expect(punchMessage(clock({ day_off: true }))).toBe(
+      "Arrivée enregistrée à 09:02. Une absence est prévue aujourd'hui : prévenez votre manager.",
+    );
+  });
+  
   it("gives the departure time once clocked out", () => {
     expect(punchMessage(clock({ clock_out: "2026-12-16T16:45:00Z" }))).toBe(
       "Départ enregistré à 17:45.",
