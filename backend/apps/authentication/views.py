@@ -162,7 +162,10 @@ class ChangePasswordView(APIView):
     @extend_schema(
         tags=["Auth"],
         summary="Changer mon mot de passe",
-        description="Change le mot de passe. L'ancien est requis pour valider.",
+        description=(
+            "Change le mot de passe. L'ancien est requis pour valider. "
+            "Les autres appareils sont déconnectés, celui-ci reste connecté."
+        ),
         request=ChangePasswordSerializer,
         responses={204: None, 400: None, 401: None},
         examples=[
@@ -185,6 +188,7 @@ class ChangePasswordView(APIView):
             user=request.user,
             old_password=data["old_password"],
             new_password=data["new_password"],
+            sid=_sid(request),
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
