@@ -135,11 +135,21 @@ class PresenceTodayTests(APITestCase):
 
     def test_sick_leave_hides_clock_times(self):
         user = UserFactory()
-        _open_clock(user)
+        _closed_clock(user, 9, 10)
         _absence(user, Absence.Type.SICK)
         entry = self._results(user)[str(user.pk)]
         self.assertEqual(entry["status"], "unavailable")
         self.assertIsNone(entry["arrival"])
+
+    def test_someone_at_work_is_shown_there_even_on_leave(self):
+        for kind in (Absence.Type.PAID_LEAVE, Absence.Type.SICK):
+            with self.subTest(kind=kind):
+                user = UserFactory()
+                _open_clock(user, work_mode="remote")
+                _absence(user, kind)
+                entry = self._results(user)[str(user.pk)]
+                self.assertEqual(entry["status"], "remote")
+                self.assertIsNotNone(entry["arrival"])
 
     def test_absence_not_covering_today_is_ignored(self):
         user = UserFactory()
