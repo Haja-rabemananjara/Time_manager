@@ -15,6 +15,7 @@ from apps.absences.models import Absence
 from apps.reports import compliance, kpis
 from apps.schedules.models import Schedule, WorkMode
 
+# Hours a person may be above or below the contract, per week.
 HOURS_GAP = 2.0
 
 DANGER = "danger"
@@ -39,6 +40,17 @@ def _hours(value):
     """2.5 -> '2 h 30', -2.5 -> '-2 h 30'."""
     minutes = round(abs(value) * 60)
     return f"{'-' if value < 0 else ''}{minutes // 60} h {minutes % 60:02d}"
+
+
+def gap_limit(start, end, today):
+    """Hours from the contract that raise an alert: HOURS_GAP for each week gone by.
+
+    A gap adds up with time: two hours are a lot in a week, little in a quarter.
+    Today and the coming days owe nothing yet, so they do not raise the limit.
+    A period shorter than a week keeps the limit of a week.
+    """
+    days = (min(end, today - timedelta(days=1)) - start).days + 1
+    return round(HOURS_GAP * max(days / 7, 1), 1)
 
 
 def _alert(kind, severity, user, title, detail, start, end, measured=None, limit=None):
@@ -97,6 +109,7 @@ def _legal(users, date_from, date_to):
 def _contract(data, users):
     """Worked hours against the contract, from the numbers the KPI already use."""
     found = []
+    allowed = gap_limit(data.start, data.end, data.today)
     for user in users:
         due = kpis._contract_hours(data, user)
         if due is None:
@@ -118,7 +131,7 @@ def _contract(data, users):
                     due,
                 )
             )
-        elif gap > HOURS_GAP:
+        elif gap > allowed:
             found.append(
                 _alert(
                     Kind.OVER_CONTRACT,
@@ -132,7 +145,7 @@ def _contract(data, users):
                     due,
                 )
             )
-        elif gap < -HOURS_GAP:
+        elif gap < -allowed:
             found.append(
                 _alert(
                     Kind.UNDER_CONTRACT,

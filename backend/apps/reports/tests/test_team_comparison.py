@@ -68,6 +68,11 @@ def test_each_team_gets_its_figures_and_alerts():
     assert second["alerts"] == []
 
 
+def test_a_longer_period_allows_a_larger_gap():
+    data = compare(AdminFactory(), to="2026-03-29").data
+    assert data["thresholds"]["gap_hours"] == 8.0
+
+
 def test_a_day_partly_on_site_is_not_a_remote_day():
     _, member = make_team("A")
     work(member, 0, 3, "remote")
