@@ -97,7 +97,7 @@ def test_a_refused_password_change_signs_out_nobody():
 
     assert phone.get(reverse("auth-sessions")).status_code == status.HTTP_200_OK
 
-    
+
 def test_cannot_touch_the_session_of_someone_else():
     stranger = UserFactory(password=PASSWORD)
     signed_in(stranger, SAFARI)
