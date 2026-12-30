@@ -23,7 +23,7 @@ def thresholds(gap_hours=alerts.HOURS_GAP):
     days = remote_max_days_per_week()
     return {
         "violations": 0,
-        "gap_hours": alerts.HOURS_GAP,
+        "gap_hours": gap_hours,
         "remote_percent": None if days is None else round(100 * days / kpis.WORKDAYS_PER_WEEK, 1),
     }
 
