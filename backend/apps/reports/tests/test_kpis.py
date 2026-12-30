@@ -110,6 +110,31 @@ def test_planning_compliance(week):
     assert kpis.planning_compliance(week, MONDAY, FRIDAY) == 58.8
 
 
+def test_an_absence_does_not_lower_planning_compliance(week):
+    """The week of the file: Friday is planned but not clocked, then turns into a leave."""
+    before = kpis.planning_compliance(week, MONDAY, FRIDAY)
+    Absence.objects.create(
+        user=week,
+        created_by=week,
+        type=Absence.Type.PAID_LEAVE,
+        start_date=FRIDAY,
+        end_date=FRIDAY,
+    )
+    assert before == 58.8
+    assert kpis.planning_compliance(week, MONDAY, FRIDAY) == 73.5
+
+
+def test_planning_compliance_stops_yesterday():
+    """A perfect Monday read on Tuesday: the rest of the week is not missed yet."""
+    user = UserFactory()
+    for offset in range(5):
+        plan(user, MONDAY + datetime.timedelta(days=offset))
+    clock(user, MONDAY, (9, 0), (16, 0))
+    tuesday = MONDAY + datetime.timedelta(days=1)
+    assert kpis._planning_compliance(kpis.period_data([user], MONDAY, FRIDAY, tuesday), user) == 100
+    assert kpis._planning_compliance(kpis.period_data([user], MONDAY, FRIDAY, MONDAY), user) is None
+
+
 def test_leave_and_weekend_are_not_due():
     user = UserFactory()
     WorkContract.objects.create(user=user, start_date=MONDAY, weekly_hours=35)

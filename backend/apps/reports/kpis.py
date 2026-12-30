@@ -156,14 +156,19 @@ def _punctuality(data, user):
     return _percent(days - late_count(data, user), days)
 
 
-def _completeness(data, user):
-    """The denominator is the planned days, not the days that happen to have a clock."""
+def _expected_slots(data, user):
+    """Planned work slots the person had to honour: days over, absences left out."""
     days_off = data.days_off.get(user.pk, set())
-    planned_days = {
-        schedule.date
+    return [
+        schedule
         for schedule in data.schedules.get(user.pk, ())
         if schedule.date < data.today and schedule.date not in days_off
-    }
+    ]
+
+
+def _completeness(data, user):
+    """The denominator is the planned days, not the days that happen to have a clock."""
+    planned_days = {schedule.date for schedule in _expected_slots(data, user)}
     if not planned_days:
         return None
 
@@ -253,7 +258,7 @@ def _clocks_by_day(clocks):
 
 def _planning_compliance(data, user):
     """% of planned hours actually worked inside the planned slot."""
-    intervals = [_planned_interval(schedule) for schedule in data.schedules.get(user.pk, ())]
+    intervals = [_planned_interval(schedule) for schedule in _expected_slots(data, user)]
     planned = sum((end_at - start_at).total_seconds() for start_at, end_at in intervals)
     if planned == 0:
         return None
