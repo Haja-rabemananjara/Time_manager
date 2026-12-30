@@ -19,6 +19,7 @@ CI fail.
 | Edit a user | Themselves | Their team, except role and activation | Everyone |
 | Deactivate an account, import a CSV | No | No | Yes |
 | Change a role | No | No | Yes, except their own |
+| Delete, deactivate or change the role of the last active administrator | No | No | No |
 | View contracts | Their own | Their own and their team's | All |
 | Create a contract | No | No | Yes |
 | View a team | Their own | The ones they lead | All |

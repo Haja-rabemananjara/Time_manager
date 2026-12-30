@@ -54,6 +54,18 @@ describe("DeleteAccountSection", () => {
     expect(confirm).toBeEnabled();
   });
 
+  it("shows why the last administrator cannot leave", async () => {
+    const message = "C'est le dernier administrateur actif.";
+    mockedFetch.mockResolvedValue(
+      new Response(JSON.stringify({ error: { message } }), { status: 400 }),
+    );
+    await openDialog();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Supprimer définitivement" }),
+    );
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+  });
+
   it("forgets the typed e-mail on cancel", async () => {
     await openDialog();
     await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
