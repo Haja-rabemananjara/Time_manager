@@ -122,7 +122,7 @@ def _check_length(type, start_date, end_date):
             {"end_date": f"{MAX_PAID_LEAVE_DAYS} jours ouvrables (4 semaines) au plus par demande."}
         )
 
-    
+
 @transaction.atomic
 def request_leave(*, requester, type, start_date, end_date):
     if start_date < timezone.localdate():

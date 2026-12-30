@@ -46,7 +46,6 @@ def is_workday(day: date) -> bool:
     return day.weekday() < 5 and holiday_name(day) is None
 
 
-
 def leave_days(start: date, end: date) -> int:
     """Days of paid leave a period takes, both bounds included ("jours ouvrables").
 

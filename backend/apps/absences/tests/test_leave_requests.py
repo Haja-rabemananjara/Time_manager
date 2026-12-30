@@ -117,7 +117,7 @@ class TestAsk:
     def test_a_leave_too_long_says_the_limit(self, people):
         response = ask(people["employee"], start=10, end=60)
         assert message(response) == "24 jours ouvrables (4 semaines) au plus par demande."
-        
+
     def test_the_last_day_cannot_come_first(self, people):
         assert ask(people["employee"], start=12, end=10).status_code == 400
 

@@ -53,7 +53,6 @@ def test_is_workday(day, expected):
     assert is_workday(day) is expected
 
 
-
 @pytest.mark.parametrize(
     ("start", "end", "expected"),
     [
