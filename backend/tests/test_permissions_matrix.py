@@ -97,7 +97,8 @@ MATRIX = [
     ("POST", "users/import/", None, 401, 403, 403, 403, 400),
     ("GET", "users/me/", None, 401, 200, 200, 200, 200),
     ("PATCH", "users/me/", {"phone": "0601020304"}, 401, 200, 200, 200, 200),
-    ("DELETE", "users/me/", None, 401, 204, 204, 204, 204),
+    # Both managers lead a team: someone else has to take it over first.
+    ("DELETE", "users/me/", None, 401, 204, 400, 400, 204),
     ("GET", "users/me/preferences/", None, 401, 200, 200, 200, 200),
     ("PATCH", "users/me/preferences/", {"theme": "dark"}, 401, 200, 200, 200, 200),
     ("GET", "users/me/wallpaper/", None, 401, 404, 404, 404, 404),  # none imported yet
