@@ -117,7 +117,7 @@ def data():
         planned_end=datetime.time(17),
         work_mode="office",
     )
-    today = datetime.date.today()
+    today = datetime.datetime.now(LOCAL_TZ).date()
     Absence.objects.create(
         user=karim, created_by=manager, type=Absence.Type.SICK, start_date=today, end_date=today
     )
@@ -196,7 +196,7 @@ class TestConversation:
 
     def test_no_personal_data_leaves(self, data, provider):
         """Whatever is read: no name, no address, no team id, no reason of absence."""
-        today = datetime.date.today().isoformat()
+        today = datetime.datetime.now(LOCAL_TZ).date().isoformat()
         now = {"date_from": today, "date_to": today}
         provider.script = [
             calls("indicators", **WEEK),
