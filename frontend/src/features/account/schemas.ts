@@ -1,13 +1,10 @@
 import { z } from "zod";
+import { phoneSchema } from "@/lib/phone";
 
 export const profileSchema = z.object({
   first_name: z.string().trim().min(1, "Le prénom est obligatoire."),
   last_name: z.string().trim().min(1, "Le nom est obligatoire."),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^[0-9+ .()-]*$/, "Numéro de téléphone invalide.")
-    .max(20, "20 caractères maximum."),
+  phone: phoneSchema,
 });
 
 export type ProfileValues = z.infer<typeof profileSchema>;
