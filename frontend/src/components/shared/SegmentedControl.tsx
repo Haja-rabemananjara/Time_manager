@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 /**
  * Single-choice filter built on the shared Button: a muted track with the
  * selected option on a white pill, marked with `aria-pressed`.
+ * On a phone the options go to the next line: they never widen the page.
  */
 export function SegmentedControl<T extends string>({
   label,
@@ -19,7 +20,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="inline-flex gap-0.5 rounded-lg bg-muted p-1"
+      className="inline-flex max-w-full flex-wrap gap-0.5 rounded-lg bg-muted p-1"
     >
       {options.map((option) => (
         <Button
