@@ -252,7 +252,7 @@ export function OfficePage() {
         <div
           role="status"
           aria-live="polite"
-          className="flex h-[420px] items-center justify-center rounded-xl border bg-muted/40 text-sm text-muted-foreground"
+          className="flex h-105 items-center justify-center rounded-xl border bg-muted/40 text-sm text-muted-foreground"
         >
           Chargement du plan…
         </div>
