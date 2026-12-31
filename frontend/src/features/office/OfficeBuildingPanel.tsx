@@ -60,7 +60,7 @@ export function OfficeBuildingPanel({
 
       <dl className="grid auto-cols-fr grid-flow-col gap-3 text-center">
         <Stat label="Présents" value={summary.presentCount} />
-        <Stat label="Occupants" value={summary.occupantCount} />
+        <Stat label="Personnes" value={summary.peopleCount} />
         {/* A desk that looks free may belong to somebody the reader cannot see. */}
         {scope === "company" && (
           <Stat label="Places libres" value={summary.freeSeatCount} />
@@ -80,8 +80,8 @@ export function OfficeBuildingPanel({
               {!floor.isCommon && floor.occupants.length > 0 && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   {floor.presentCount} présent
-                  {floor.presentCount > 1 ? "s" : ""} sur{" "}
-                  {floor.occupants.length} au bureau aujourd'hui
+                  {floor.presentCount > 1 ? "s" : ""} sur {floor.peopleCount} au
+                  bureau aujourd'hui
                 </p>
               )}
               {floor.isCommon ? (
@@ -98,6 +98,12 @@ export function OfficeBuildingPanel({
                       {name}
                     </li>
                   ))}
+                  {floor.peopleCount > floor.occupants.length && (
+                    <li className="px-1 py-0.5 text-xs text-muted-foreground">
+                      + {floor.peopleCount - floor.occupants.length} dans la
+                      liste
+                    </li>
+                  )}
                 </ul>
               ) : (
                 <p className="mt-1 text-sm text-muted-foreground">

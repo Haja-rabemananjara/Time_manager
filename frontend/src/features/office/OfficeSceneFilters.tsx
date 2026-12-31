@@ -17,13 +17,13 @@ type OfficeSceneFiltersProps = {
   onChange: (filter: SceneFilter) => void;
 };
 
-/** "4 personnes mises en avant sur 7", read out when a filter changes. */
+/** "4 personnes sur 7", read out when a filter changes. */
 function resultText(filter: SceneFilter, counts: FacetCounts): string {
   const plural = (count: number) => (count > 1 ? "s" : "");
   if (!isFiltering(filter))
-    return `${counts.total} personne${plural(counts.total)} affichée${plural(counts.total)}`;
+    return `${counts.total} personne${plural(counts.total)}`;
   if (counts.matching === 0) return "Personne ne correspond à ces filtres.";
-  return `${counts.matching} personne${plural(counts.matching)} mise${plural(counts.matching)} en avant sur ${counts.total}`;
+  return `${counts.matching} personne${plural(counts.matching)} sur ${counts.total}`;
 }
 
 /**

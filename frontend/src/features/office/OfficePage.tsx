@@ -20,7 +20,9 @@ import {
   applyPendingRequests,
   applyPresence,
   buildDesks,
+  type Desk,
   findDeskOf,
+  occupantsOf,
   type SeatingRule,
   unseatedPeople,
 } from "./office-model";
@@ -87,17 +89,19 @@ export function OfficePage() {
   );
   const requests = pendingRemote.data ?? NO_REQUESTS;
 
-  const desks = useMemo(() => {
-    const planned = buildDesks(people, DESK_COUNT, SEATING_RULE);
-    return applyPendingRequests(
-      applyPresence(planned, presenceEntries ?? []),
-      requests,
-    );
+  // The plan has fewer desks than the company has people. It draws `desks`,
+  // but every counter reads `everyone`, like the presence list.
+  const { desks, everyone } = useMemo(() => {
+    const withStatuses = (plan: Desk[]) =>
+      applyPendingRequests(
+        applyPresence(plan, presenceEntries ?? []),
+        requests,
+      );
+    return {
+      desks: withStatuses(buildDesks(people, DESK_COUNT, SEATING_RULE)),
+      everyone: occupantsOf(withStatuses(buildDesks(people, people.length))),
+    };
   }, [people, presenceEntries, requests]);
-  const occupants = useMemo(
-    () => desks.flatMap((desk) => (desk.occupant ? [desk.occupant] : [])),
-    [desks],
-  );
   const unseated = useMemo(
     () => unseatedPeople(people, desks),
     [people, desks],
@@ -105,14 +109,14 @@ export function OfficePage() {
 
   const [filter, setFilter] = useState<SceneFilter>(NO_FILTER);
   const counts = useMemo(
-    () => countFacets(occupants, filter),
-    [occupants, filter],
+    () => countFacets(everyone, filter),
+    [everyone, filter],
   );
   const litPeople = useMemo(
-    () => matchingIds(occupants, filter),
-    [occupants, filter],
+    () => matchingIds(everyone, filter),
+    [everyone, filter],
   );
-  const teamCounts = useMemo(() => headcounts(occupants), [occupants]);
+  const teamCounts = useMemo(() => headcounts(everyone), [everyone]);
 
   const sceneRef = useRef<OfficeSceneHandle>(null);
   const [highlightedPerson, setHighlightedPerson] = useState<string | null>(
@@ -125,8 +129,8 @@ export function OfficePage() {
     () =>
       selectedBuilding === null
         ? null
-        : summarizeBuilding(selectedBuilding, desks),
-    [selectedBuilding, desks],
+        : summarizeBuilding(selectedBuilding, desks, everyone),
+    [selectedBuilding, desks, everyone],
   );
 
   const stopAutoRotate = () => {
@@ -230,7 +234,7 @@ export function OfficePage() {
     pendingRemote.isError &&
       "Les demandes en attente n'ont pas pu être chargées. Rechargez la page pour réessayer.",
     unseated.length > 0 &&
-      `Le plan montre ${occupants.length} personnes sur ${people.length}, et ses compteurs portent sur elles. Les autres sont dans la liste sous le plan.`,
+      `Le plan montre ${people.length - unseated.length} personnes sur ${people.length}, faute de place. Les compteurs et la liste portent sur tout le monde.`,
   ].filter((notice) => notice !== false);
 
   // "Fetched", not "pending": after a failure the presence list asks again when
