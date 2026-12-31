@@ -15,6 +15,8 @@ type ConfirmDialogProps = {
   onOpenChange: (open: boolean) => void;
   title: string;
   description: ReactNode;
+  /** What has to be chosen before confirming, if anything. */
+  children?: ReactNode;
   confirmLabel: string;
   onConfirm: () => void;
   destructive?: boolean;
@@ -27,6 +29,7 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
+  children,
   confirmLabel,
   onConfirm,
   destructive = false,
@@ -39,6 +42,7 @@ export function ConfirmDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {children}
         {/* Confirm on the left, cancel on the right: never side by side by accident. */}
         <DialogFooter className="flex-row justify-between sm:justify-between">
           <Button
