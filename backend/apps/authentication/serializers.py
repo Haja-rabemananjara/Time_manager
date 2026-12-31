@@ -57,6 +57,18 @@ class ChangePasswordSerializer(serializers.Serializer):
     new_password = serializers.CharField(write_only=True, validators=[validate_password])
 
 
+class ForgotPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField(write_only=True)
+
+
+class ResetPasswordSerializer(serializers.Serializer):
+    """The two parts of the link, and the new password (checked with its owner)."""
+
+    uid = serializers.UUIDField(write_only=True)
+    token = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True)
+
+    
 class SessionSerializer(serializers.ModelSerializer):
     current = serializers.SerializerMethodField()
 
