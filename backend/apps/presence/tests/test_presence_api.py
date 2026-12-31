@@ -1,6 +1,5 @@
 # pyright: reportAttributeAccessIssue=false
 
-from datetime import datetime, timedelta
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -110,6 +109,7 @@ class PresenceTodayTests(APITestCase):
         self.assertEqual(entry["work_mode"], "remote")
 
     def test_closed_clock_gives_left_with_arrival_and_departure(self):
+        user = UserFactory()
         _closed_clock(user, 9, 17)
         entry = self._results(user)[str(user.pk)]
         self.assertEqual(entry["status"], "left")

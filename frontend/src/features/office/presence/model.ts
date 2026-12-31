@@ -59,7 +59,7 @@ export const STATUS_META: Record<
     badge:
       "bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200",
   },
-    left: {
+  left: {
     label: "Départ pointé",
     description: "Départ pointé aujourd'hui : journée finie, ou pause.",
     icon: LogOut,

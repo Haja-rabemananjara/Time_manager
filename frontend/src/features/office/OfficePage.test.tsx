@@ -233,9 +233,15 @@ describe("OfficePage, filters", () => {
 
     statusButton(/Pas au travail/).focus();
     await user.keyboard("{Enter}");
-    expect(statusButton(/Pas au travail/)).toHaveAttribute("aria-pressed", "true");
+    expect(statusButton(/Pas au travail/)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     await user.keyboard(" ");
-    expect(statusButton(/Pas au travail/)).toHaveAttribute("aria-pressed", "false");
+    expect(statusButton(/Pas au travail/)).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
   });
 
   it("filters the counters as well: a role narrows the status counts", async () => {
@@ -261,7 +267,10 @@ describe("OfficePage, filters", () => {
       screen.getByRole("button", { name: "Effacer les filtres" }),
     );
 
-    expect(statusButton(/Pas au travail/)).toHaveAttribute("aria-pressed", "false");
+    expect(statusButton(/Pas au travail/)).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
     expect(roleButton(/Employés/)).toHaveAttribute("aria-pressed", "false");
   });
 
