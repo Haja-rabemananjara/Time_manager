@@ -23,4 +23,6 @@ export const currentContract = (contracts: Contract[]) =>
 
 /** The day the person joined the company, null without any contract. */
 export const firstDay = (contracts: Contract[]): Day | null =>
-  contracts.map((item) => item.start_date).sort()[0] ?? null;
+  contracts
+    .map((item) => item.start_date)
+    .sort((a, b) => a.localeCompare(b))[0] ?? null;
