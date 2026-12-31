@@ -21,7 +21,7 @@ export const usePendingLeaves = () =>
     queryFn: () => api.listLeaves("team", "pending"),
   });
 
-  /** Every waiting request I may see: mine, my team's, or all for an admin. */
+/** Every waiting request I may see: mine, my team's, or all for an admin. */
 export const useWaitingLeaves = () =>
   useQuery({
     queryKey: leaveKeys.waiting,

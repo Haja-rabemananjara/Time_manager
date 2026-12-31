@@ -264,7 +264,7 @@ class TestRead:
         assert self.ids(people["manager"], "?scope=all") == {own, team}
         assert self.ids(people["admin"], "?scope=all") == {own, team, alone}
         assert self.ids(people["alone"], "?scope=all") == {alone}
-        
+
     def test_an_admin_can_still_decide_for_a_manager(self, people):
         leave = make_leave(people["employee"])
         assert decide(people["admin"], leave, "approve").status_code == 200
