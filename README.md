@@ -571,6 +571,15 @@ mfa_token + code -> tokens   (POST /api/v1/auth/mfa/verify)
 API: `GET /api/v1/auth/mfa`, `POST /api/v1/auth/mfa/setup`, `.../confirm`,
 `.../verify`, `.../recovery-codes`, `.../disable`.
 
+## Forgotten password
+
+The sign-in page leads to a form that asks for an e-mail address. If an active
+account has it, a link is sent. It lives 30 minutes (`PASSWORD_RESET_TIMEOUT`)
+and works once: nothing is stored, the token depends on the current password.
+The answer is the same when no account exists, with 3 requests per hour for one
+address. A new password signs out every device and is confirmed by e-mail; the
+two-step sign-in stays required. The link starts with `FRONTEND_URL`.
+
 ## Idle logout
 
 A session with no click, key or scroll for 30 minutes shows a warning with a
