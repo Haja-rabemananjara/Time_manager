@@ -6,6 +6,7 @@ from apps.system.models import SystemSettings
 from apps.users.models import User, UserPreferences
 from apps.users.phone import clean_phone
 
+
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User

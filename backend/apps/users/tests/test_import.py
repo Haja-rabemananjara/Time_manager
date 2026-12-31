@@ -66,7 +66,7 @@ class ImportRowsTests(ImportCsvTestCase):
     def test_a_wrong_phone_is_reported(self):
         response = self.post("email;first_name;last_name;phone\na@x.fr;A;B;601020304")
         self.assertEqual(self.error_for(response, 2)[0]["field"], "phone")
-        
+
     def test_email_repeated_in_the_file_is_reported(self):
         response = self.post(f"{HEADER}\na@x.fr;A;Un\nA@x.fr;A;Deux")
         self.assertEqual(response.data["created"], 1)
