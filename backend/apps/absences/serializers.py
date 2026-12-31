@@ -119,8 +119,11 @@ class LeaveRejectSerializer(serializers.Serializer):
 
 class LeaveRequestFilterSerializer(serializers.Serializer):
     scope = serializers.ChoiceField(
-        choices=["mine", "team"],
+        choices=["mine", "team", "all"],
         default="mine",
-        help_text="mine : mes demandes. team : celles que je peux traiter.",
+        help_text=(
+            "mine : mes demandes. team : celles que je dois traiter. all : toutes celles "
+            "que je peux voir, les miennes comprises."
+        ),
     )
     status = serializers.ChoiceField(choices=LeaveRequest.Status.choices, required=False)
