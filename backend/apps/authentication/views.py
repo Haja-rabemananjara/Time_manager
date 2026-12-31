@@ -14,9 +14,11 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from . import mfa, microsoft
+from .password_reset import reset_password, send_reset_link
 from .serializers import (
     ChangePasswordSerializer,
     ClosedCountSerializer,
+    ForgotPasswordSerializer,
     LoginSerializer,
     LogoutSerializer,
     MfaCodeSerializer,
@@ -27,6 +29,7 @@ from .serializers import (
     MicrosoftLoginSerializer,
     RecoveryCodesSerializer,
     RefreshSerializer,
+    ResetPasswordSerializer,
     SessionSerializer,
 )
 from .services import change_password
@@ -198,6 +201,71 @@ class ChangePasswordView(APIView):
             new_password=data["new_password"],
             sid=_sid(request),
         )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def forgot_password_ratelimit_key(group, request):
+    """Rate limiting key: the address, so nobody can flood a mailbox."""
+    return str(request.data.get("email", "")).strip().lower()
+
+
+@method_decorator(
+    ratelimit(key=forgot_password_ratelimit_key, rate="3/h", method="POST", block=False),
+    name="post",
+)
+class ForgotPasswordView(APIView):
+    """POST email -> a link by e-mail, if an account has this address."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = ForgotPasswordSerializer
+
+    @extend_schema(
+        tags=["Auth"],
+        summary="Mot de passe oublié : demander un lien",
+        description=(
+            "Envoie par e-mail un lien à usage unique, valable 30 minutes. La réponse "
+            "est la même si aucun compte n'a cette adresse. 429 après 3 demandes "
+            "en une heure pour la même adresse."
+        ),
+        auth=[],
+        request=ForgotPasswordSerializer,
+        responses={204: None, 400: None, 429: None},
+    )
+    def post(self, request):
+        if getattr(request, "limited", False):
+            return Response(
+                {"detail": "Too many requests. Try again later.", "code": "ratelimited"},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+        serializer = self.serializer_class(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        send_reset_link(serializer.validated_data["email"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ResetPasswordView(APIView):
+    """POST uid + token + new_password -> the password chosen from the link."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    serializer_class = ResetPasswordSerializer
+
+    @extend_schema(
+        tags=["Auth"],
+        summary="Mot de passe oublié : choisir le nouveau",
+        description=(
+            "Change le mot de passe avec le lien reçu par e-mail et déconnecte tous les "
+            "appareils. 400 avec le code `invalid_link` si le lien a expiré ou déjà servi."
+        ),
+        auth=[],
+        request=ResetPasswordSerializer,
+        responses={204: None, 400: None},
+    )
+    def post(self, request):
+        serializer = self.serializer_class(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        reset_password(**serializer.validated_data)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

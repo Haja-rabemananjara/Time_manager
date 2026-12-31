@@ -46,6 +46,8 @@ PUBLIC = {
     ("POST", "/api/v1/auth/microsoft"): 400,
     ("POST", "/api/v1/auth/refresh"): 400,
     ("POST", "/api/v1/auth/mfa/verify"): 400,
+    ("POST", "/api/v1/auth/forgot-password"): 400,
+    ("POST", "/api/v1/auth/reset-password"): 400,
 }
 
 PERIOD = "?from={yesterday}&to={yesterday}"
