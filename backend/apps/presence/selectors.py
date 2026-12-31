@@ -9,7 +9,9 @@ stores, in this order of precedence:
    The reason is never returned, to anyone, so the 3D view and the lists
    cannot leak it.
 3. Any other absence covering today gives ``leave``.
-4. Otherwise the person is ``absent``.
+4. Someone who clocked out is ``left``. They may come back after a break.
+5. On a weekend or a public holiday, someone with no work planned is ``off``.
+6. Otherwise the person is ``absent``.
 
 Meetings and business trips have no source in the backend yet, so they are
 not produced here. Nothing is simulated.
@@ -21,8 +23,10 @@ from django.utils import timezone
 
 from apps.absences.models import Absence
 from apps.clocks.models import Clock
+from apps.schedules.models import Schedule
 from apps.schedules.selectors import visible_users
 from apps.teams.models import TeamMembership
+from core.holidays import is_workday
 
 
 class PresenceStatus:
@@ -30,6 +34,8 @@ class PresenceStatus:
     REMOTE = "remote"
     LEAVE = "leave"
     UNAVAILABLE = "unavailable"
+    LEFT = "left"
+    OFF = "off"
     ABSENT = "absent"
 
 
@@ -40,12 +46,31 @@ def _day_bounds(day):
 
 
 def _absence_status(absences):
-    """Status given by the absences covering the day, or None."""
-    if not absences:
-        return None
+    """Status given by the absences covering the day."""
     if any(absence.type in Absence.SENSITIVE_TYPES for absence in absences):
         return PresenceStatus.UNAVAILABLE
     return PresenceStatus.LEAVE
+
+
+def _off_today(user_ids, day):
+    """People nobody expects: a weekend or a public holiday, with no work planned."""
+    if is_workday(day):
+        return set()
+    planned = Schedule.objects.filter(
+        user_id__in=user_ids,
+        date=day,
+        type__in=[Schedule.Type.WORK, Schedule.Type.TRAINING],
+    ).values_list("user_id", flat=True)
+    return set(user_ids) - set(planned)
+
+
+def _away_status(absences, clocks, is_off):
+    """Status of someone who is not clocked in."""
+    if absences:
+        return _absence_status(absences)
+    if clocks and clocks[-1].clock_out:
+        return PresenceStatus.LEFT
+    return PresenceStatus.OFF if is_off else PresenceStatus.ABSENT
 
 
 def _teams_by_user(user_ids):
@@ -91,6 +116,7 @@ def presence_for(actor, day=None):
         clocks_by_user.setdefault(clock.user_id, []).append(clock)
 
     teams = _teams_by_user(user_ids)
+    off = _off_today(user_ids, day)
 
     return [
         _entry(
@@ -98,12 +124,13 @@ def presence_for(actor, day=None):
             absences_by_user.get(person.pk, []),
             clocks_by_user.get(person.pk, []),
             teams[person.pk],
+            person.pk in off,
         )
         for person in people
     ]
 
 
-def _entry(person, absences, clocks, team_info):
+def _entry(person, absences, clocks, team_info, is_off):
     arrival = departure = None
     work_mode = None
     open_clock = next(
@@ -115,7 +142,7 @@ def _entry(person, absences, clocks, team_info):
         status = PresenceStatus.REMOTE if work_mode == "remote" else PresenceStatus.OFFICE
         arrival = clocks[0].clock_in
     else:
-        status = _absence_status(absences) or PresenceStatus.ABSENT
+        status = _away_status(absences, clocks, is_off)
         # Away on a day off: the times would say more than the status.
         if clocks and not absences:
             arrival = clocks[0].clock_in

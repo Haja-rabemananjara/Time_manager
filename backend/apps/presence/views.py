@@ -18,7 +18,8 @@ class PresenceTodayView(APIView):
         description=(
             "Statut de présence du jour pour les comptes visibles par l'appelant "
             "(mêmes règles que les plannings : admin tous, manager son équipe, "
-            "employé lui-même). Statuts : office, remote, leave, unavailable, absent. "
+            "employé lui-même). Statuts : office, remote, leave, unavailable, left "
+            "(départ pointé), off (férié ou week-end), absent. "
             "Le motif d'une absence sensible n'est jamais renvoyé."
         ),
         responses={200: None, 401: None},
