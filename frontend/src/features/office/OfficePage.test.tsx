@@ -5,13 +5,14 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Role } from "@/features/auth/jwt";
+import type { LeaveRequest } from "@/features/leaves/types";
 import type { Schedule } from "@/features/planning/types";
 import type { Pole, User } from "@/features/users/types";
 import { addDays, today } from "@/lib/day";
 import { apiFetch } from "@/lib/api-client";
 import { checkA11y } from "@/test/axe";
 import { fakeToken } from "@/test/fake-token";
-
+import { LEAVE } from "@/test/fixtures/leaves";
 import { DESKS_PER_FLOOR } from "./office-model";
 import { DEPARTMENTS } from "./office-scene/layout";
 import type { PresenceEntry, PresenceStatus } from "./presence/types";
@@ -103,6 +104,11 @@ const requestOf = (owner: string): Schedule => ({
   updated_at: "",
 });
 
+const leaveOf = (owner: string): LeaveRequest => ({
+  ...LEAVE,
+  requester: { ...LEAVE.requester, id: owner, first_name: owner },
+});
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 const page = <T,>(results: T[]) =>
@@ -111,21 +117,25 @@ const page = <T,>(results: T[]) =>
 type Backend = {
   staff?: Account[];
   requests?: Schedule[];
+  leaves?: LeaveRequest[];
   usersStatus?: number;
   presenceStatus?: number;
   requestsStatus?: number;
+  leavesStatus?: number;
 };
 
 function backend({
   staff = STAFF,
   requests = [requestOf("cy")],
+  leaves = [],
   usersStatus = 200,
   presenceStatus = 200,
   requestsStatus = 200,
+  leavesStatus = 200,
 }: Backend = {}) {
   vi.mocked(apiFetch).mockImplementation(async (input, init) => {
     const url = String(input);
-    if (init?.method === "PATCH") return json({});
+    if (init?.method) return json({});
     if (url.startsWith("/v1/users/"))
       return usersStatus === 200
         ? page(staff.map(userOf))
@@ -137,6 +147,8 @@ function backend({
       );
     if (url.startsWith("/v1/schedules/"))
       return requestsStatus === 200 ? page(requests) : json({}, requestsStatus);
+    if (url.startsWith("/v1/leave-requests/"))
+      return leavesStatus === 200 ? page(leaves) : json({}, leavesStatus);
     return page([]);
   });
 }
@@ -388,6 +400,48 @@ describe("OfficePage, rights on requests", () => {
     expect(panel.getAllByText("Hors de votre périmètre.")).toHaveLength(
       DEPARTMENTS.length - 1,
     );
+  });
+});
+
+describe("OfficePage, leave requests", () => {
+  it("counts the people waiting for a leave too, once each", async () => {
+    backend({ leaves: [leaveOf("cy"), leaveOf("dan")] });
+    await openPage();
+
+    // Cy waits for a remote day and a leave: still one person.
+    await waitFor(() =>
+      expect(statusButton(/Demandes en attente\s*2/)).toBeInTheDocument(),
+    );
+  });
+
+  it("lets an admin accept a leave from the person's sheet", async () => {
+    backend({ requests: [], leaves: [leaveOf("dan")] });
+    const user = userEvent.setup();
+    await openPage();
+    await user.click(
+      within(
+        screen.getByRole("list", { name: "Employés et statuts de présence" }),
+      ).getByRole("button", { name: /Dan Test/ }),
+    );
+    const sheet = within(await screen.findByRole("dialog"));
+    await user.click(
+      await sheet.findByRole("button", { name: /^Accepter le congé/ }),
+    );
+
+    await waitFor(() =>
+      expect(apiFetch).toHaveBeenCalledWith(
+        "/v1/leave-requests/l1/approve/",
+        expect.objectContaining({ method: "POST" }),
+      ),
+    );
+  });
+
+  it("says when the leaves could not be loaded", async () => {
+    backend({ leavesStatus: 500 });
+    await openPage();
+    expect(
+      await screen.findByText(/Les demandes en attente n'ont pas pu/),
+    ).toBeInTheDocument();
   });
 });
 

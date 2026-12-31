@@ -37,7 +37,7 @@ export const STATUS_FILTER_META: Record<StatusFilter, FilterMeta> = {
   pending: {
     label: "Demandes en attente",
     description:
-      "Personnes dont une demande de télétravail attend une réponse, sur les 30 prochains jours.",
+      "Personnes dont une demande de congé, ou de télétravail dans les 30 prochains jours, attend une réponse.",
     icon: Hourglass,
   },
 };
