@@ -6,7 +6,7 @@ import type { Pole } from "@/features/users/types";
  * so they are not part of this union.
  */
 export type PresenceStatus =
-  "office" | "remote" | "leave" | "unavailable" | "absent";
+  "office" | "remote" | "leave" | "unavailable" | "left" | "off" | "absent";
 
 /** One row of GET /api/v1/presence/today. Never carries an absence reason. */
 export type PresenceEntry = {

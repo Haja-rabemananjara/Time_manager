@@ -1,4 +1,12 @@
-import { Ban, Building2, CalendarDays, Laptop, UserX } from "lucide-react";
+import {
+  Ban,
+  Building2,
+  CalendarDays,
+  Laptop,
+  LogOut,
+  Moon,
+  UserX,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import type { Pole } from "@/features/users/types";
@@ -51,9 +59,24 @@ export const STATUS_META: Record<
     badge:
       "bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200",
   },
+    left: {
+    label: "Départ pointé",
+    description: "Départ pointé aujourd'hui : journée finie, ou pause.",
+    icon: LogOut,
+    swatch: "bg-teal-500",
+    badge: "bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200",
+  },
+  off: {
+    label: "Férié ou repos",
+    description: "Jour férié ou week-end, sans travail prévu.",
+    icon: Moon,
+    swatch: "bg-indigo-500",
+    badge:
+      "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200",
+  },
   absent: {
     label: "Absent",
-    description: "Aucun pointage ouvert et aucune absence aujourd'hui.",
+    description: "Aucun pointage aujourd'hui, sans absence déclarée.",
     icon: UserX,
     swatch: "bg-slate-400",
     badge: "bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200",
@@ -66,6 +89,8 @@ export const STATUS_ORDER: PresenceStatus[] = [
   "remote",
   "leave",
   "unavailable",
+  "left",
+  "off",
   "absent",
 ];
 
@@ -85,6 +110,8 @@ export function summarizePresence(entries: PresenceEntry[]): PresenceSummary {
     remote: 0,
     leave: 0,
     unavailable: 0,
+    left: 0,
+    off: 0,
     absent: 0,
   };
   for (const entry of entries) {

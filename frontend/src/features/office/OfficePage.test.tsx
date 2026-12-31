@@ -204,7 +204,7 @@ describe("OfficePage, filters", () => {
     );
     expect(statusButton(/Présents\s*4/)).toBeInTheDocument();
     expect(statusButton(/Télétravail\s*1/)).toBeInTheDocument();
-    expect(statusButton(/Absents\s*2/)).toBeInTheDocument();
+    expect(statusButton(/Pas au travail\s*2/)).toBeInTheDocument();
     expect(roleButton(/Managers\s*1/)).toBeInTheDocument();
     expect(roleButton(/Administrateurs\s*1/)).toBeInTheDocument();
     expect(roleButton(/Ressources humaines\s*1/)).toBeInTheDocument();
@@ -231,11 +231,11 @@ describe("OfficePage, filters", () => {
     const user = userEvent.setup();
     await openPage();
 
-    statusButton(/Absents/).focus();
+    statusButton(/Pas au travail/).focus();
     await user.keyboard("{Enter}");
-    expect(statusButton(/Absents/)).toHaveAttribute("aria-pressed", "true");
+    expect(statusButton(/Pas au travail/)).toHaveAttribute("aria-pressed", "true");
     await user.keyboard(" ");
-    expect(statusButton(/Absents/)).toHaveAttribute("aria-pressed", "false");
+    expect(statusButton(/Pas au travail/)).toHaveAttribute("aria-pressed", "false");
   });
 
   it("filters the counters as well: a role narrows the status counts", async () => {
@@ -245,7 +245,7 @@ describe("OfficePage, filters", () => {
     await user.click(roleButton(/Employés/));
 
     expect(statusButton(/Présents\s*1/)).toBeInTheDocument();
-    expect(statusButton(/Absents\s*2/)).toBeInTheDocument();
+    expect(statusButton(/Pas au travail\s*2/)).toBeInTheDocument();
   });
 
   it("clears every filter at once", async () => {
@@ -255,13 +255,13 @@ describe("OfficePage, filters", () => {
       screen.queryByRole("button", { name: "Effacer les filtres" }),
     ).toBeNull();
 
-    await user.click(statusButton(/Absents/));
+    await user.click(statusButton(/Pas au travail/));
     await user.click(roleButton(/Employés/));
     await user.click(
       screen.getByRole("button", { name: "Effacer les filtres" }),
     );
 
-    expect(statusButton(/Absents/)).toHaveAttribute("aria-pressed", "false");
+    expect(statusButton(/Pas au travail/)).toHaveAttribute("aria-pressed", "false");
     expect(roleButton(/Employés/)).toHaveAttribute("aria-pressed", "false");
   });
 
@@ -285,7 +285,7 @@ describe("OfficePage, building and team", () => {
 
     await user.click(teamButton(/^Finance/));
     expect(teamButton(/^Finance/)).toHaveAttribute("aria-pressed", "true");
-    expect(statusButton(/Absents\s*2/)).toBeInTheDocument();
+    expect(statusButton(/Pas au travail\s*2/)).toBeInTheDocument();
     expect(statusButton(/Présents\s*0/)).toBeInTheDocument();
 
     await user.click(teamButton(/Vue d'ensemble/));

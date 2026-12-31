@@ -37,18 +37,22 @@ describe("summarizePresence", () => {
       entry("3", "absent"),
       entry("4", "leave"),
       entry("5", "unavailable"),
+      entry("6", "left"),
+      entry("7", "off"),
     ]);
 
-    expect(summary.total).toBe(5);
+    expect(summary.total).toBe(7);
     expect(summary.counts).toEqual({
       office: 1,
       remote: 1,
       absent: 1,
       leave: 1,
       unavailable: 1,
+      left: 1,
+      off: 1,
     });
     expect(summary.present).toBe(2);
-    expect(summary.percent).toBe(40);
+    expect(summary.percent).toBe(29);
   });
 
   it("returns a zero rate when nobody is visible", () => {
