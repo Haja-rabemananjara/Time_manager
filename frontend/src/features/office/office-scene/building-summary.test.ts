@@ -54,7 +54,7 @@ describe("summarizeBuilding", () => {
     const itFloor = summary?.floors[departmentIndexOfPole("it")];
 
     expect(itFloor?.occupants).toEqual(["Alice Martin", "Bob Durand"]);
-    expect(summary?.occupantCount).toBe(2);
+    expect(summary?.peopleCount).toBe(2);
   });
 
   it("counts free seats over every floor", () => {
@@ -84,7 +84,7 @@ describe("summarizeBuilding", () => {
   it("counts the people the plan has no desk for", () => {
     const drawn = [seated(0, "Alice Martin", "it", "office")];
     const all = [...drawn, seated(1, "Zoé Roux", "it", "office")];
-    const summary = summarizeBuilding(0, drawn, peopleCount(all));
+    const summary = summarizeBuilding(0, drawn, occupantsOf(all));
     const itFloor = summary?.floors[departmentIndexOfPole("it")];
 
     expect(itFloor?.occupants).toEqual(["Alice Martin"]);

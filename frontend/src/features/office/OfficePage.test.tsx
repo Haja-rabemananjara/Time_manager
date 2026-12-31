@@ -214,7 +214,7 @@ describe("OfficePage, filters", () => {
   it("highlights on the first click and shows everyone again on the second", async () => {
     const user = userEvent.setup();
     await openPage();
-    expect(screen.getByText("7 personnes affichées")).toBeInTheDocument();
+    expect(screen.getByText("7 personnes")).toBeInTheDocument();
 
     await user.click(statusButton(/Présents/));
     expect(statusButton(/Présents/)).toHaveAttribute("aria-pressed", "true");
