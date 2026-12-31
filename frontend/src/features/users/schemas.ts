@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { phoneSchema } from "@/lib/phone";
 
 const poles = [
   "it",
@@ -16,11 +17,7 @@ export const userFormSchema = z.object({
     .trim()
     .min(1, "L'adresse e-mail est obligatoire.")
     .email("Adresse e-mail invalide."),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^[0-9+ .()-]*$/, "Numéro de téléphone invalide.")
-    .max(20, "20 caractères maximum."),
+  phone: phoneSchema,
   role: z.enum(["employee", "manager", "admin"]),
   pole: z.union([z.enum(poles), z.literal("")]),
   password: z
