@@ -481,8 +481,9 @@ users API, which only returns what the caller may see, and nobody is made up.
 Without WebGL, the page says so and the list still works. Each
 employee is a figure at their desk, coloured by today's status from
 `GET /api/v1/presence/today` (`backend/apps/presence/`). People at the office
-walk in from the street; remote workers sit at once; absent people (leave,
-unavailable, absent) sit faded, with their status next to their name. The
+walk in from the street; remote workers sit at once; the others (on leave,
+unavailable, clocked out, public holiday or weekend, absent) sit faded, with
+their status next to their name. The
 toolbar shows everyone, the present people (office and remote) or the absent
 ones, with a count on each button. The presence list beside the scene gives
 arrival times and filters. Sensitive absence reasons are never returned.
