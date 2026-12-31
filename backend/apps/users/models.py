@@ -85,6 +85,10 @@ class UserPreferences(models.Model):
         COMFORTABLE = "comfortable", "Comfortable"
         COMPACT = "compact", "Compact"
 
+    class Language(models.TextChoices):
+        FR = "fr", "Français"
+        EN = "en", "English"
+
     class TimeFormat(models.TextChoices):
         H24 = "h24", "24 h"
         H12 = "h12", "12 h"
@@ -136,7 +140,7 @@ class UserPreferences(models.Model):
         help_text="1 = lundi, 7 = dimanche.",
     )
     timezone = models.CharField(max_length=64, default="Europe/Paris")
-    language = models.CharField(max_length=10, default="fr")
+    language = models.CharField(max_length=10, choices=Language.choices, default=Language.FR)
     reminders_enabled = models.BooleanField(default=True)
     first_clock_in_reminder_min = models.PositiveSmallIntegerField(null=True, blank=True)
     second_clock_in_reminder_min = models.PositiveSmallIntegerField(null=True, blank=True)
@@ -166,6 +170,10 @@ class UserPreferences(models.Model):
             models.CheckConstraint(
                 condition=models.Q(font_scale__in=[90, 100, 115, 130]),
                 name="userpreferences_font_scale_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(language__in=["fr", "en"]),
+                name="userpreferences_language_valid",
             ),
             models.CheckConstraint(
                 condition=models.Q(week_start__in=[1, 7]),

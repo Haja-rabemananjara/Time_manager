@@ -154,6 +154,7 @@ class PreferencesSerializer(serializers.ModelSerializer):
             "theme",
             "font_scale",
             "reduce_motion",
+            "language",
             "wallpaper",
             "has_wallpaper_image",
             "reminders_enabled",
