@@ -6,3 +6,7 @@
 22ccaad18d3ce708919b6a240f710d49da1f9cad:.venv/lib/python3.12/site-packages/jwt/algorithms.py:generic-api-key:984
 22ccaad18d3ce708919b6a240f710d49da1f9cad:.venv/lib/python3.12/site-packages/jwt/algorithms.py:generic-api-key:1107
 22ccaad18d3ce708919b6a240f710d49da1f9cad:.venv/lib/python3.12/site-packages/pyjwt-2.15.1.dist-info/METADATA:jwt:77
+
+# The made-up password of the "forgotten password" tests. It opens no account.
+7cd6dc5d5dd08d30efe009f39be969482af40b0f:backend/apps/authentication/tests/test_password_reset.py:generic-api-key:18
+90395c87483424a26cb49a4c6891c9c37cfb7743:frontend/src/features/auth/password-reset.test.tsx:generic-api-key:9

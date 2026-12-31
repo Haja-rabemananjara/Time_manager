@@ -9,16 +9,16 @@ export const profileSchema = z.object({
 
 export type ProfileValues = z.infer<typeof profileSchema>;
 
+/** The rules a browser can check; the server also refuses the common ones. */
+export const newPassword = z
+  .string()
+  .min(12, "12 caractères minimum.")
+  .regex(/[^0-9]/, "Le mot de passe ne peut pas contenir que des chiffres.");
+
 export const passwordSchema = z
   .object({
     old_password: z.string().min(1, "Saisissez votre mot de passe actuel."),
-    new_password: z
-      .string()
-      .min(12, "12 caractères minimum.")
-      .regex(
-        /[^0-9]/,
-        "Le mot de passe ne peut pas contenir que des chiffres.",
-      ),
+    new_password: newPassword,
     confirm: z.string(),
   })
   .refine((values) => values.new_password === values.confirm, {

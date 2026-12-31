@@ -44,6 +44,12 @@ const TeamsListPage = page("/equipes", "default");
 const TeamFormPage = lazy(() => import("@/features/teams/pages/TeamFormPage"));
 const KioskPage = lazy(() => import("@/features/kiosk/KioskPage"));
 const ScanPage = lazy(() => import("@/features/kiosk/ScanPage"));
+const ForgotPasswordPage = lazy(
+  () => import("@/features/auth/ForgotPasswordPage"),
+);
+const ResetPasswordPage = lazy(
+  () => import("@/features/auth/ResetPasswordPage"),
+);
 
 function LoginRoute() {
   const navigate = useNavigate();
@@ -77,6 +83,22 @@ function App() {
       <OutsideNavigation />
       <Routes>
         <Route path="/connexion" element={<LoginRoute />} />
+        <Route
+          path="/mot-de-passe-oublie"
+          element={
+            <Suspense fallback={null}>
+              <ForgotPasswordPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/nouveau-mot-de-passe"
+          element={
+            <Suspense fallback={null}>
+              <ResetPasswordPage />
+            </Suspense>
+          }
+        />
         <Route
           path="/kiosk"
           element={

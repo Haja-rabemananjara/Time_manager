@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     ChangePasswordView,
+    ForgotPasswordView,
     LoginView,
     LogoutView,
     MfaConfirmView,
@@ -13,6 +14,7 @@ from .views import (
     MicrosoftLoginView,
     OtherSessionsView,
     RefreshView,
+    ResetPasswordView,
     SessionDetailView,
     SessionListView,
 )
@@ -26,6 +28,8 @@ urlpatterns = [
     path("sessions/others", OtherSessionsView.as_view(), name="auth-sessions-others"),
     path("sessions/<uuid:pk>", SessionDetailView.as_view(), name="auth-session"),
     path("change-password", ChangePasswordView.as_view(), name="auth-change-password"),
+    path("forgot-password", ForgotPasswordView.as_view(), name="auth-forgot-password"),
+    path("reset-password", ResetPasswordView.as_view(), name="auth-reset-password"),
     path("mfa", MfaStatusView.as_view(), name="auth-mfa"),
     path("mfa/setup", MfaSetupView.as_view(), name="auth-mfa-setup"),
     path("mfa/confirm", MfaConfirmView.as_view(), name="auth-mfa-confirm"),

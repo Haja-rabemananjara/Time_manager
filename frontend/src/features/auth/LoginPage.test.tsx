@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LoginPage } from "./LoginPage";
@@ -13,6 +14,13 @@ function setScreen(desktop: boolean) {
     }),
   );
 }
+
+const renderLogin = (expired = false) =>
+  render(
+    <MemoryRouter>
+      <LoginPage expired={expired} />
+    </MemoryRouter>,
+  );
 
 describe("LoginPage", () => {
   beforeEach(() => {
@@ -32,7 +40,7 @@ describe("LoginPage", () => {
 
   it("shows the brand panel with the day timeline on desktop", async () => {
     setScreen(true);
-    render(<LoginPage />);
+    renderLogin();
     expect(
       screen.getByRole("heading", { name: "Connexion" }),
     ).toBeInTheDocument();
@@ -44,7 +52,7 @@ describe("LoginPage", () => {
 
   it("shows the compact header on mobile", async () => {
     setScreen(false);
-    render(<LoginPage />);
+    renderLogin();
     expect(
       screen.getByRole("heading", { name: "Connexion" }),
     ).toBeInTheDocument();
@@ -53,14 +61,21 @@ describe("LoginPage", () => {
   });
 
   it("says when the last session ended for inactivity", () => {
-    render(<LoginPage expired />);
+    renderLogin(true);
     expect(screen.getByRole("note")).toHaveTextContent(
       "Vous avez été déconnecté(e) après 30 minutes sans activité.",
     );
   });
 
   it("says nothing on a normal visit", () => {
-    render(<LoginPage />);
+    renderLogin();
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
+  it("leads to the forgotten password page", () => {
+    renderLogin();
+    expect(
+      screen.getByRole("link", { name: "Mot de passe oublié ?" }),
+    ).toHaveAttribute("href", "/mot-de-passe-oublie");
   });
 });
