@@ -50,7 +50,11 @@ RUN apt-get update \
 COPY --from=builder /opt/venv /opt/venv
 
 WORKDIR /app
-COPY . .
+# Only what the server runs: nothing else of the folder can reach the image.
+COPY manage.py gunicorn.conf.py ./
+COPY config/ config/
+COPY core/ core/
+COPY apps/ apps/
 
 RUN DJANGO_SECRET_KEY=build-only DJANGO_ALLOWED_HOSTS=localhost \
     POSTGRES_DB=x POSTGRES_USER=x POSTGRES_PASSWORD=x \
