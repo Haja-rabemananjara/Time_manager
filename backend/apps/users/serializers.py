@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 from apps.system.models import SystemSettings
 from apps.users.models import User, UserPreferences
-
+from apps.users.phone import clean_phone
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
@@ -24,7 +24,14 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class UserCreateSerializer(serializers.ModelSerializer):
+class PhoneMixin(serializers.Serializer):
+    """Every form that takes a phone number checks it the same way."""
+
+    def validate_phone(self, value) -> str:
+        return clean_phone(value)
+
+
+class UserCreateSerializer(PhoneMixin, serializers.ModelSerializer):
     password = serializers.CharField(
         write_only=True,
         required=False,
@@ -56,7 +63,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
         return value
 
 
-class UserUpdateSerializer(serializers.ModelSerializer):
+class UserUpdateSerializer(PhoneMixin, serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["email", "first_name", "last_name", "phone", "pole", "role", "is_active"]
@@ -99,7 +106,7 @@ class UserUpdateSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class MeUpdateSerializer(serializers.ModelSerializer):
+class MeUpdateSerializer(PhoneMixin, serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["first_name", "last_name", "phone"]

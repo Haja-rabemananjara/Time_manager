@@ -79,7 +79,7 @@ class AnyAccept(DefaultContentNegotiation):
                     "first_name": "Chaymae",
                     "last_name": "Oisti",
                     "email": "chaymae@primebank.com",
-                    "phone_number": "0601020304",
+                    "phone": "0601020304",
                 },
                 request_only=True,
             )
@@ -97,7 +97,7 @@ class AnyAccept(DefaultContentNegotiation):
         examples=[
             OpenApiExample(
                 "Changer le téléphone",
-                value={"phone_number": "0611223344"},
+                value={"phone": "0611223344"},
                 request_only=True,
             )
         ],
@@ -234,7 +234,7 @@ class UserViewSet(viewsets.ModelViewSet):
         examples=[
             OpenApiExample(
                 "Changer mon téléphone",
-                value={"phone_number": "0611223344"},
+                value={"phone": "0611223344"},
                 request_only=True,
             )
         ],
