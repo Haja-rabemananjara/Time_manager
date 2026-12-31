@@ -268,7 +268,7 @@ class ResetPasswordView(APIView):
         reset_password(**serializer.validated_data)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-    
+
 def _sid(request) -> str | None:
     """The session of the device making the request."""
     return request.auth.get("sid") if request.auth else None

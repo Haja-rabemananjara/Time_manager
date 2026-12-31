@@ -17,7 +17,7 @@ export const newPassword = z
   .string()
   .min(12, "12 caractères minimum.")
   .regex(/[^0-9]/, "Le mot de passe ne peut pas contenir que des chiffres.");
-  
+
 export const passwordSchema = z
   .object({
     old_password: z.string().min(1, "Saisissez votre mot de passe actuel."),

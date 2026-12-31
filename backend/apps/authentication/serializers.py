@@ -68,7 +68,7 @@ class ResetPasswordSerializer(serializers.Serializer):
     token = serializers.CharField(write_only=True)
     new_password = serializers.CharField(write_only=True)
 
-    
+
 class SessionSerializer(serializers.ModelSerializer):
     current = serializers.SerializerMethodField()
 
