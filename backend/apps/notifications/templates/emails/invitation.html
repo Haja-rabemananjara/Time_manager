@@ -1,0 +1,17 @@
+{% extends "emails/base.html" %}
+
+{% block content %}
+  <p style="margin:0 0 20px;font-size:15px;line-height:1.6;">
+    Votre compte Time Manager a été créé. Connectez-vous avec votre
+    <a href="{{ login_url }}" style="color:#1E7B48;">compte Microsoft</a>,
+    ou créez votre mot de passe.
+  </p>
+  <a href="{{ link }}"
+     style="display:inline-block;background-color:#1E7B48;color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:10px;font-size:15px;font-weight:bold;">
+    Créer mon mot de passe
+  </a>
+  <p style="margin:24px 0 0;font-size:15px;line-height:1.6;">
+    Ce lien est valable {{ hours }} heures et ne sert qu'une fois. Passé ce délai,
+    choisissez « Mot de passe oublié » sur la page de connexion pour en recevoir un autre.
+  </p>
+{% endblock %}

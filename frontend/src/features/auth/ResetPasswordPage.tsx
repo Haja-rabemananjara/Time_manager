@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,8 +17,25 @@ const FIELDS = [
   ["confirm", "Confirmer le mot de passe"],
 ] as const;
 
-/** The page behind the e-mail link: "/nouveau-mot-de-passe#<user>.<token>". */
+const RESET = {
+  title: "Nouveau mot de passe",
+  submit: "Changer le mot de passe",
+  done: "Votre mot de passe est changé et tous vos appareils sont déconnectés.",
+};
+
+const INVITATION = {
+  title: "Créer mon mot de passe",
+  submit: "Créer mon mot de passe",
+  done: "Votre mot de passe est créé. Vous pouvez vous connecter.",
+};
+
+/**
+ * The page behind the e-mail link: "/nouveau-mot-de-passe#<user>.<token>".
+ * A new person comes with "?invitation=1": only the words differ.
+ */
 export default function ResetPasswordPage() {
+  const [params] = useSearchParams();
+  const texts = params.has("invitation") ? INVITATION : RESET;
   const [uid, token] = useLocation().hash.slice(1).split(".");
   const [step, setStep] = useState<"form" | "done" | "invalid">(
     uid && token ? "form" : "invalid",
@@ -49,17 +66,12 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthLayout
-      title="Nouveau mot de passe"
+      title={texts.title}
       intro="Il servira à vous connecter à Time Manager."
     >
       {/* Always there, so a screen reader announces the text when it comes. */}
       <div role="status" className="text-sm">
-        {step === "done" && (
-          <p>
-            Votre mot de passe est changé et tous vos appareils sont
-            déconnectés.
-          </p>
-        )}
+        {step === "done" && <p>{texts.done}</p>}
         {step === "invalid" && (
           <p>Ce lien n'est plus valable : il a expiré ou a déjà servi.</p>
         )}
@@ -95,7 +107,7 @@ export default function ResetPasswordPage() {
             votre nom.
           </p>
           <Button type="submit" className="h-10 w-full" disabled={isPending}>
-            {isPending ? "Enregistrement…" : "Changer le mot de passe"}
+            {isPending ? "Enregistrement…" : texts.submit}
           </Button>
         </form>
       )}
