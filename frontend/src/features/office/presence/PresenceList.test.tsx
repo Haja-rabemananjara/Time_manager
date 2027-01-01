@@ -60,4 +60,19 @@ describe("PresenceList", () => {
     expect(screen.getByText("Page 2 sur 2")).toBeInTheDocument();
     expect(rows()[0]).toBe("N16");
   });
+
+  it("shows the arrival and the departure of someone who has left", () => {
+    const [gone] = people(1);
+    render(
+      list([
+        {
+          ...gone,
+          status: "left",
+          arrival: "2026-12-21T07:30:00Z",
+          departure: "2026-12-21T16:00:00Z",
+        },
+      ]),
+    );
+    expect(screen.getByText(/08:30 → 17:00/)).toBeInTheDocument();
+  });
 });

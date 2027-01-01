@@ -4,7 +4,7 @@ import { PaginationBar } from "@/components/shared/PaginationBar";
 import { POLE_LABELS, fullName, userInitials } from "@/features/users/types";
 import { cn } from "@/lib/utils";
 
-import { STATUS_META, formatClockTime } from "./model";
+import { STATUS_META, formatClockTime, showsClockTimes } from "./model";
 import type { PresenceEntry } from "./types";
 
 type Props = {
@@ -48,8 +48,7 @@ export function PresenceList({ entries, selectedId, onSelect }: Props) {
           const pole = entry.pole
             ? POLE_LABELS[entry.pole]
             : "Sans département";
-          const showTimes =
-            entry.status === "office" || entry.status === "remote";
+          const showTimes = showsClockTimes(entry.status);
           return (
             <li key={entry.id}>
               <button

@@ -10,6 +10,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 
 import type { Pole } from "@/features/users/types";
+import { formatTime } from "@/lib/day";
 
 import type { PresenceEntry, PresenceStatus } from "./types";
 
@@ -181,11 +182,17 @@ export function managerOptions(entries: PresenceEntry[]): string[] {
   return [...names].sort((a, b) => a.localeCompare(b, "fr"));
 }
 
-/** Local HH:mm for an ISO datetime, or an em dash when there is none. */
+/**
+ * HH:mm on the clock of Paris for an ISO datetime, or an em dash when there
+ * is none. Never the computer's zone: a manager abroad sees company hours.
+ */
 export function formatClockTime(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleTimeString("fr-FR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return iso ? formatTime(iso) : "—";
 }
+
+/**
+ * Whether the arrival and departure times are shown: at work, or gone after
+ * clocking out. Absences carry no times, so nothing hints at them.
+ */
+export const showsClockTimes = (status: PresenceStatus) =>
+  status === "office" || status === "remote" || status === "left";

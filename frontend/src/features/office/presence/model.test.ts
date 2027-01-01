@@ -4,7 +4,9 @@ import type { PresenceEntry, PresenceStatus } from "./types";
 import {
   DEFAULT_FILTERS,
   filterPresence,
+  formatClockTime,
   managerOptions,
+  showsClockTimes,
   summarizePresence,
 } from "./model";
 
@@ -122,5 +124,21 @@ describe("managerOptions", () => {
       entry("3", "office", { managers: [] }),
     ]);
     expect(options).toEqual(["Ada Lovelace", "Grace Hopper"]);
+  });
+});
+
+describe("clock times", () => {
+  it("are read on the clock of Paris, whatever the computer's zone", () => {
+    // The tests run in UTC: 07:30 UTC is 08:30 in Paris in winter.
+    expect(formatClockTime("2026-12-21T07:30:00Z")).toBe("08:30");
+    expect(formatClockTime(null)).toBe("—");
+  });
+
+  it("are shown at work and after a clock-out, never for an absence", () => {
+    expect(showsClockTimes("office")).toBe(true);
+    expect(showsClockTimes("remote")).toBe(true);
+    expect(showsClockTimes("left")).toBe(true);
+    expect(showsClockTimes("unavailable")).toBe(false);
+    expect(showsClockTimes("leave")).toBe(false);
   });
 });

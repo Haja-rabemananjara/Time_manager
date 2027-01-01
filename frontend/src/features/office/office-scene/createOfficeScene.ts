@@ -139,7 +139,8 @@ type Tween = {
 
 /**
  * Creates the 3D office in a container: renderer, street, lights, and an
- * orbit camera (drag to rotate, wheel to zoom, no sideways sliding).
+ * orbit camera (drag to rotate, wheel to zoom, no sideways sliding; two
+ * fingers on a touch screen).
  * Buildings are clickable and highlight on hover. Rendering happens on demand:
  * a frame loop runs only during camera animations and auto-rotation.
  */
@@ -176,6 +177,10 @@ export function createOfficeScene(
   controls.rotateSpeed = 0.7;
   controls.zoomSpeed = 0.9;
   controls.autoRotateSpeed = 0.6;
+  // On a phone, one finger scrolls the page and two fingers turn and zoom:
+  // otherwise whoever swipes over the office stays stuck on it.
+  controls.touches = { ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE };
+  canvas.style.touchAction = "pan-y";
   controls.update();
 
   // Lights: a soft sky light, a warm sun casting shadows, and a cool fill from behind.
