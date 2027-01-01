@@ -1,4 +1,4 @@
-"""Forgotten password: a single-use link, sent by e-mail.
+"""Forgotten password and first password: a single-use link, sent by e-mail.
 
 Nothing is stored. The token is signed with the secret key and depends on the
 current password: once the password changes, every link already sent is dead.
@@ -17,6 +17,7 @@ from django.db import transaction
 from django.template.loader import render_to_string
 from rest_framework.exceptions import ValidationError
 
+from . import invitation_token
 from .sessions import close_others
 
 logger = logging.getLogger(__name__)
@@ -52,12 +53,27 @@ def send_reset_link(email: str) -> None:
     )
 
 
+def send_invitation(user) -> None:
+    """Invites a new person to sign in with Microsoft or to create a password.
+
+    Sent apart from the notifications: they are stored, and a link that opens
+    an account must not be.
+    """
+    token = invitation_token.make_token(user)
+    context = {
+        "link": f"{settings.FRONTEND_URL}/nouveau-mot-de-passe?invitation=1#{user.pk}.{token}",
+        "login_url": f"{settings.FRONTEND_URL}/connexion",
+        "hours": settings.INVITATION_TIMEOUT // 3600,
+    }
+    _deliver(_message(user, "Bienvenue sur PrimeBank", "invitation", context))
+
+
 def reset_password(uid, token: str, new_password: str) -> None:
     """Sets the new password and signs out every device."""
     with transaction.atomic():
         # Locked: the same link used twice at once works only the first time.
         user = get_user_model().objects.select_for_update().filter(pk=uid, is_active=True).first()
-        if user is None or not default_token_generator.check_token(user, token):
+        if user is None or not _opens(user, token):
             raise InvalidLink
         try:
             validate_password(new_password, user)
@@ -80,18 +96,29 @@ def reset_password(uid, token: str, new_password: str) -> None:
     )
 
 
+def _opens(user, token: str) -> bool:
+    """Whether this link, of either kind, lets this person choose a password."""
+    return default_token_generator.check_token(user, token) or invitation_token.check_token(
+        user, token
+    )
+
+
+def _message(user, title: str, template: str, context: dict) -> EmailMultiAlternatives:
+    context = {"title": title, **context}
+    message = EmailMultiAlternatives(
+        subject=title, body=render_to_string(f"emails/{template}.txt", context), to=[user.email]
+    )
+    message.attach_alternative(render_to_string(f"emails/{template}.html", context), "text/html")
+    return message
+
+
 def _send(user, title: str, template: str, context: dict) -> None:
     """Sends in the background.
 
     Waiting for the mail server would make the answer slower for a real
     account, and tell who has one.
     """
-    context = {"title": title, **context}
-    message = EmailMultiAlternatives(
-        subject=title, body=render_to_string(f"emails/{template}.txt", context), to=[user.email]
-    )
-    message.attach_alternative(render_to_string(f"emails/{template}.html", context), "text/html")
-    Thread(target=_deliver, args=(message,)).start()
+    Thread(target=_deliver, args=(_message(user, title, template, context),)).start()
 
 
 def _deliver(message) -> None:
