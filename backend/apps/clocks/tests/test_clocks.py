@@ -5,7 +5,9 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from apps.absences.models import Absence
 from apps.clocks.models import Clock
+from apps.clocks.selectors import LOCAL_TZ
 from apps.users.tests.factories import UserFactory
 
 
@@ -20,6 +22,25 @@ class ClockInTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["status"], "active")
         self.assertIsNone(response.data["clock_out"])
+
+    def test_clock_in_on_a_working_day_says_nothing(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.post(self.url, {"work_mode": "office"}, format="json")
+        self.assertIs(response.data["day_off"], False)
+
+    def test_clock_in_on_leave_is_accepted_and_told(self):
+        today = timezone.localdate(timezone=LOCAL_TZ)
+        Absence.objects.create(
+            user=self.user,
+            created_by=self.user,
+            type="paid_leave",
+            start_date=today,
+            end_date=today,
+        )
+        self.client.force_authenticate(self.user)
+        response = self.client.post(self.url, {"work_mode": "office"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertIs(response.data["day_off"], True)
 
     def test_clock_in_uses_server_time(self):
         self.client.force_authenticate(self.user)

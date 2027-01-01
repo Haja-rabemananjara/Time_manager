@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -211,6 +211,35 @@ describe("RequestsPage", () => {
     expect(toast.error).toHaveBeenCalledWith(
       "La demande n'a pas pu être envoyée. Réessayez.",
     );
+  });
+
+  it.each(["2026-10-21", "2026-10-24"])(
+    "refuses a past day or a weekend: %s",
+    async (day) => {
+      backend();
+      renderPage();
+      const form = screen.getByRole("form", {
+        name: "Demander le télétravail",
+      });
+      fireEvent.change(within(form).getByLabelText("Jour"), {
+        target: { value: day },
+      });
+      expect(
+        within(form).getByText(
+          "Choisissez un jour à venir, du lundi au vendredi.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(form).getByRole("button", { name: "Envoyer la demande" }),
+      ).toBeDisabled();
+    },
+  );
+
+  it("starts on Monday when opened on a weekend", () => {
+    vi.setSystemTime(new Date(2026, 9, 24, 10, 0));
+    backend();
+    renderPage();
+    expect(screen.getByLabelText("Jour")).toHaveValue("2026-10-26");
   });
 
   it("refuses an end before the start", async () => {

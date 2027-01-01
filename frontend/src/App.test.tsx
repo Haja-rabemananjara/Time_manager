@@ -19,6 +19,13 @@ import { fakeToken } from "./test/fake-token";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
+// Loading pages ahead could go on after the last test: src/lib/pages.test.ts covers it.
+vi.mock("@/lib/pages", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/pages")>()),
+  preloadPage: vi.fn(),
+  preloadWhenIdle: vi.fn(),
+}));
+
 vi.mock("@/components/shared/notifications/api", () => ({
   fetchNotifications: vi.fn().mockResolvedValue({
     count: 0,

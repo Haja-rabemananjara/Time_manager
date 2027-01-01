@@ -18,10 +18,11 @@ function statusBelow(
 }
 
 const DESCRIPTIONS: Record<string, string> = {
-  punctuality: "Arrivées à 10 minutes près de l'heure prévue.",
+  punctuality: "Arrivées au plus tard 10 minutes après l'heure prévue.",
   completeness: "Journées dont chaque pointage a une entrée et une sortie.",
   hours_balance: "Heures travaillées moins heures dues au contrat.",
-  planning_compliance: "Heures planifiées travaillées sur le créneau prévu.",
+  planning_compliance:
+    "Heures planifiées faites sur le créneau prévu, hors absences et jusqu'à hier.",
 };
 
 /** Display hints for a KPI of `GET /v1/reports/global/`, keyed by its `key`. */

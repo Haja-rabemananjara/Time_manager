@@ -45,6 +45,9 @@ PUBLIC = {
     ("POST", "/api/v1/auth/login"): 400,
     ("POST", "/api/v1/auth/microsoft"): 400,
     ("POST", "/api/v1/auth/refresh"): 400,
+    ("POST", "/api/v1/auth/mfa/verify"): 400,
+    ("POST", "/api/v1/auth/forgot-password"): 400,
+    ("POST", "/api/v1/auth/reset-password"): 400,
 }
 
 PERIOD = "?from={yesterday}&to={yesterday}"
@@ -90,12 +93,14 @@ MATRIX = [
     ("GET", "users/{target}/", None, 401, 404, 404, 200, 200),
     ("PATCH", "users/{target}/", {"phone": "0601020304"}, 401, 404, 404, 200, 200),
     ("PATCH", "users/{target}/", {"role": "manager"}, 401, 404, 404, 400, 200),
+    ("PATCH", "users/{target}/", {"email": "new@primebank.test"}, 401, 404, 404, 400, 200),
     ("PATCH", "users/{target}/", {"is_active": False}, 401, 404, 404, 400, 200),
     ("DELETE", "users/{target}/", None, 401, 403, 403, 403, 204),
     ("POST", "users/import/", None, 401, 403, 403, 403, 400),
     ("GET", "users/me/", None, 401, 200, 200, 200, 200),
     ("PATCH", "users/me/", {"phone": "0601020304"}, 401, 200, 200, 200, 200),
-    ("DELETE", "users/me/", None, 401, 204, 204, 204, 204),
+    # Both managers lead a team: someone else has to take it over first.
+    ("DELETE", "users/me/", None, 401, 204, 400, 400, 204),
     ("GET", "users/me/preferences/", None, 401, 200, 200, 200, 200),
     ("PATCH", "users/me/preferences/", {"theme": "dark"}, 401, 200, 200, 200, 200),
     ("GET", "users/me/wallpaper/", None, 401, 404, 404, 404, 404),  # none imported yet
@@ -112,7 +117,10 @@ MATRIX = [
     ("GET", "clocks/me/summary", None, 401, 200, 200, 200, 200),
     ("GET", "clocks/me/review", None, 401, 200, 200, 200, 200),
     ("GET", "clocks/me/current", None, 401, 200, 200, 200, 200),
+    # Kiosk screen only (X-Kiosk-Key): a person, whatever their role, is never a kiosk
+    ("GET", "kiosks/code", None, 401, 403, 403, 403, 403),
     ("GET", "presence", None, 401, 200, 200, 200, 200),
+    ("GET", "presence/today", None, 401, 200, 200, 200, 200),
     # Teams
     ("GET", "teams/", None, 401, 200, 200, 200, 200),
     ("POST", "teams/", {"name": "New", "manager_id": "{manager}"}, 401, 403, 403, 403, 201),
@@ -135,6 +143,13 @@ MATRIX = [
         *(401, 403, 404, 200, 200),
     ),
     ("POST", "corrections/{correction}/reject/", {"comment": "Non"}, 401, 403, 404, 200, 200),
+    ("GET", "corrections/closing/?until={later}", None, 401, 403, 403, 403, 200),
+    (
+        "POST",
+        "corrections/closing/remind/",
+        {"manager": "{manager}", "until": "{later}"},
+        *(401, 403, 403, 403, 200),
+    ),
     # Schedules
     ("GET", "schedules/", None, 401, 200, 200, 200, 200),
     ("POST", "schedules/", SLOT, 401, 403, 403, 201, 201),
@@ -195,6 +210,11 @@ MATRIX = [
     ("DELETE", "auth/sessions/others", None, 401, 200, 200, 200, 200),
     ("DELETE", "auth/sessions/{session}", None, 401, 404, 404, 404, 404),
     ("POST", "auth/change-password", None, 401, 400, 400, 400, 400),
+    ("GET", "auth/mfa", None, 401, 200, 200, 200, 200),
+    ("POST", "auth/mfa/setup", None, 401, 200, 200, 200, 200),
+    ("POST", "auth/mfa/confirm", None, 401, 400, 400, 400, 400),
+    ("POST", "auth/mfa/recovery-codes", None, 401, 400, 400, 400, 400),
+    ("POST", "auth/mfa/disable", None, 401, 400, 400, 400, 400),
     # Notifications: always one's own, admins included
     ("GET", "notifications", None, 401, 200, 200, 200, 200),
     ("PATCH", "notifications/{notification}/read", None, 401, 404, 404, 404, 404),
@@ -242,6 +262,7 @@ def world():
 
     employee, target, outsider = UserFactory(), UserFactory(), UserFactory()
     manager, other, admin = ManagerFactory(), ManagerFactory(), AdminFactory()
+    AdminFactory()  # A second one: the last admin cannot delete their account.
     team = Team.objects.create(name="Support", manager=manager)
     empty_team = Team.objects.create(name="Empty", manager=manager)
     Team.objects.create(name="Finance", manager=other)

@@ -25,6 +25,7 @@ PAYLOADS = {
     },
     "correction_submitted": {"employee_name": "Jean Dupont", "date": "15/12/2026"},
     "correction_decided": {"date": "2026-10-22", "decision": "approuvée"},
+    "corrections_reminder": {"waiting": "2 demandes attendent", "until": "31/12/2026"},
     "compliance_alert": {"detail": "11h travaillées"},
     "role_changed": {"role": "manager"},
     "team_changed": {"team_name": "Support"},
@@ -33,6 +34,9 @@ PAYLOADS = {
     "leave_decided": {"period": "le 05/01/2026", "decision": "approved"},
     "remote_decided": {"date": "2026-01-05", "decision": "approved"},
     "feedback_received": {"category": "Idée", "author_name": "Ana L", "excerpt": "Un export"},
+    "mfa_enabled": {},
+    "mfa_disabled": {},
+    "mfa_recovery_code_used": {"left": 7},
 }
 
 

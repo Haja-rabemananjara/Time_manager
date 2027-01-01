@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
 import { ManagerPage } from "@/features/manager/ManagerPage";
 import { apiFetch } from "@/lib/api-client";
+import { fakeToken } from "@/test/fake-token";
 
 /** The mocked apiFetch. Each test file still declares its own vi.mock call. */
 export const mockedFetch = vi.mocked(apiFetch);
@@ -189,4 +190,24 @@ export function renderPage(path = "/manager") {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+/**
+ * Signed in as the manager u1 on Thursday 22 October 2026 at 13:10, for every
+ * test of the calling describe block.
+ */
+export function setupManagerSession() {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 9, 22, 13, 10));
+    sessionStorage.setItem(
+      "tm.access",
+      fakeToken("manager", "m@pb.fr", { user_id: "u1" }),
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    mockedFetch.mockReset();
+    sessionStorage.clear();
+  });
 }

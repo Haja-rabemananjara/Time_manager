@@ -21,6 +21,7 @@ Profile: "Sonar way core", the default one. Read on 28 December 2026, branch `de
 | CI and Docker dependencies not locked | 19 | Exact versions, hashes, commit digests, no install scripts |
 | Sorting and `reduce` that could give a wrong order | 8 | Explicit comparison and initial value |
 | Others (unhandled promise, slow regular expression, HTTP methods, focus, demo data) | 5 | Corrected one by one |
+| `COPY . .` in the backend image | 1 | Explicit list of what the server runs: `manage.py`, `gunicorn.conf.py`, `config/`, `core/`, `apps/` |
 
 ## Justified
 
@@ -30,7 +31,6 @@ A finding is ignored only for one rule in one file, in `sonar-project.properties
 | --- | --- | --- |
 | Pseudorandom generator (`python:S2245`) | `backend/apps/system/demo_data.py` | It draws demo schedules, never a password or a token. Each draw has a fixed seed so that two runs give the same data, which a secure generator cannot do. `seed_demo` refuses to run outside development. |
 | `tabIndex` on a non-interactive element (`typescript:S6845`) | `frontend/src/features/reports/components/ScrollBox.tsx` | Without it, a keyboard user cannot scroll the table. The area has a role and a name for screen readers. |
-| `COPY . .` in the image | `backend/Dockerfile` | `.dockerignore` keeps the `.env` files, the tests and the media out. Accepted in SonarQube. |
 | Public writable directory | `backend/gunicorn.conf.py` | `/dev/shm` only holds the heartbeat files of the workers. Marked as a false positive in SonarQube. |
 
 ## When a new finding appears

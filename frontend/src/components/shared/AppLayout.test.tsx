@@ -29,6 +29,12 @@ vi.mock("@/components/shared/notifications/api", () => ({
   markAllNotificationsRead: vi.fn(),
 }));
 
+// Loading pages ahead could go on after the last test: src/lib/pages.test.ts covers it.
+vi.mock("@/lib/pages", () => ({
+  preloadPage: vi.fn(),
+  preloadWhenIdle: vi.fn(),
+}));
+
 function renderLayout(role?: Role, path = "/accueil") {
   if (role) {
     sessionStorage.setItem(

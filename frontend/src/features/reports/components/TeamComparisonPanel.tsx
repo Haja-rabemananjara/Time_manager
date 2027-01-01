@@ -30,6 +30,7 @@ export type TeamComparison = {
     violations: number;
     gap_hours: number | null;
     remote_percent: number | null;
+    onsite_percent: number | null;
     alerts: Indicator[];
   }[];
 };
@@ -47,7 +48,7 @@ const percent = (value: number | null) =>
 function thresholdsText({ thresholds }: TeamComparison) {
   const parts = [
     "tout dépassement légal",
-    `écart au contrat de plus de ${NUMBER.format(thresholds.gap_hours)} h`,
+    `écart au contrat de plus de ${NUMBER.format(thresholds.gap_hours)} h sur la période`,
   ];
   if (thresholds.remote_percent !== null) {
     parts.push(
@@ -69,7 +70,7 @@ function Value({ alert, text }: { alert: boolean; text: string }) {
   );
 }
 
-/** The same three indicators side by side for every team, never per person. */
+/** The same indicators side by side for every team, never per person. */
 export function TeamComparisonPanel({
   from,
   to,
@@ -115,6 +116,7 @@ export function TeamComparisonPanel({
                   Écart moyen au contrat
                 </TableHead>
                 <TableHead className="text-right">Télétravail</TableHead>
+                <TableHead className="text-right">Confirmé en borne</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -144,11 +146,20 @@ export function TeamComparisonPanel({
                       text={percent(row.remote_percent)}
                     />
                   </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {percent(row.onsite_percent)}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </ScrollBox>
+      )}
+      {state.status === "ready" && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          Confirmé en borne : part des jours pointés avec un scan à une borne,
+          masquée sous 5 personnes.
+        </p>
       )}
     </ReportPanel>
   );

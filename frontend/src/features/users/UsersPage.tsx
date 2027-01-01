@@ -37,10 +37,11 @@ import {
 } from "@/components/ui/table";
 import { ROLE_LABELS, type Role } from "@/features/auth/jwt";
 import { getCurrentUser } from "@/features/auth/token-storage";
+import { DeactivateUserDialog } from "./components/DeactivateUserDialog";
 import { ImportUsersDialog } from "./components/ImportUsersDialog";
 import { SortableHead } from "./components/SortableHead";
 import { UserFormDialog } from "./components/UserFormDialog";
-import { useUserActions } from "./hooks/use-user-actions";
+import { ApiError, useUserActions } from "./hooks/use-user-actions";
 import { useUsers } from "./hooks/use-users";
 import type { UserFormValues } from "./schemas";
 import {
@@ -148,9 +149,11 @@ export function UsersPage() {
   async function saveUser(values: UserFormValues) {
     const { password, ...details } = values;
     if (editing) {
-      const { email: _email, ...changes } = details;
-      void _email;
-      if (!isAdmin) delete (changes as Partial<UserFormValues>).role;
+      const changes: Partial<UserFormValues> = { ...details };
+      if (!isAdmin) {
+        delete changes.email;
+        delete changes.role;
+      }
       await actions.updateUser(editing.id, changes);
       toast.success(`${values.first_name} ${values.last_name} a été modifié.`);
     } else {
@@ -163,19 +166,18 @@ export function UsersPage() {
     reload();
   }
 
-  async function confirmToggle() {
+  async function confirmReactivation() {
     if (!toToggle) return;
     try {
-      if (toToggle.is_active) {
-        await actions.deactivateUser(toToggle.id);
-        toast.success(`${fullName(toToggle)} a été désactivé.`);
-      } else {
-        await actions.reactivateUser(toToggle.id);
-        toast.success(`${fullName(toToggle)} a été réactivé.`);
-      }
+      await actions.reactivateUser(toToggle.id);
+      toast.success(`${fullName(toToggle)} a été réactivé.`);
       reload();
-    } catch {
-      toast.error("L'action n'a pas abouti. Réessayez.");
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : "L'action n'a pas abouti. Réessayez.",
+      );
     } finally {
       setToToggle(null);
     }
@@ -513,24 +515,24 @@ export function UsersPage() {
         />
       )}
 
-      <ConfirmDialog
-        open={Boolean(toToggle)}
-        onOpenChange={(open) => !open && setToToggle(null)}
-        title={
-          toToggle?.is_active
-            ? `Désactiver ${toToggle ? fullName(toToggle) : ""} ?`
-            : `Réactiver ${toToggle ? fullName(toToggle) : ""} ?`
-        }
-        description={
-          toToggle?.is_active
-            ? "Cette personne ne pourra plus se connecter. Ses pointages sont conservés et vous pourrez réactiver le compte à tout moment."
-            : "Cette personne pourra de nouveau se connecter avec ses identifiants."
-        }
-        confirmLabel={toToggle?.is_active ? "Désactiver" : "Réactiver"}
-        destructive={toToggle?.is_active}
-        onConfirm={confirmToggle}
-        isPending={actions.isPending}
-      />
+      {toToggle?.is_active && (
+        <DeactivateUserDialog
+          user={toToggle}
+          onClose={() => setToToggle(null)}
+          onDone={reload}
+        />
+      )}
+      {toToggle && !toToggle.is_active && (
+        <ConfirmDialog
+          open
+          onOpenChange={() => setToToggle(null)}
+          title={`Réactiver ${fullName(toToggle)} ?`}
+          description="Cette personne pourra de nouveau se connecter avec ses identifiants."
+          confirmLabel="Réactiver"
+          onConfirm={confirmReactivation}
+          isPending={actions.isPending}
+        />
+      )}
     </div>
   );
 }

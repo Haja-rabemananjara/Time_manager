@@ -133,6 +133,9 @@ cp .env.example .env
 docker compose up --build
 ```
 
+This stack uses the production settings: set `MFA_ENCRYPTION_KEY` in `.env`
+first (see [Two-step sign-in](#two-step-sign-in)), or the backend does not start.
+
 | Service              | URL                       |
 | -------------------- | ------------------------- |
 | Frontend             | <http://localhost>          |
@@ -188,10 +191,12 @@ cp .env.prod.example .env.prod
 docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
 ```
 
-`.env.prod` is never committed. Generate a fresh secret key for it:
+`.env.prod` is never committed. Generate a fresh secret key and a key for the
+two-step sign-in for it:
 
 ```bash
-python -c "import secrets; print(secrets.token_urlsafe(64))"
+python -c "import secrets; print(secrets.token_urlsafe(64))"                       # DJANGO_SECRET_KEY
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"  # MFA_ENCRYPTION_KEY
 ```
 
 What differs from the local stack:
@@ -221,7 +226,8 @@ timemanager.hajalab.fr (DNS A record, OVH)
 
 The machine runs `docker-compose.prod.yml` plus `docker-compose.azure.yml`,
 which adds Caddy (the name is historical, nothing in it is specific to Azure).
-Images are built on a PC and sent over SSH: nothing is built on the server.
+Images are built by GitHub Actions on the personal mirror and pulled from GHCR:
+nothing is built on the server, nor on a PC.
 
 **Once, before the first deployment**
 
@@ -231,50 +237,55 @@ Images are built on a PC and sent over SSH: nothing is built on the server.
 - An Elastic IP on the instance, and a DNS `A` record pointing to it.
 - `.env.prod` from `.env.prod.example`: new secrets, `SITE_ADDRESS` and
   `DJANGO_ALLOWED_HOSTS` = the host name, `FRONTEND_URL` = `https://` + the host
-  name, `AZURE_CLIENT_ID` / `AZURE_TENANT_ID`, `ASSISTANT_API_KEY` (Groq, `gsk_`).
-  Never `DEMO_PASSWORD`.
+  name, `AZURE_CLIENT_ID` / `AZURE_TENANT_ID`, `ASSISTANT_API_KEY` (Groq, `gsk_`),
+  `MFA_ENCRYPTION_KEY` (its own key, saved with the other secrets),
+  `IMAGE_REGISTRY=ghcr.io/haja-rabemananjara`. Never `DEMO_PASSWORD`.
+- If the GHCR packages are private: `sudo docker login ghcr.io` once on the VM,
+  with a token that can read packages.
 - Microsoft Entra ID, *Authentication*: add `https://<host>/redirect.html` as a
   single-page application address. Every new address of the site needs it.
 
 **Session variables** (in zsh, write `${=PROD}` where bash takes `$PROD`)
 
 ```bash
-HOST=timemanager.hajalab.fr
+VM=timemanager.hajalab.fr
 KEY=~/.ssh/timemanager.pem
 PROD="docker compose --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.azure.yml"
-IMAGES=ghcr.io/epitechmscpropromo2028/time-manager
-export APP_VERSION=$(git rev-parse --short HEAD)   # or a tag: vX.Y.Z
+export APP_VERSION=vX.Y.Z   # a published tag
 ```
 
-**Deploy or update the application** (from a clean working tree)
+**Deploy or update the application**
+
+1. Publish the images: push a tag (see [Versions](#versions-and-releases-semver)).
+   On the mirror, `release.yml` builds both images, scans them with Trivy and
+   pushes `ghcr.io/haja-rabemananjara/time-manager-{backend,frontend}:<tag>`.
+2. Send the compose files, pull the tag and restart:
 
 ```bash
-${=PROD} build backend frontend
-docker save $IMAGES-backend:$APP_VERSION $IMAGES-frontend:$APP_VERSION | gzip \
-  | ssh -i $KEY ubuntu@$HOST 'gunzip | sudo docker load'
 tar cz docker-compose.prod.yml docker-compose.azure.yml caddy nginx .env.prod \
-  | ssh -i $KEY ubuntu@$HOST 'mkdir -p app && tar xz -C app && chmod 600 app/.env.prod'
-ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD up -d --no-build"
+  | ssh -i $KEY ubuntu@$VM 'mkdir -p app && tar xz -C app && chmod 600 app/.env.prod'
+ssh -i $KEY ubuntu@$VM "cd app && sudo APP_VERSION=$APP_VERSION $PROD pull && sudo APP_VERSION=$APP_VERSION $PROD up -d --no-build"
 ```
 
-`init`, `backend` and `scheduler` share one image: build only `backend` and
-`frontend`, or the three builds collide. The previous image stays on the
-machine, so going back is the last command with the old `APP_VERSION`.
+`init` migrates the database before the backend starts. The previous image
+stays on the machine, so going back is the last command with the old `APP_VERSION`.
 
 **Change settings only** (`.env.prod`): send the file again (the `tar` line),
 then recreate the backend. If the site answers 502 afterwards, restart nginx.
 
 ```bash
-ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD up -d --no-build --force-recreate backend"
-ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD restart nginx"
+ssh -i $KEY ubuntu@$VM "cd app && sudo APP_VERSION=$APP_VERSION $PROD up -d --no-build --force-recreate backend"
+ssh -i $KEY ubuntu@$VM "cd app && sudo APP_VERSION=$APP_VERSION $PROD restart nginx"
 ```
 
-The Microsoft client and tenant IDs are written into the frontend when it is built: after changing them, rebuild and send the frontend too.
+The Microsoft client and tenant IDs are written into the frontend when it is
+built, from the mirror's repository variables `AZURE_CLIENT_ID` and
+`AZURE_TENANT_ID`: after changing them, publish a new tag.
 
 **Demo data** (the password is typed on the server and differs from the local one)
 
 ```bash
-ssh -t -i $KEY ubuntu@$HOST "cd app && read -rsp 'Demo password: ' DEMO_PASSWORD && echo && export DEMO_PASSWORD && \
+ssh -t -i $KEY ubuntu@$VM "cd app && read -rsp 'Demo password: ' DEMO_PASSWORD && echo && export DEMO_PASSWORD && \
   sudo --preserve-env=DEMO_PASSWORD APP_VERSION=$APP_VERSION $PROD run --rm -e DEMO_PASSWORD -e POSTGRES_HOST=db \
   -e DJANGO_SETTINGS_MODULE=config.settings.dev backend python manage.py seed_demo --reset --weeks 12"
 ```
@@ -285,8 +296,8 @@ but the demo teams are created again: give them back to their managers.
 **Logs and state**
 
 ```bash
-ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD ps -a"
-ssh -i $KEY ubuntu@$HOST "cd app && sudo APP_VERSION=$APP_VERSION $PROD logs backend --tail 50"
+ssh -i $KEY ubuntu@$VM "cd app && sudo APP_VERSION=$APP_VERSION $PROD ps -a"
+ssh -i $KEY ubuntu@$VM "cd app && sudo APP_VERSION=$APP_VERSION $PROD logs backend --tail 50"
 ```
 
 Data lives in Docker volumes (`tm-prod_pg_data`, `tm-prod_media_data`,
@@ -415,6 +426,41 @@ following one writes nothing to the log. The API behind it is
 - One open clock per person: a second clock-in creates nothing and returns the open one (HTTP 200), so a double click or a retry is harmless. A partial unique index in the database enforces it.
 - Night shifts are not part of the company's organisation. If a clock still crosses midnight, reports split its hours by calendar day, while legal checks count them on the day it started.
 
+## Clock-in kiosk
+
+A screen at the entrance shows a QR code and the same 6-digit code, both
+changing every 30 seconds. The employee scans it with their phone, or types the
+code from « Pointer avec le code de la borne », then taps once: the button
+records the arrival or the departure according to the open clock, never the
+time of day.
+
+```
+screen /kiosk  -- GET /api/v1/kiosks/code (X-Kiosk-Key) -->  code + seconds left
+phone /scan?c=482193  -- POST /api/v1/clocks/in|out {kiosk_code} -->  source qr + kiosk
+```
+
+- Create a kiosk: `python manage.py create_kiosk Accueil --location Hall`
+  (online: `$PROD exec backend ...` on the VM). The key is shown once; only its
+  SHA-256 hash is stored. Open `/kiosk` on the screen and paste it: it stays in
+  that browser. `/kiosk?reset` forgets it; a disabled kiosk asks for a new key.
+- The code is computed by the server from a seed encrypted with
+  `MFA_ENCRYPTION_KEY`, which never reaches the screen. It is valid during its
+  30 seconds and the previous ones (typing time), never the next ones, and it is
+  not single use: everyone arriving at once scans the same one. Clocking stays
+  limited to 10 requests per minute per person.
+- A kiosk clock forces the office mode and counts like any other clock in every
+  KPI. Reports only add « Confirmé en borne » to the team comparison: the share
+  of clocked days with a scan, hidden under 5 people. No geolocation, no photo.
+- On the phone, sign in with « Rester connecté »: the camera opens the link in
+  a new tab, which cannot read a session kept for one tab only.
+
+## Public holidays
+
+The eleven French public holidays are computed for any year in
+`backend/core/holidays.py`. They owe no hours, and a slot planned on one of them
+is not expected in the KPIs. Hours clocked on a public holiday still count. The
+two extra days of Alsace-Moselle are left out, and Whit Monday counts as a day off.
+
 ## Monthly statement of hours
 
 « Mes pointages » offers a PDF of any finished month among the last twelve:
@@ -425,10 +471,32 @@ health and family reasons from managers, and is not a payslip: the application
 holds no pay. Reading someone else's statement is recorded in the audit log.
 The API is `/api/v1/reports/timesheet/?month=2026-11&user=<id>`.
 
+## 3D office view
+
+The "Plan du bureau" screen (`/bureau`, visible to every role) draws the head
+office in 3D with three.js: one floor per pole (five floors), up to 24 desks
+per floor (120 in total). It is a view by team, not a seating plan: beyond the
+seats, people are in the presence list beside it. Desks are filled from the
+users API, which only returns what the caller may see, and nobody is made up.
+Without WebGL, the page says so and the list still works. Each
+employee is a figure at their desk, coloured by today's status from
+`GET /api/v1/presence/today` (`backend/apps/presence/`). People at the office
+walk in from the street; remote workers sit at once; the others (on leave,
+unavailable, clocked out, public holiday or weekend, absent) sit faded, with
+their status next to their name. The
+toolbar shows everyone, the present people (office and remote) or the absent
+ones, with a count on each button. The presence list beside the scene gives
+arrival times and filters. Sensitive absence reasons are never returned.
+
+Demo data stops before today, so in development run
+`python manage.py seed_presence_today` (DEBUG only, local database) to give the
+demo accounts a status for today; `--reset` removes it.
+
 ## Clock corrections
 
 An employee can ask to correct one of their clocks, or to add a forgotten
-arrival, with a reason (up to 30 days back, never in the future). A manager of
+arrival, with a reason (up to 30 days back, never in the future, 14 hours at
+most with the default `incomplete_after_hours`). A manager of
 the team, or an admin, approves or rejects it; nobody decides their own
 request, so a manager's request goes to an admin. Approving never edits the
 original clock: it creates a new one linked through `replaces` and marks the
@@ -437,13 +505,20 @@ request can be pending per clock. For a forgotten arrival, the approver gives
 the work mode. The API is `/api/v1/corrections/` (`scope=mine|team`, `approve`,
 `reject`), documented in Swagger. Every decision is recorded in the audit log.
 
-In the web app, a clock marked incomplete shows "Déclarer mon départ" in
-« Mes pointages ». The person gives the time they left and a reason; the
-request goes to their managers, who see it on the manager page under
+In the web app, « Mes pointages » offers three requests: "Déclarer mon départ"
+on a clock marked incomplete, "Corriger" on a finished clock, and "Ajouter un
+pointage oublié" for a day nobody clocked. The person gives the times and a
+reason; the request goes to their managers, who see it on the manager page under
 « Pointages à corriger ». A person without a manager notifies the admins
 instead, who find the same list on their home page while a request waits. A
 refusal always
 carries a comment, sent back to the person. Both sides are notified.
+
+
+Before a month is closed, admins open « Avant clôture » (`/cloture`): requests
+still waiting, grouped by the manager who decides, plus the number of forgotten
+departures nobody declared. « Relancer » notifies the manager, once a day at
+most. The API is `/api/v1/corrections/closing/` and `closing/remind/`.
 
 ## Leave requests
 
@@ -453,6 +528,8 @@ manager notifies the admins, who find the request on their home page. Accepting
 records the absence and closes the request in one transaction, so a pending
 request never counts in the KPIs. A refusal always carries a comment, and
 nobody decides on their own request. A sick leave is declared, not requested.
+Paid leave and RTT are limited to 24 working days (Saturdays included) per
+request, the other types to one year.
 The API is `/api/v1/leave-requests/` (`scope=mine|team`, `approve`, `reject`).
 
 ## Signed-in devices
@@ -463,9 +540,46 @@ session id travels in the tokens (claim `sid`), so it survives the rotation of
 the refresh token. In Paramètres > « Appareils connectés » a person sees their
 devices and signs one, or all the others, out. A closed session is refused on
 its next request, without waiting for the access token to expire. Logging out
-closes the session too. A session unused for 7 days is deleted at the next
-login. API: `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/<id>`,
+closes the session too, and changing the password closes all the others. A
+session unused for 7 days is deleted at the next login. API: `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/<id>`,
 `DELETE /api/v1/auth/sessions/others`.
+
+## Two-step sign-in
+
+Optional, for the password login only: the Microsoft login keeps the rules of
+Entra ID. In Paramètres > « Double authentification » a person scans a QR code
+with an authenticator app (Microsoft Authenticator, Google Authenticator), or
+types its key, then confirms with a first code and gets 8 single-use recovery
+codes, shown once.
+
+```
+email + password -> MFA off: tokens
+                 -> MFA on:  { mfa_required, mfa_token } (5 min)
+mfa_token + code -> tokens   (POST /api/v1/auth/mfa/verify)
+```
+
+- The secret is encrypted with `MFA_ENCRYPTION_KEY` (Fernet); recovery codes are
+  hashed. Losing the key disables every two-step sign-in: keep a copy. Empty in
+  development, a key derived from `DJANGO_SECRET_KEY` is used; production refuses
+  to start without one.
+- A code is accepted once (no replay), 5 attempts per 10 minutes.
+- Turning it off asks for the password and a code. Activation, deactivation and
+  each recovery code used are audited and sent by e-mail, whatever the
+  notification settings.
+- Known limits: no "remember this device"; an account without a password
+  (Microsoft only) cannot turn it off by itself.
+
+API: `GET /api/v1/auth/mfa`, `POST /api/v1/auth/mfa/setup`, `.../confirm`,
+`.../verify`, `.../recovery-codes`, `.../disable`.
+
+## Forgotten password
+
+The sign-in page leads to a form that asks for an e-mail address. If an active
+account has it, a link is sent. It lives 30 minutes (`PASSWORD_RESET_TIMEOUT`)
+and works once: nothing is stored, the token depends on the current password.
+The answer is the same when no account exists, with 3 requests per hour for one
+address. A new password signs out every device and is confirmed by e-mail; the
+two-step sign-in stays required. The link starts with `FRONTEND_URL`.
 
 ## Idle logout
 
@@ -572,9 +686,9 @@ Format: `vMAJOR.MINOR.PATCH` (e.g. `v0.1.0`). An `-rc.1` does not move `latest`.
 | `v1.0.0` | Final defence |
 
 To publish: `git tag -a vX.Y.Z -m "message"` then `git push origin vX.Y.Z`.
-There is no release workflow: the school repository cannot publish to GHCR.
-To put a tag online, `git checkout vX.Y.Z`, set `APP_VERSION=vX.Y.Z` and follow
-[Online](#online).
+`release.yml` runs on the personal mirror only (repository variable
+`RELEASE_ENABLED=true`): the school repository cannot publish to GHCR. Once the
+images are published, set `APP_VERSION=vX.Y.Z` and follow [Online](#online).
 
 ---
 

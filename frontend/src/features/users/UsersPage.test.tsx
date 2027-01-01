@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeToken } from "@/test/fake-token";
@@ -261,6 +262,29 @@ describe("UsersPage", () => {
     );
   });
 
+  it("shows why the server refuses a deactivation", async () => {
+    const message = "C'est le dernier administrateur actif.";
+    const shown = vi.spyOn(toast, "error");
+    mockedFetch.mockImplementation(async (_path, init) =>
+      init?.method === "DELETE"
+        ? new Response(JSON.stringify({ error: { message } }), { status: 400 })
+        : json(page([marie])),
+    );
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Actions pour Marie Dupont" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Désactiver/ }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Désactiver",
+      }),
+    );
+    await waitFor(() => expect(shown).toHaveBeenCalledWith(message));
+  });
+
   it("keeps the list on screen while it is read again", async () => {
     let lists = 0;
     mockedFetch.mockImplementation(async (_path, init) => {
@@ -290,7 +314,7 @@ describe("UsersPage", () => {
     expect(screen.queryByLabelText("Chargement")).not.toBeInTheDocument();
   });
 
-  it("edits a user without changing the e-mail", async () => {
+  it("edits a user, e-mail included", async () => {
     mockedFetch.mockImplementation(async (_path, init) =>
       init?.method === "PATCH"
         ? json({ ...marie, phone: "0601020304" })
@@ -305,7 +329,9 @@ describe("UsersPage", () => {
       await screen.findByRole("menuitem", { name: /Modifier/ }),
     );
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByLabelText("Adresse e-mail")).toBeDisabled();
+    const email = within(dialog).getByLabelText("Adresse e-mail");
+    await userEvent.clear(email);
+    await userEvent.type(email, "marie.martin@primebank.fr");
     expect(
       within(dialog).queryByLabelText(/Mot de passe initial/),
     ).not.toBeInTheDocument();
@@ -326,8 +352,32 @@ describe("UsersPage", () => {
       mockedFetch.mock.calls.find(([, init]) => init?.method === "PATCH")![1]!
         .body as string,
     );
-    expect(body).not.toHaveProperty("email");
+    expect(body).toMatchObject({ email: "marie.martin@primebank.fr" });
     expect(body).not.toHaveProperty("password");
+  });
+
+  it("sends neither the e-mail nor the role for a manager", async () => {
+    sessionStorage.setItem("tm.access", fakeToken("manager"));
+    mockedFetch.mockImplementation(async (_path, init) =>
+      init?.method === "PATCH" ? json(marie) : json(page([marie])),
+    );
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Actions pour Marie Dupont" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Modifier/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Enregistrer/ }),
+    );
+    const sent = () =>
+      mockedFetch.mock.calls.find(([, init]) => init?.method === "PATCH");
+    await waitFor(() => expect(sent()).toBeDefined());
+    const body = JSON.parse(String(sent()![1]!.body));
+    expect(body).toMatchObject({ first_name: "Marie" });
+    expect(body).not.toHaveProperty("email");
+    expect(body).not.toHaveProperty("role");
   });
 
   it("asks the API to sort when a column header is clicked", async () => {

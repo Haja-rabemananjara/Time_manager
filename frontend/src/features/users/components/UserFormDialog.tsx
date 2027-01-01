@@ -98,6 +98,10 @@ export function UserFormDialog({
 
   const role = useWatch({ control, name: "role" });
 
+  const email = useWatch({ control, name: "email" });
+  const newEmail =
+    user && email.trim().toLowerCase() !== user.email.toLowerCase();
+
   useEffect(() => {
     if (open) reset(defaultsFor(user));
   }, [open, user, reset]);
@@ -182,9 +186,20 @@ export function UserFormDialog({
           <div className="sm:col-span-2">
             {field("email", "Adresse e-mail", {
               type: "email",
-              disabled: isEdit,
+              disabled: isEdit && actorRole !== "admin",
               autoComplete: "off",
             })}
+            {newEmail && (
+              <Notice
+                tone="warning"
+                title="Changement d'adresse"
+                className="mt-2"
+              >
+                {user.first_name} se connectera avec cette adresse, qui doit
+                être celle de son compte Microsoft. Prévenez la personne : aucun
+                message ne lui est envoyé.
+              </Notice>
+            )}
           </div>
           {!isEdit && (
             <div className="space-y-1.5 sm:col-span-2">

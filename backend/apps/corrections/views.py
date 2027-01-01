@@ -23,7 +23,7 @@ from core.permissions import IsManager
         summary="Lister les demandes de correction",
         description=(
             "scope=mine : mes demandes. scope=team : celles de mes équipes "
-            "(manager) ou toutes (admin). Filtre optionnel : status."
+            "(manager) ou des personnes sans manager (admin). Filtre optionnel : status."
         ),
         parameters=[
             OpenApiParameter("scope", OpenApiTypes.STR, enum=["mine", "team"]),
@@ -39,7 +39,10 @@ from core.permissions import IsManager
     create=extend_schema(
         tags=["Corrections"],
         summary="Demander la correction d'un pointage",
-        description="Un employé ne corrige que ses propres pointages. Max 30 jours en arrière.",
+        description=(
+            "Un employé ne corrige que ses propres pointages. Max 30 jours en arrière, "
+            "et 14 h par pointage (réglage incomplete_after_hours)."
+        ),
         request=CorrectionCreateSerializer,
         responses={201: CorrectionSerializer, 400: None, 401: None, 403: None, 409: None},
     ),

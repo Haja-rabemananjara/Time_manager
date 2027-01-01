@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, useEffect, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, type ComponentType } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -15,6 +15,7 @@ import { IdleLogout } from "@/features/auth/components/IdleLogout";
 import type { LogoutState } from "@/features/auth/hooks/use-logout";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireAuth } from "@/features/auth/RequireAuth";
+import { returnPath } from "@/features/auth/return-path";
 import { getCurrentUser, saveTokens } from "@/features/auth/token-storage";
 import { PAGE_LOADERS, type PagePath } from "@/lib/pages";
 
@@ -29,20 +30,32 @@ const HomePage = page("/accueil", "HomePage");
 const MyClocksPage = page("/pointages", "MyClocksPage");
 const PlanningPage = page("/planning", "PlanningPage");
 const RequestsPage = page("/demandes", "RequestsPage");
+const OfficePage = page("/bureau", "OfficePage");
 const ManagerPage = page("/manager", "ManagerPage");
 const ReportsPage = page("/rapports", "ReportsPage");
 const AssistantPage = page("/assistant", "AssistantPage");
 const UsersPage = page("/utilisateurs", "UsersPage");
 const AuditPage = page("/audit", "AuditPage");
+const ClosingPage = page("/cloture", "ClosingPage");
 const FeedbackPage = page("/feedback", "FeedbackPage");
 const AccountPage = page("/profil", "AccountPage");
 const SettingsPage = page("/parametres", "SettingsPage");
 const TeamsListPage = page("/equipes", "default");
 const TeamFormPage = lazy(() => import("@/features/teams/pages/TeamFormPage"));
+const KioskPage = lazy(() => import("@/features/kiosk/KioskPage"));
+const ScanPage = lazy(() => import("@/features/kiosk/ScanPage"));
+const ForgotPasswordPage = lazy(
+  () => import("@/features/auth/ForgotPasswordPage"),
+);
+const ResetPasswordPage = lazy(
+  () => import("@/features/auth/ResetPasswordPage"),
+);
 
 function LoginRoute() {
   const navigate = useNavigate();
-  const state = useLocation().state as LogoutState | null;
+  const location = useLocation();
+  const state = location.state as LogoutState | null;
+  const next = returnPath(location.state);
   const queryClient = useQueryClient();
   const signedIn = getCurrentUser() !== null;
 
@@ -52,13 +65,13 @@ function LoginRoute() {
     if (!signedIn) queryClient.clear();
   }, [signedIn, queryClient]);
 
-  if (signedIn) return <Navigate to="/accueil" replace />;
+  if (signedIn) return <Navigate to={next} replace />;
   return (
     <LoginPage
       expired={state?.reason === "idle"}
       onLoggedIn={(tokens, remember) => {
         saveTokens(tokens, remember);
-        navigate("/accueil", { replace: true });
+        navigate(next, { replace: true });
       }}
     />
   );
@@ -71,6 +84,30 @@ function App() {
       <Routes>
         <Route path="/connexion" element={<LoginRoute />} />
         <Route
+          path="/mot-de-passe-oublie"
+          element={
+            <Suspense fallback={null}>
+              <ForgotPasswordPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/nouveau-mot-de-passe"
+          element={
+            <Suspense fallback={null}>
+              <ResetPasswordPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/kiosk"
+          element={
+            <Suspense fallback={null}>
+              <KioskPage />
+            </Suspense>
+          }
+        />
+        <Route
           element={
             <RequireAuth>
               <IdleLogout />
@@ -80,8 +117,10 @@ function App() {
         >
           <Route path="/accueil" element={<HomePage />} />
           <Route path="/pointages" element={<MyClocksPage />} />
+          <Route path="/scan" element={<ScanPage />} />
           <Route path="/planning" element={<PlanningPage />} />
           <Route path="/demandes" element={<RequestsPage />} />
+          <Route path="/bureau" element={<OfficePage />} />
           <Route
             path="/manager"
             element={
@@ -127,6 +166,14 @@ function App() {
             element={
               <RequireAuth roles={["admin"]}>
                 <AuditPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/cloture"
+            element={
+              <RequireAuth roles={["admin"]}>
+                <ClosingPage />
               </RequireAuth>
             }
           />

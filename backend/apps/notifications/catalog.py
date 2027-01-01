@@ -68,6 +68,10 @@ MESSAGES = {
         "title": "Votre demande de correction a été traitée",
         "body": "Votre demande du {date} a été {decision}.",
     },
+    Type.CORRECTIONS_REMINDER: {
+        "title": "Corrections à valider avant la clôture",
+        "body": "{waiting} votre décision pour la période jusqu'au {until}.",
+    },
     Type.COMPLIANCE_ALERT: {
         "title": "Alerte de conformité",
         "body": "Dépassement détecté : {detail}.",
@@ -99,6 +103,27 @@ MESSAGES = {
     Type.REMOTE_DECIDED: {
         "title": "Votre demande de télétravail a été traitée",
         "body": "Votre demande pour le {date} a été {decision}.",
+    },
+    Type.MFA_ENABLED: {
+        "title": "Double authentification activée",
+        "body": (
+            "Votre compte demande désormais un code de votre application "
+            "d'authentification à chaque connexion par mot de passe."
+        ),
+    },
+    Type.MFA_DISABLED: {
+        "title": "Double authentification désactivée",
+        "body": (
+            "La double authentification de votre compte vient d'être désactivée. "
+            "Si ce n'est pas vous, changez votre mot de passe et prévenez un administrateur."
+        ),
+    },
+    Type.MFA_RECOVERY_CODE_USED: {
+        "title": "Code de secours utilisé",
+        "body": (
+            "Un code de secours vient de servir à vous connecter. Il vous en reste {left}. "
+            "Si ce n'est pas vous, changez votre mot de passe et prévenez un administrateur."
+        ),
     },
 }
 

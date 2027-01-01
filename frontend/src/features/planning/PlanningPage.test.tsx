@@ -611,6 +611,11 @@ describe("PlanningPage", () => {
           name: "Demander le télétravail le mercredi 21 octobre",
         }),
       ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", {
+          name: "Demander le télétravail le samedi 24 octobre",
+        }),
+      ).not.toBeInTheDocument();
 
       await user.click(
         screen.getByRole("button", {
@@ -621,6 +626,14 @@ describe("PlanningPage", () => {
         name: "Demander le télétravail",
       });
       expect(within(dialog).queryByText("Type")).not.toBeInTheDocument();
+
+      await user.click(within(dialog).getByRole("button", { name: /^Date/ }));
+      const day = (name: RegExp) => screen.getByRole("button", { name });
+      expect(day(/lundi 19 octobre 2026/)).toBeDisabled();
+      expect(day(/samedi 24 octobre 2026/)).toBeDisabled();
+      expect(day(/vendredi 23 octobre 2026/)).toBeEnabled();
+      await user.keyboard("{Escape}");
+
       await user.click(
         within(dialog).getByRole("button", { name: "Envoyer la demande" }),
       );

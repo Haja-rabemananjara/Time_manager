@@ -62,6 +62,38 @@ class TestAccessEndsAtOnce:
         assert refreshed.status_code == status.HTTP_401_UNAUTHORIZED
 
 
+class TestTheTeamKeepsAManager:
+    @pytest.mark.parametrize("way", ["own account", "deletion", "deactivation"])
+    def test_a_manager_cannot_leave_a_team_behind(self, way):
+        manager, admin = ManagerFactory(), AdminFactory()
+        Team.objects.create(name="Support", manager=manager)
+        Team.objects.create(name="Finance", manager=manager)
+        client = APIClient()
+        client.force_authenticate(manager if way == "own account" else admin)
+        detail = reverse("user-detail", args=[manager.id])
+        response = {
+            "own account": lambda: client.delete("/api/v1/users/me/"),
+            "deletion": lambda: client.delete(detail),
+            "deactivation": lambda: client.patch(detail, {"is_active": False}, format="json"),
+        }[way]()
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "Finance, Support" in response.data["error"]["message"]
+        manager.refresh_from_db()
+        assert manager.is_active
+
+    def test_a_manager_leaves_once_the_team_has_another_one(self):
+        manager = ManagerFactory()
+        team = Team.objects.create(name="Support", manager=manager)
+        team.manager = ManagerFactory()
+        team.save()
+
+        leaves(manager)
+
+        manager.refresh_from_db()
+        assert not manager.is_active
+
+
 class TestHistoryIsKept:
     def test_she_leaves_her_team_and_keeps_her_clocks(self, alice):
         today = timezone.localdate()

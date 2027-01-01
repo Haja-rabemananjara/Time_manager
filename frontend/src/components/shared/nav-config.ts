@@ -1,6 +1,8 @@
 import {
+  ArmchairIcon,
   BarChart3Icon,
   Building2Icon,
+  CalendarCheckIcon,
   CalendarDaysIcon,
   ClockIcon,
   InboxIcon,
@@ -41,6 +43,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "Mes pointages", icon: ClockIcon, to: "/pointages" },
       { label: "Planning", icon: CalendarDaysIcon, to: "/planning" },
       { label: "Mes demandes", icon: InboxIcon, to: "/demandes" },
+      { label: "Plan du bureau", icon: ArmchairIcon, to: "/bureau" },
     ],
   },
   {
@@ -63,6 +66,12 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Utilisateurs",
         icon: UsersIcon,
         to: "/utilisateurs",
+        roles: ["admin"],
+      },
+      {
+        label: "Avant clôture",
+        icon: CalendarCheckIcon,
+        to: "/cloture",
         roles: ["admin"],
       },
       {

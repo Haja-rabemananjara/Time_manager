@@ -13,3 +13,10 @@ def get_notifications(user, unread_only=False):
     if unread_only:
         notifications = notifications.filter(read_at__isnull=True)
     return notifications
+
+
+def already_sent(dedup_keys) -> set:
+    """The keys, among these, of notifications that were already sent."""
+    return set(
+        Notification.objects.filter(dedup_key__in=dedup_keys).values_list("dedup_key", flat=True)
+    )

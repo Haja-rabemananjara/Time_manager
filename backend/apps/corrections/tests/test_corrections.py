@@ -5,6 +5,7 @@ import uuid
 import pytest
 from django.db import IntegrityError, connections, transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.test import APIClient
@@ -16,6 +17,7 @@ from apps.corrections import services
 from apps.corrections.models import CorrectionRequest
 from apps.notifications.models import Notification
 from apps.schedules.models import WorkMode
+from apps.system.models import SystemSettings
 from apps.teams.models import Team, TeamMembership
 from apps.users.tests.factories import AdminFactory, ManagerFactory, UserFactory
 
@@ -138,6 +140,29 @@ class TestCreate:
         response = client_for(data["employee"]).post(URL, body(clock), format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
+    @pytest.mark.parametrize(("minutes", "expected"), [(14 * 60, 201), (14 * 60 + 1, 400)])
+    def test_a_clock_lasts_14_hours_at_most(self, data, minutes, expected):
+        clock = make_clock(data["employee"])
+        out = clock.clock_in + datetime.timedelta(minutes=minutes)
+        response = client_for(data["employee"]).post(
+            URL,
+            body(
+                clock,
+                proposed_clock_in=clock.clock_in.isoformat(),
+                proposed_clock_out=out.isoformat(),
+            ),
+            format="json",
+        )
+        assert response.status_code == expected
+        if expected == 400:
+            assert response.data["error"]["message"] == "Un pointage dure au plus 14 heures."
+
+    def test_the_longest_clock_follows_the_settings(self, data):
+        SystemSettings.objects.update_or_create(id=1, defaults={"incomplete_after_hours": 6})
+        clock = make_clock(data["employee"])
+        response = client_for(data["employee"]).post(URL, body(clock), format="json")
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+
     def test_blank_reason_is_refused(self, data):
         clock = make_clock(data["employee"])
         response = client_for(data["employee"]).post(URL, body(clock, reason="   "), format="json")
@@ -195,6 +220,14 @@ class TestApprove:
         assert correction.resulting_clock_id == new.id
         assert correction.reviewer_id == data["manager"].id
         assert correction.decided_at is not None
+
+    def test_a_request_too_long_cannot_be_approved(self, data):
+        clock = make_clock(data["employee"], days_ago=4, hours=60)
+        correction = make_correction(data["employee"], clock)
+        response = client_for(data["manager"]).post(action_url(correction, "approve"))
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        clock.refresh_from_db()
+        assert clock.status == Clock.Status.ACTIVE
 
     def test_only_the_new_clock_stays_active(self, data):
         clock = make_clock(data["employee"])
@@ -346,11 +379,41 @@ class TestVisibility:
         response = client_for(data["manager"]).get(URL, {"scope": "team"})
         assert [row["id"] for row in response.data["results"]] == [str(inside.id)]
 
-    def test_admin_sees_every_request(self, data):
+    def test_admin_lists_only_people_without_a_manager(self, data):
         make_correction(data["employee"], make_clock(data["employee"]))
+        make_correction(data["admin"], make_clock(data["admin"]))
+        alone = make_correction(data["manager"], make_clock(data["manager"]))
+        response = client_for(data["admin"]).get(URL, {"scope": "team"})
+        assert [row["id"] for row in response.data["results"]] == [str(alone.id)]
+
+    def test_admin_who_leads_a_team_lists_its_requests(self, data):
+        Team.objects.filter(name="Support").update(manager=data["admin"])
+        inside = make_correction(data["employee"], make_clock(data["employee"]))
         make_correction(data["outsider"], make_clock(data["outsider"]))
         response = client_for(data["admin"]).get(URL, {"scope": "team"})
-        assert len(response.data["results"]) == 2
+        assert [row["id"] for row in response.data["results"]] == [str(inside.id)]
+
+    def test_a_manager_in_their_own_team_has_no_manager(self, data):
+        team = Team.objects.get(name="Support")
+        TeamMembership.objects.create(team=team, user=data["manager"], joined_at=TODAY)
+        own = make_correction(data["manager"], make_clock(data["manager"]))
+        response = client_for(data["admin"]).get(URL, {"scope": "team"})
+        assert [row["id"] for row in response.data["results"]] == [str(own.id)]
+
+    def test_the_list_gives_the_times_to_replace(self, data):
+        clock = make_clock(data["employee"])
+        make_correction(data["employee"], clock)
+        row = client_for(data["manager"]).get(URL, {"scope": "team"}).data["results"][0]
+        assert parse_datetime(row["original_clock_in"]) == clock.clock_in
+        assert parse_datetime(row["original_clock_out"]) == clock.clock_out
+
+    def test_a_forgotten_day_has_no_time_to_replace(self, data):
+        clock = make_clock(data["employee"])
+        response = client_for(data["employee"]).post(
+            URL, body(clock, original_clock_id=None), format="json"
+        )
+        assert response.data["original_clock_in"] is None
+        assert response.data["original_clock_out"] is None
 
     def test_status_filter(self, data):
         correction = make_correction(data["employee"], make_clock(data["employee"]))

@@ -13,7 +13,9 @@ from core.permissions import IsManager
 
 class ThresholdsSerializer(serializers.Serializer):
     violations = serializers.IntegerField(help_text="Alerte au-dessus de ce nombre.")
-    gap_hours = serializers.FloatField(help_text="Alerte au-delà de cet écart, en heures.")
+    gap_hours = serializers.FloatField(
+        help_text="Alerte au-delà de cet écart, en heures : 2 h par semaine écoulée."
+    )
     remote_percent = serializers.FloatField(
         allow_null=True, help_text="Alerte au-dessus de cette part, null sans limite."
     )
@@ -34,6 +36,10 @@ class TeamIndicatorsSerializer(serializers.Serializer):
     remote_percent = serializers.FloatField(
         allow_null=True, help_text="Part des jours pointés en télétravail."
     )
+    onsite_percent = serializers.FloatField(
+        allow_null=True,
+        help_text="Part des jours pointés avec un scan à une borne. null sous 5 personnes.",
+    )
     alerts = serializers.ListField(
         child=serializers.CharField(), help_text="Indicateurs qui dépassent leur seuil."
     )
@@ -51,7 +57,8 @@ class TeamComparisonView(APIView):
         tags=["Reports"],
         summary="Indicateurs comparés entre équipes",
         description=(
-            "Dépassements légaux, écart au contrat et part de télétravail. "
+            "Dépassements légaux, écart au contrat, part de télétravail "
+            "et part des jours confirmés à une borne. "
             "Admin : toutes les équipes. Manager : les siennes."
         ),
         parameters=[

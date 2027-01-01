@@ -17,6 +17,7 @@ from apps.clocks import services as clock_services
 from apps.corrections.models import CorrectionRequest
 from apps.notifications.models import Notification
 from apps.notifications.services import notify
+from apps.system.selectors import max_clock_hours
 from apps.teams import services as team_services
 from apps.users.models import User
 
@@ -30,6 +31,13 @@ class CorrectionConflict(APIException):
     default_code = "correction_conflict"
 
 
+def _assert_believable_length(clock_in, clock_out) -> None:
+    """Overtime can be declared, not a clock that would count as forgotten."""
+    longest = max_clock_hours()
+    if clock_out - clock_in > timedelta(hours=longest):
+        raise ValidationError(f"Un pointage dure au plus {longest} heures.")
+
+
 def _validate_proposal(clock_in, clock_out) -> None:
     now = timezone.now()
     if clock_out <= clock_in:
@@ -38,6 +46,7 @@ def _validate_proposal(clock_in, clock_out) -> None:
         raise ValidationError("Un pointage ne peut pas être dans le futur.")
     if clock_in < now - timedelta(days=MAX_BACKDATE_DAYS):
         raise ValidationError(f"Une correction remonte au plus à {MAX_BACKDATE_DAYS} jours.")
+    _assert_believable_length(clock_in, clock_out)
 
 
 def _lock(correction_id) -> CorrectionRequest:
@@ -82,6 +91,18 @@ def _tell_deciders(req: CorrectionRequest) -> None:
             },
             dedup_key=f"correction_submitted:{req.id}:{decider.id}",
         )
+
+
+def send_closing_reminder(manager, count, until, dedup_key) -> bool:
+    """Reminds a manager of the requests to decide before the month is closed."""
+    waiting = "1 demande attend" if count == 1 else f"{count} demandes attendent"
+    _, created = notify(
+        manager,
+        Notification.Type.CORRECTIONS_REMINDER,
+        {"waiting": waiting, "until": until.strftime("%d/%m/%Y")},
+        dedup_key=dedup_key,
+    )
+    return created
 
 
 def _tell_requester(req: CorrectionRequest) -> None:
@@ -142,6 +163,8 @@ def approve(*, correction_id, reviewer, comment="", work_mode=None):
     req = _lock(correction_id)
     _assert_can_review(reviewer, req)
     _assert_pending(req)
+    # Checked again: the request may be older than this rule or its setting.
+    _assert_believable_length(req.proposed_clock_in, req.proposed_clock_out)
 
     new_clock = clock_services.replace_clock(
         user_id=req.requester_id,
@@ -200,16 +223,20 @@ def reject(*, correction_id, reviewer, comment):
 def visible_corrections(user, *, scope="mine", status=None):
     """Requests the user may see.
 
-    mine: their own. team: those of the people they manage (admin: all).
+    mine: their own. team: those they have to decide on. For an admin, the
+    people without a manager. For a manager, their team.
     all: both, used to resolve a single request by id.
     """
-    qs = CorrectionRequest.objects.select_related("requester", "reviewer")
+    qs = CorrectionRequest.objects.select_related("requester", "reviewer", "original_clock")
     if scope == "mine":
         qs = qs.filter(requester=user)
     elif scope == "team":
         if user.role == User.Role.MANAGER:
             qs = qs.filter(requester_id__in=team_services.managed_user_ids(user.id))
-        elif user.role != User.Role.ADMIN:
+        elif user.role == User.Role.ADMIN:
+            others = team_services.ids_left_to_managers(user.id)
+            qs = qs.exclude(requester=user).exclude(requester_id__in=others)
+        else:
             raise PermissionDenied()
     elif scope == "all":
         if user.role == User.Role.MANAGER:

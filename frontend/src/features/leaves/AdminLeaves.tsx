@@ -19,9 +19,12 @@ function Waiting() {
       aria-labelledby="admin-leaves"
       className="rounded-xl border border-border bg-card p-6 shadow-soft"
     >
-      <h2 id="admin-leaves" className="mb-4 text-base font-semibold">
+      <h2 id="admin-leaves" className="text-base font-semibold">
         Demandes de congé
       </h2>
+      <p className="mt-1 mb-4 text-sm text-muted-foreground">
+        Demandes des personnes sans manager et des équipes que vous dirigez.
+      </p>
       <PendingLeaves />
     </section>
   );

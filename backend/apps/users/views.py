@@ -79,7 +79,7 @@ class AnyAccept(DefaultContentNegotiation):
                     "first_name": "Chaymae",
                     "last_name": "Oisti",
                     "email": "chaymae@primebank.com",
-                    "phone_number": "0601020304",
+                    "phone": "0601020304",
                 },
                 request_only=True,
             )
@@ -88,12 +88,16 @@ class AnyAccept(DefaultContentNegotiation):
     partial_update=extend_schema(
         tags=["Users"],
         summary="Modifier un utilisateur",
+        description=(
+            "L'adresse e-mail, le rôle et l'activation sont réservés aux admins. "
+            "L'adresse sert à se connecter, aussi avec Microsoft."
+        ),
         request=UserUpdateSerializer,
         responses={200: UserSerializer, 400: None, 401: None, 403: None, 404: None},
         examples=[
             OpenApiExample(
                 "Changer le téléphone",
-                value={"phone_number": "0611223344"},
+                value={"phone": "0611223344"},
                 request_only=True,
             )
         ],
@@ -101,8 +105,11 @@ class AnyAccept(DefaultContentNegotiation):
     destroy=extend_schema(
         tags=["Users"],
         summary="Désactiver un utilisateur (admin)",
-        description="Réservé aux admins. Désactivation logique, le compte n'est pas effacé.",
-        responses={204: None, 401: None, 403: None, 404: None},
+        description=(
+            "Réservé aux admins. Désactivation logique, le compte n'est pas effacé. "
+            "Refusé (400) tant que la personne dirige une équipe."
+        ),
+        responses={204: None, 400: None, 401: None, 403: None, 404: None},
     ),
 )
 class UserViewSet(viewsets.ModelViewSet):
@@ -227,7 +234,7 @@ class UserViewSet(viewsets.ModelViewSet):
         examples=[
             OpenApiExample(
                 "Changer mon téléphone",
-                value={"phone_number": "0611223344"},
+                value={"phone": "0611223344"},
                 request_only=True,
             )
         ],
@@ -236,8 +243,11 @@ class UserViewSet(viewsets.ModelViewSet):
         methods=["DELETE"],
         tags=["Users"],
         summary="Supprimer mon compte",
-        description="Suppression logique : le compte est désactivé.",
-        responses={204: None, 401: None},
+        description=(
+            "Suppression logique : le compte est désactivé. "
+            "Refusée (400) tant qu'on dirige une équipe."
+        ),
+        responses={204: None, 400: None, 401: None},
     )
     @action(detail=False, methods=["get", "patch", "delete"])
     def me(self, request):

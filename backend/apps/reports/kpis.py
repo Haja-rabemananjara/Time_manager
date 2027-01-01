@@ -20,6 +20,7 @@ from apps.clocks.models import Clock
 from apps.clocks.selectors import LOCAL_TZ, period_bounds, split_by_local_day
 from apps.schedules.models import Schedule
 from apps.users.models import WorkContract
+from core.holidays import holiday_name, is_workday
 
 PUNCTUALITY_WINDOW_MIN = 10
 WORKDAYS_PER_WEEK = 5
@@ -71,7 +72,7 @@ def period_data(users, start, end, today=None) -> PeriodData:
     for schedule in Schedule.objects.filter(user_id__in=ids, date__range=(start, end)).order_by(
         "date", "planned_start"
     ):
-        if schedule.type == Schedule.Type.WORK:
+        if schedule.type == Schedule.Type.WORK and holiday_name(schedule.date) is None:
             schedules[schedule.user_id].append(schedule)
         elif schedule.type in NON_WORKING_TYPES:
             days_off[schedule.user_id].add(schedule.date)
@@ -150,20 +151,24 @@ def _offsets(data, user):
 
 
 def _punctuality(data, user):
-    window = timedelta(minutes=PUNCTUALITY_WINDOW_MIN)
-    pairs = _planned_and_clocked(data, user)
-    on_time = sum(abs(arrival - planned_start) <= window for planned_start, arrival in pairs)
-    return _percent(on_time, len(pairs))
+    """Share of the days that are not late: arriving early is never a fault."""
+    days = len(_offsets(data, user))
+    return _percent(days - late_count(data, user), days)
+
+
+def _expected_slots(data, user):
+    """Planned work slots the person had to honour: days over, absences left out."""
+    days_off = data.days_off.get(user.pk, set())
+    return [
+        schedule
+        for schedule in data.schedules.get(user.pk, ())
+        if schedule.date < data.today and schedule.date not in days_off
+    ]
 
 
 def _completeness(data, user):
     """The denominator is the planned days, not the days that happen to have a clock."""
-    days_off = data.days_off.get(user.pk, set())
-    planned_days = {
-        schedule.date
-        for schedule in data.schedules.get(user.pk, ())
-        if schedule.date < data.today and schedule.date not in days_off
-    }
+    planned_days = {schedule.date for schedule in _expected_slots(data, user)}
     if not planned_days:
         return None
 
@@ -220,7 +225,7 @@ def _contract_hours(data, user):
     due = 0.0
     day = data.start
     while day <= data.end:
-        if day < data.today and day.weekday() < WORKDAYS_PER_WEEK and day not in days_off:
+        if day < data.today and is_workday(day) and day not in days_off:
             for contract in contracts:
                 if contract.start_date <= day and (
                     contract.end_date is None or day <= contract.end_date
@@ -253,7 +258,7 @@ def _clocks_by_day(clocks):
 
 def _planning_compliance(data, user):
     """% of planned hours actually worked inside the planned slot."""
-    intervals = [_planned_interval(schedule) for schedule in data.schedules.get(user.pk, ())]
+    intervals = [_planned_interval(schedule) for schedule in _expected_slots(data, user)]
     planned = sum((end_at - start_at).total_seconds() for start_at, end_at in intervals)
     if planned == 0:
         return None

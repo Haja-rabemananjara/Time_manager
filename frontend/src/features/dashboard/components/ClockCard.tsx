@@ -1,5 +1,6 @@
-import { Loader2Icon, LogInIcon, LogOutIcon } from "lucide-react";
+import { Loader2Icon, LogInIcon, LogOutIcon, MapPinIcon } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -135,6 +136,20 @@ export function ClockCard({
           )}
         </div>
       </div>
+
+      <p className="mt-4 text-sm text-muted-foreground">
+        <MapPinIcon
+          aria-hidden
+          className="mr-1 inline size-4 align-text-bottom"
+        />
+        Au bureau ?{" "}
+        <Link
+          to="/scan"
+          className="font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Pointer avec le code de la borne
+        </Link>
+      </p>
 
       <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-border pt-5 text-sm">
         <div>

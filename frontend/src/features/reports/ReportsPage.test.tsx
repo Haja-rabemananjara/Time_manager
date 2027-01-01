@@ -1,32 +1,17 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  fireEvent,
-  render as renderDom,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiFetch } from "@/lib/api-client";
+import {
+  REPORT,
+  managerBackend,
+  mockedFetch,
+  renderWithQuery as render,
+  respond,
+} from "@/test/fixtures/reports";
 
 import { periodLabel, periodRange } from "./period";
 import { ReportsPage } from "./ReportsPage";
-import type { GlobalReport } from "./types";
-
-/** A fresh cache per render: no test inherits another one's team. */
-const render = (ui: ReactNode) =>
-  renderDom(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
-      {ui}
-    </QueryClientProvider>,
-  );
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
 const auth = vi.hoisted(() => ({ role: "employee" }));
@@ -38,39 +23,6 @@ vi.mock("@/features/auth/token-storage", () => ({
     user_id: "u1",
   }),
 }));
-
-const mockedFetch = vi.mocked(apiFetch);
-
-const REPORT: GlobalReport = {
-  target: "user:u1",
-  date_from: "2026-10-01",
-  date_to: "2026-10-22",
-  compare: "previous",
-  compare_from: "2026-09-09",
-  compare_to: "2026-09-30",
-  kpis: [
-    {
-      key: "punctuality",
-      label: "Taux de ponctualité",
-      value: 94,
-      unit: "%",
-      previous: 90,
-      trend: "up",
-    },
-    {
-      key: "added_later",
-      label: "Indicateur ajouté côté back",
-      value: 3,
-      unit: "j",
-      previous: null,
-      trend: "flat",
-    },
-  ],
-};
-
-function respond(body: unknown, status = 200) {
-  return Promise.resolve(new Response(JSON.stringify(body), { status }));
-}
 
 describe("ReportsPage", () => {
   beforeEach(() => {
@@ -280,58 +232,11 @@ describe("ReportsPage", () => {
   });
   it("adds the weekly chart, the direction sections and the collaborator table", async () => {
     auth.role = "manager";
-    const lucas = {
-      id: "u2",
-      email: "l@pb.fr",
-      first_name: "Lucas",
-      last_name: "Martin",
-      pole: "it",
-    };
-    mockedFetch.mockImplementation((path) => {
-      const url = String(path);
-      if (url.startsWith("/v1/teams/")) {
-        return respond({
-          count: 1,
-          next: null,
-          previous: null,
-          results: [{ id: "t1", name: "Support", manager: { id: "u1" } }],
-        });
-      }
-      if (url.startsWith("/v1/reports/team/")) {
-        return respond({
-          team: { id: "t1", name: "Support" },
-          date_from: "",
-          date_to: "",
-          daily_avg: 0,
-          weekly_avg: 0,
-          per_member: [
-            {
-              user: lucas,
-              total_hours: 40,
-              daily_avg: 0,
-              weekly_avg: 0,
-              late_count: 0,
-              due_hours: 35,
-              gap_hours: 5,
-              weeks: [{ week_start: "2026-10-05", hours: 40 }],
-              planned_slots: [{ weekday: 0, on_site: 2, remote: 0 }],
-            },
-          ],
-        });
-      }
-      if (
-        url.startsWith("/v1/contracts/") ||
-        url.startsWith("/v1/absences/") ||
-        url.startsWith("/v1/schedules/") ||
-        url.startsWith("/v1/users/")
-      ) {
-        return respond({ count: 0, next: null, previous: null, results: [] });
-      }
-      if (url.startsWith("/v1/reports/export/")) {
-        return Promise.resolve(new Response("file", { status: 200 }));
-      }
-      return respond(REPORT);
-    });
+    managerBackend((url) =>
+      url.startsWith("/v1/reports/export/")
+        ? Promise.resolve(new Response("file", { status: 200 }))
+        : undefined,
+    );
     const createUrl = vi.fn(() => "blob:report");
 
     vi.stubGlobal("URL", {

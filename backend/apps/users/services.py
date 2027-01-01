@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from apps.audit.models import AuditLog
 from apps.audit.services import record
@@ -56,6 +57,27 @@ def _erase_wallpaper_image(user):
     preferences.save(update_fields=["wallpaper_image", "wallpaper", "updated_at"])
 
 
+def _keep_one_admin(user):
+    """Refuses to lose the last active admin: nobody could manage accounts any more.
+
+    The admins are locked, so two of them leaving at once are checked in turn.
+    """
+    admins = User.objects.select_for_update().filter(role=User.Role.ADMIN, is_active=True)
+    if list(admins.order_by("pk").values_list("pk", flat=True)) == [user.pk]:
+        raise ValidationError(
+            "C'est le dernier administrateur actif : nommez-en un autre avant cette action."
+        )
+
+
+def _leave_no_team_behind(user):
+    """Refuses a departure that would leave a team without anyone to manage it."""
+    teams = list(user.managed_teams.values_list("name", flat=True))
+    if teams:
+        raise ValidationError(
+            f"Un administrateur doit d'abord nommer un autre manager pour : {', '.join(teams)}."
+        )
+
+
 @transaction.atomic
 def set_user_active(*, user, actor, is_active, deleted=False):
     """Activates or deactivates an account.
@@ -65,6 +87,10 @@ def set_user_active(*, user, actor, is_active, deleted=False):
     """
     if user.is_active == is_active:
         return user
+    if user.role == User.Role.ADMIN and not is_active:
+        _keep_one_admin(user)
+    if not is_active:
+        _leave_no_team_behind(user)
     user.is_active = is_active
     if is_active:
         user.deactivated_at = None
@@ -91,8 +117,9 @@ def set_user_active(*, user, actor, is_active, deleted=False):
 
 
 # Personal fields whose change is journaled by name only, never by value.
-# Email and phone are deliberately absent: they never reach the journal.
-AUDITED_USER_FIELDS = ("first_name", "last_name", "pole")
+# The e-mail opens the account, so its change must leave a trace. The phone is
+# deliberately absent.
+AUDITED_USER_FIELDS = ("email", "first_name", "last_name", "pole")
 
 # As the web app names them.
 ROLE_LABELS = {
@@ -106,6 +133,8 @@ ROLE_LABELS = {
 def update_user(*, user, actor, **changes):
     is_active = changes.pop("is_active", None)
     old_role = user.role
+    if old_role == User.Role.ADMIN and changes.get("role", old_role) != old_role:
+        _keep_one_admin(user)
     changed_fields = [
         field
         for field in AUDITED_USER_FIELDS

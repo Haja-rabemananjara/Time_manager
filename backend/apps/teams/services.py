@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
@@ -139,6 +140,20 @@ def managers_of(user_id):
     )
 
 
+def managers_by_user(user_ids) -> dict:
+    """managers_of() for many people in one query; people without one are left out."""
+    managers = {}
+    rows = TeamMembership.objects.filter(
+        user_id__in=user_ids, left_at__isnull=True, team__manager__is_active=True
+    ).select_related("team__manager")
+    for row in rows:
+        manager = row.team.manager
+        found = managers.get(row.user_id, [])
+        if manager.pk != row.user_id and manager not in found:
+            managers[row.user_id] = [*found, manager]
+    return managers
+
+
 def managed_user_ids(manager_id) -> list:
     """Ids of all CURRENT members of the teams managed by `manager_id`."""
     return list(
@@ -148,6 +163,20 @@ def managed_user_ids(manager_id) -> list:
         )
         .values_list("user_id", flat=True)
         .distinct()
+    )
+
+
+def ids_left_to_managers(admin_id):
+    """People whose requests are not for this admin: an active manager decides.
+
+    Same rule as managers_of(). An admin can lead a team too: its members are
+    then theirs to decide, so they are not in the result.
+    """
+    return (
+        TeamMembership.objects.filter(left_at__isnull=True, team__manager__is_active=True)
+        .exclude(user_id=F("team__manager_id"))
+        .exclude(user_id__in=managed_user_ids(admin_id))
+        .values("user_id")
     )
 
 

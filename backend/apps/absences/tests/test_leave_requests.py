@@ -97,6 +97,27 @@ class TestAsk:
         assert response.status_code == 400
         assert message(response) == "Un congé se demande à l'avance."
 
+    @pytest.mark.parametrize(
+        ("type", "start", "end", "expected"),
+        [
+            # Four weeks, from the Saturday before to the Sunday after.
+            ("paid_leave", datetime.date(2099, 2, 28), datetime.date(2099, 3, 29), 201),
+            ("paid_leave", datetime.date(2099, 3, 2), datetime.date(2099, 3, 30), 400),
+            ("rtt", datetime.date(2099, 3, 2), datetime.date(2099, 3, 30), 400),
+            ("family", datetime.date(2099, 3, 2), datetime.date(2099, 7, 31), 201),
+            ("unpaid", datetime.date(2099, 1, 1), datetime.date(2100, 1, 1), 201),
+            ("unpaid", datetime.date(2099, 1, 1), datetime.date(2100, 1, 2), 400),
+        ],
+    )
+    def test_a_request_has_a_longest_length(self, people, type, start, end, expected):
+        body = {"type": type, "start_date": start.isoformat(), "end_date": end.isoformat()}
+        response = client_for(people["employee"]).post(URL, body, format="json")
+        assert response.status_code == expected
+
+    def test_a_leave_too_long_says_the_limit(self, people):
+        response = ask(people["employee"], start=10, end=60)
+        assert message(response) == "24 jours ouvrables (4 semaines) au plus par demande."
+
     def test_the_last_day_cannot_come_first(self, people):
         assert ask(people["employee"], start=12, end=10).status_code == 400
 
@@ -239,7 +260,20 @@ class TestRead:
         )
         assert self.ids(people["manager"]) == {own}
         assert self.ids(people["manager"], "?scope=team") == {team}
-        assert self.ids(people["admin"], "?scope=team") == {own, team, alone}
+        assert self.ids(people["admin"], "?scope=team") == {own, alone}
+        assert self.ids(people["manager"], "?scope=all") == {own, team}
+        assert self.ids(people["admin"], "?scope=all") == {own, team, alone}
+        assert self.ids(people["alone"], "?scope=all") == {alone}
+
+    def test_an_admin_can_still_decide_for_a_manager(self, people):
+        leave = make_leave(people["employee"])
+        assert decide(people["admin"], leave, "approve").status_code == 200
+
+    def test_an_admin_finds_the_requests_of_a_team_whose_manager_left(self, people):
+        leave = make_leave(people["employee"])
+        people["manager"].is_active = False
+        people["manager"].save()
+        assert self.ids(people["admin"], "?scope=team") == {str(leave.pk)}
 
     def test_the_status_filters_the_list(self, people):
         done = make_leave(people["employee"], start=2, end=3)

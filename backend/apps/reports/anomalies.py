@@ -11,6 +11,7 @@ from apps.clocks.models import Clock
 from apps.clocks.selectors import LOCAL_TZ, left_open
 from apps.reports import compliance, kpis
 from apps.system.models import SystemSettings
+from core.holidays import is_workday
 
 
 class Kind:
@@ -20,9 +21,9 @@ class Kind:
 
 
 def previous_workday(today: date) -> date:
-    """Yesterday, or Friday when yesterday was in the weekend."""
+    """The last day before today that is neither in the weekend nor a public holiday."""
     day = today - timedelta(days=1)
-    while day.weekday() >= kpis.WORKDAYS_PER_WEEK:
+    while not is_workday(day):
         day -= timedelta(days=1)
     return day
 

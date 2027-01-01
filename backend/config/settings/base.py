@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "apps.administration",
     "apps.system",
     "apps.absences",
+    "apps.presence",
     "apps.assistant",
     "apps.feedback",
 ]
@@ -109,6 +110,9 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
+# Life of a "forgotten password" link, in seconds.
+PASSWORD_RESET_TIMEOUT = 30 * 60
+
 LANGUAGE_CODE = "fr-fr"
 TIME_ZONE = "UTC"
 USE_I18N = True
@@ -136,7 +140,9 @@ SPECTACULAR_SETTINGS = {
         "ScheduleTypeEnum": "apps.schedules.models.Schedule.Type",
         "AbsenceTypeEnum": "apps.absences.models.Absence.Type",
         "RemoteStatusEnum": "apps.schedules.models.Schedule.RemoteStatus",
+        "ClockStatusEnum": "apps.clocks.models.Clock.Status",
         "FeedbackStatusEnum": "apps.feedback.models.Feedback.Status",
+        "ClockSourceEnum": "apps.clocks.models.Clock.Source",
     },
 }
 
@@ -167,6 +173,8 @@ VAPID_PUBLIC_KEY = config("VAPID_PUBLIC_KEY", default="")
 VAPID_PRIVATE_KEY = config("VAPID_PRIVATE_KEY", default="")
 VAPID_CLAIMS_EMAIL = config("VAPID_CLAIMS_EMAIL", default="mailto:admin@primebank.example")
 FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:5173")
+
+MFA_ENCRYPTION_KEY = config("MFA_ENCRYPTION_KEY", default="")
 
 # Microsoft Entra ID sign-in; empty values turn it off.
 AZURE_CLIENT_ID = config("AZURE_CLIENT_ID", default="")

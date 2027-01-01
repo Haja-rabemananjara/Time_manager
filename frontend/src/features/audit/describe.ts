@@ -28,6 +28,7 @@ const SCOPE_LABELS: Record<string, string> = {
 };
 
 const FIELD_LABELS: Record<string, string> = {
+  email: "adresse e-mail",
   first_name: "prénom",
   last_name: "nom",
   pole: "pôle",

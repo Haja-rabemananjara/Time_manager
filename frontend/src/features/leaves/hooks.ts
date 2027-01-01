@@ -9,6 +9,7 @@ export const leaveKeys = {
   all: ["leaves"] as const,
   mine: ["leaves", "mine"] as const,
   pending: ["leaves", "team", "pending"] as const,
+  waiting: ["leaves", "all", "pending"] as const,
 };
 
 export const useMyLeaves = () =>
@@ -18,6 +19,13 @@ export const usePendingLeaves = () =>
   useQuery({
     queryKey: leaveKeys.pending,
     queryFn: () => api.listLeaves("team", "pending"),
+  });
+
+/** Every waiting request I may see: mine, my team's, or all for an admin. */
+export const useWaitingLeaves = () =>
+  useQuery({
+    queryKey: leaveKeys.waiting,
+    queryFn: () => api.listLeaves("all", "pending"),
   });
 
 export function useRequestLeave() {

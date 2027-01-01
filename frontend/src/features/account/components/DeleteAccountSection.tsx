@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { clearTokens } from "@/features/auth/token-storage";
+import { failure } from "@/features/corrections/api";
 import { apiFetch } from "@/lib/api-client";
 
 type DeleteAccountSectionProps = { email: string };
@@ -40,6 +41,13 @@ export function DeleteAccountSection({ email }: DeleteAccountSectionProps) {
     setPending(true);
     try {
       const response = await apiFetch("/v1/users/me/", { method: "DELETE" });
+      if (response.status === 400) {
+        // Refused on purpose, for the last administrator or the manager of a
+        // team: the server says why.
+        toast.error((await failure(response)).message);
+        setPending(false);
+        return;
+      }
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       clearTokens();
       toast.success("Votre compte a été supprimé.");

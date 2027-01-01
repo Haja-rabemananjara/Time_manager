@@ -38,6 +38,7 @@ describe("routeFor", () => {
     expect(routeFor("incomplete_clock")).toBe("/pointages");
     expect(routeFor("clock_needs_review")).toBe("/manager");
     expect(routeFor("correction_submitted")).toBe("/manager");
+    expect(routeFor("corrections_reminder")).toBe("/manager");
     expect(routeFor("correction_decided")).toBe("/pointages");
   });
 

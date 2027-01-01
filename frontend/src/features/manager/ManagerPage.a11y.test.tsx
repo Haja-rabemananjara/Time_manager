@@ -1,34 +1,20 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { checkA11y } from "@/test/axe";
-import { fakeToken } from "@/test/fake-token";
 import {
   backend,
-  mockedFetch,
   page,
   renderPage,
+  setupManagerSession,
 } from "@/test/fixtures/manager";
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 describe("ManagerPage accessibility", () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 9, 22, 13, 10)); // Thursday 22 October 2026
-    sessionStorage.setItem(
-      "tm.access",
-      fakeToken("manager", "m@pb.fr", { user_id: "u1" }),
-    );
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-    mockedFetch.mockReset();
-    sessionStorage.clear();
-  });
+  setupManagerSession();
 
   it("has no axe violations (dashboard with alerts and requests)", async () => {
     backend();
