@@ -33,7 +33,8 @@ self.addEventListener("notificationclick", (event) => {
       .then((windows) => {
         const open = windows.find((w) => "focus" in w);
         if (open) {
-          open.navigate(url);
+          // The router changes the page: navigate() would reload the whole app.
+          open.postMessage({ type: "navigate", url });
           return open.focus();
         }
         return self.clients.openWindow(url);

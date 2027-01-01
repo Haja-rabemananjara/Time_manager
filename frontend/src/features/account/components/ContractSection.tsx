@@ -1,49 +1,15 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import { useEffect, useState } from "react";
-
-import { apiFetch } from "@/lib/api-client";
 import { formatDay } from "@/lib/day";
 
-type Contract = {
-  id: string;
-  weekly_hours: string;
-  start_date: string;
-  end_date: string | null;
-};
-
-type State =
-  | { status: "loading" }
-  | { status: "error" }
-  | { status: "ready"; contract: Contract | null };
+import { currentContract, useContracts } from "../hooks/use-contracts";
 
 const formatDate = (iso: string) =>
   formatDay(iso, { day: "numeric", month: "long", year: "numeric" });
 
-/** Current work contract of the signed-in user, read only (GET /v1/contracts/). */
+/** Current work contract of the signed-in user, read only. */
 export function ContractSection({ userId }: { userId: string }) {
-  const [state, setState] = useState<State>({ status: "loading" });
-
-  useEffect(() => {
-    let cancelled = false;
-    apiFetch(`/v1/contracts/?user=${encodeURIComponent(userId)}`)
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = (await response.json()) as { results?: Contract[] };
-        const contracts = data.results ?? [];
-        // The open contract first, otherwise the most recent one.
-        const contract =
-          contracts.find((item) => item.end_date === null) ??
-          contracts[0] ??
-          null;
-        if (!cancelled) setState({ status: "ready", contract });
-      })
-      .catch(() => {
-        if (!cancelled) setState({ status: "error" });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+  const { data, isPending, isError } = useContracts(userId);
+  const contract = currentContract(data ?? []);
 
   return (
     <section className="rounded-xl border border-border bg-card p-6 shadow-soft">
@@ -59,7 +25,7 @@ export function ContractSection({ userId }: { userId: string }) {
         </span>
       </div>
 
-      {state.status === "loading" && (
+      {isPending && (
         <div className="mt-5 space-y-3" aria-busy="true">
           <span className="sr-only" role="status">
             Chargement du contrat
@@ -78,38 +44,36 @@ export function ContractSection({ userId }: { userId: string }) {
         </div>
       )}
 
-      {state.status === "error" && (
+      {isError && (
         <p className="mt-5 text-sm text-muted-foreground">
           Le contrat n'a pas pu être chargé.
         </p>
       )}
 
-      {state.status === "ready" && !state.contract && (
+      {data && !contract && (
         <p className="mt-5 text-sm text-muted-foreground">
           Aucun contrat enregistré pour l'instant.
         </p>
       )}
 
-      {state.status === "ready" && state.contract && (
+      {contract && (
         <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-3">
           <div>
             <dt className="text-muted-foreground">Durée hebdomadaire</dt>
             <dd className="mt-1 font-medium tabular-nums">
-              {Number(state.contract.weekly_hours).toLocaleString("fr-FR")} h
+              {Number(contract.weekly_hours).toLocaleString("fr-FR")} h
             </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Début du contrat</dt>
             <dd className="mt-1 font-medium">
-              {formatDate(state.contract.start_date)}
+              {formatDate(contract.start_date)}
             </dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Fin du contrat</dt>
             <dd className="mt-1 font-medium">
-              {state.contract.end_date
-                ? formatDate(state.contract.end_date)
-                : "En cours"}
+              {contract.end_date ? formatDate(contract.end_date) : "En cours"}
             </dd>
           </div>
         </dl>

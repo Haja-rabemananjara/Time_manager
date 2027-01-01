@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from apps.audit.models import AuditLog
 from apps.audit.services import record
-from apps.reports import alerts, compliance, exports, kpis, selectors
+from apps.reports import alerts, compliance, exports, kpis, selectors, timesheet, trends
 from apps.reports.serializers import (
     AlertsReportSerializer,
     ArrivalsReportSerializer,
@@ -20,6 +20,8 @@ from apps.reports.serializers import (
     KpiHistorySerializer,
     ReportPeriodSerializer,
     TeamReportSerializer,
+    TeamTrendsSerializer,
+    TimesheetParamsSerializer,
 )
 from apps.schedules.selectors import can_read_period
 from apps.teams.models import Team
@@ -85,6 +87,27 @@ class TeamReportView(APIView):
         team_data = {"id": str(team.id), "name": team.name}
 
         return Response(TeamReportSerializer({"team": team_data, **report}).data)
+
+
+class TeamTrendsView(APIView):
+    permission_classes = [IsManager]
+
+    @extend_schema(
+        tags=["Reports"],
+        summary="Tendances d'une équipe, semaine par semaine",
+        description=(
+            "Moyennes de l'équipe, jamais de donnée par personne. Seules les semaines "
+            "terminées sont rendues, et celles où trop peu de personnes ont pointé sont "
+            "masquées. Admin : toute équipe. Manager : ses équipes (403 sinon)."
+        ),
+        parameters=PERIOD_PARAMETERS,
+        responses={200: TeamTrendsSerializer, 400: None, 403: None, 404: None},
+    )
+    def get(self, request, team_id):
+        team = get_object_or_404(Team, pk=team_id)
+        if request.user.role != User.Role.ADMIN and team.manager_id != request.user.id:
+            raise PermissionDenied("Vous ne gérez pas cette équipe.")
+        return Response(TeamTrendsSerializer(trends.team_trends(team, *_period(request))).data)
 
 
 TARGET_PARAMETERS = [
@@ -306,4 +329,53 @@ class ExportReportView(APIView):
         response["Content-Disposition"] = (
             f'attachment; filename="rapport-{date_from}-{date_to}.{file_format}"'
         )
+        return response
+
+
+class TimesheetView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Reports"],
+        summary="Relevé mensuel des heures d'une personne, en PDF",
+        description=(
+            "Sans user : le sien. user=<id> : un membre de ses équipes pour un manager, "
+            "toute personne pour un admin. Seulement pour un mois terminé. Un motif de "
+            "santé ou familial est caché au manager. Le relevé d'une autre personne est "
+            "journalisé."
+        ),
+        parameters=[
+            OpenApiParameter("month", OpenApiTypes.STR, required=True, description="AAAA-MM"),
+            OpenApiParameter("user", OpenApiTypes.UUID, required=False),
+        ],
+        responses={(200, "application/pdf"): OpenApiTypes.BINARY},
+    )
+    def get(self, request):
+        params = TimesheetParamsSerializer(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        month = params.validated_data["month"]
+        last_day = timesheet.month_end(month)
+        person = get_object_or_404(User, pk=params.validated_data.get("user", request.user.pk))
+        is_own = person.pk == request.user.pk
+        if not is_own and not can_read_period(request.user, person, month, last_day):
+            raise PermissionDenied("Cet employé n'était pas dans vos équipes sur cette période.")
+
+        sheet = timesheet.build(
+            person, month, show_sensitive=is_own or request.user.role == User.Role.ADMIN
+        )
+        if not is_own:
+            record(
+                actor=request.user,
+                action=AuditLog.Action.DATA_EXPORTED,
+                entity_type="Report",
+                entity_id=person.pk,
+                details={
+                    "format": "pdf",
+                    "scope": "user",
+                    "from": month.isoformat(),
+                    "to": last_day.isoformat(),
+                },
+            )
+        response = HttpResponse(timesheet.to_pdf(sheet), content_type="application/pdf")
+        response["Content-Disposition"] = f'attachment; filename="releve-heures-{month:%Y-%m}.pdf"'
         return response

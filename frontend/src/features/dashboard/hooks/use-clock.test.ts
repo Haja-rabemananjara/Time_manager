@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/api-client";
+import { queryWrapper } from "@/test/query";
 
 import { useClock, type OpenClock } from "./use-clock";
 
@@ -30,7 +31,9 @@ beforeEach(() => mockApiFetch.mockReset());
 describe("useClock", () => {
   it("charge le pointage ouvert au montage", async () => {
     mockApiFetch.mockResolvedValue(jsonResponse(openClock));
-    const { result } = renderHook(() => useClock());
+    const { result } = renderHook(() => useClock(), {
+      wrapper: queryWrapper(),
+    });
 
     expect(result.current.state).toEqual({ status: "loading" });
     await waitFor(() =>
@@ -41,7 +44,9 @@ describe("useClock", () => {
 
   it("ready avec null quand aucun pointage ouvert", async () => {
     mockApiFetch.mockResolvedValue(jsonResponse(null));
-    const { result } = renderHook(() => useClock());
+    const { result } = renderHook(() => useClock(), {
+      wrapper: queryWrapper(),
+    });
     await waitFor(() =>
       expect(result.current.state).toEqual({
         status: "ready",
@@ -52,7 +57,9 @@ describe("useClock", () => {
 
   it("passe en error si la requête échoue", async () => {
     mockApiFetch.mockResolvedValue(jsonResponse(null, false, 500));
-    const { result } = renderHook(() => useClock());
+    const { result } = renderHook(() => useClock(), {
+      wrapper: queryWrapper(),
+    });
     await waitFor(() =>
       expect(result.current.state).toEqual({ status: "error" }),
     );
@@ -60,7 +67,9 @@ describe("useClock", () => {
 
   it("clockIn POST /v1/clocks/in avec work_mode puis recharge", async () => {
     mockApiFetch.mockResolvedValue(jsonResponse(null));
-    const { result } = renderHook(() => useClock());
+    const { result } = renderHook(() => useClock(), {
+      wrapper: queryWrapper(),
+    });
     await waitFor(() => expect(result.current.state.status).toBe("ready"));
 
     await act(async () => {
@@ -79,7 +88,9 @@ describe("useClock", () => {
 
   it("clockOut POST /v1/clocks/out sans body", async () => {
     mockApiFetch.mockResolvedValue(jsonResponse(null));
-    const { result } = renderHook(() => useClock());
+    const { result } = renderHook(() => useClock(), {
+      wrapper: queryWrapper(),
+    });
     await waitFor(() => expect(result.current.state.status).toBe("ready"));
 
     await act(async () => {
@@ -100,7 +111,9 @@ describe("useClock", () => {
           : jsonResponse(null, false, 400),
       ),
     );
-    const { result } = renderHook(() => useClock());
+    const { result } = renderHook(() => useClock(), {
+      wrapper: queryWrapper(),
+    });
     await waitFor(() => expect(result.current.state.status).toBe("ready"));
 
     await act(async () => {
@@ -117,7 +130,9 @@ describe("useClock", () => {
         ? Promise.resolve(jsonResponse(null))
         : outPromise,
     );
-    const { result } = renderHook(() => useClock());
+    const { result } = renderHook(() => useClock(), {
+      wrapper: queryWrapper(),
+    });
     await waitFor(() => expect(result.current.state.status).toBe("ready"));
 
     let action!: Promise<unknown>;
@@ -131,5 +146,59 @@ describe("useClock", () => {
       await action;
     });
     expect(result.current.pending).toBe(false);
+  });
+});
+
+describe("useClock at a kiosk", () => {
+  const ready = async () => {
+    const hook = renderHook(() => useClock(), { wrapper: queryWrapper() });
+    await waitFor(() => expect(hook.result.current.state.status).toBe("ready"));
+    return hook.result;
+  };
+
+  it("sends the kiosk code for the arrival and the departure", async () => {
+    mockApiFetch.mockImplementation((path) =>
+      Promise.resolve(
+        jsonResponse(path === "/v1/clocks/me/current" ? null : openClock),
+      ),
+    );
+    const result = await ready();
+
+    await act(async () => {
+      await result.current.clockInAtKiosk("482193");
+      await result.current.clockOutAtKiosk("482193");
+    });
+
+    expect(mockApiFetch).toHaveBeenCalledWith("/v1/clocks/in", {
+      method: "POST",
+      body: JSON.stringify({ kiosk_code: "482193" }),
+    });
+    expect(mockApiFetch).toHaveBeenCalledWith("/v1/clocks/out", {
+      method: "POST",
+      body: JSON.stringify({ kiosk_code: "482193" }),
+    });
+  });
+
+  it("rejects with the message of the API", async () => {
+    mockApiFetch.mockImplementation((path) =>
+      Promise.resolve(
+        path === "/v1/clocks/me/current"
+          ? jsonResponse(null)
+          : jsonResponse(
+              {
+                error: { code: "invalid_kiosk_code", message: "Code expiré." },
+              },
+              false,
+              400,
+            ),
+      ),
+    );
+    const result = await ready();
+
+    await act(async () => {
+      await expect(result.current.clockInAtKiosk("000000")).rejects.toThrow(
+        "Code expiré.",
+      );
+    });
   });
 });

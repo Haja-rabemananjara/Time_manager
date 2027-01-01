@@ -13,7 +13,7 @@ RUN python -m venv /opt/venv
 WORKDIR /build
 COPY requirements/ requirements/
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --no-compile --only-binary :all: -r requirements/prod.txt
+    pip install --no-compile --only-binary :all: --require-hashes -r requirements/prod.txt
 
 # --- dev ---
 FROM builder AS dev
@@ -22,7 +22,7 @@ ENV PYTHONUNBUFFERED=1 \
     DJANGO_SETTINGS_MODULE=config.settings.dev
 
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --no-compile --only-binary :all: -r requirements/dev.txt
+    pip install --no-compile --only-binary :all: --require-hashes -r requirements/dev.txt
 
 WORKDIR /app
 EXPOSE 8000
@@ -50,11 +50,15 @@ RUN apt-get update \
 COPY --from=builder /opt/venv /opt/venv
 
 WORKDIR /app
-COPY . .
+# Only what the server runs: nothing else of the folder can reach the image.
+COPY manage.py gunicorn.conf.py ./
+COPY config/ config/
+COPY core/ core/
+COPY apps/ apps/
 
 RUN DJANGO_SECRET_KEY=build-only DJANGO_ALLOWED_HOSTS=localhost \
     POSTGRES_DB=x POSTGRES_USER=x POSTGRES_PASSWORD=x \
-    REDIS_URL=redis://localhost:6379/0 \
+    REDIS_URL=redis://localhost:6379/0 MFA_ENCRYPTION_KEY=build-only \
     python manage.py collectstatic --noinput \
  && chown -R app:app /app/staticfiles
 

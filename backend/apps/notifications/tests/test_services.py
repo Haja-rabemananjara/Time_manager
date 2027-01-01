@@ -17,14 +17,26 @@ PAYLOADS = {
     "long_shift_warning": {"start": "08:00", "duration": "9 h 30"},
     "incomplete_clock": {"date": "15/12/2026", "start": "08:02"},
     "clock_needs_review": {"employee_name": "Ana L", "date": "15/12/2026", "start": "08:02"},
+    "missing_setup": {"date": "15/12/2026", "missing": "sans contrat"},
+    "setup_needs_review": {
+        "employee_name": "Ana L",
+        "date": "15/12/2026",
+        "missing": "sans contrat",
+    },
     "correction_submitted": {"employee_name": "Jean Dupont", "date": "15/12/2026"},
     "correction_decided": {"date": "2026-10-22", "decision": "approuvée"},
+    "corrections_reminder": {"waiting": "2 demandes attendent", "until": "31/12/2026"},
     "compliance_alert": {"detail": "11h travaillées"},
     "role_changed": {"role": "manager"},
     "team_changed": {"team_name": "Support"},
     "remote_requested": {"employee_name": "Alice Martin", "date": "2026-01-05"},
+    "leave_requested": {"employee_name": "Alice Martin", "period": "le 05/01/2026"},
+    "leave_decided": {"period": "le 05/01/2026", "decision": "approved"},
     "remote_decided": {"date": "2026-01-05", "decision": "approved"},
     "feedback_received": {"category": "Idée", "author_name": "Ana L", "excerpt": "Un export"},
+    "mfa_enabled": {},
+    "mfa_disabled": {},
+    "mfa_recovery_code_used": {"left": 7},
 }
 
 

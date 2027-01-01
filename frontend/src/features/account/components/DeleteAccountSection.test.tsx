@@ -29,12 +29,13 @@ async function openDialog() {
 describe("DeleteAccountSection", () => {
   afterEach(() => vi.resetAllMocks());
 
-  it("warns in the dialog that the deletion cannot be undone", async () => {
+  it("warns in the dialog about what is erased and what is kept", async () => {
     await openDialog();
     const note = screen.getByRole("note");
     expect(note).toHaveTextContent("Cette action est définitive");
+    expect(note).toHaveTextContent("Vous ne pourrez pas annuler vous-même.");
     expect(note).toHaveTextContent(
-      "Personne ne pourra annuler la suppression.",
+      "Votre nom et vos heures restent 5 ans au maximum",
     );
   });
 
@@ -51,6 +52,18 @@ describe("DeleteAccountSection", () => {
       ),
     );
     expect(confirm).toBeEnabled();
+  });
+
+  it("shows why the last administrator cannot leave", async () => {
+    const message = "C'est le dernier administrateur actif.";
+    mockedFetch.mockResolvedValue(
+      new Response(JSON.stringify({ error: { message } }), { status: 400 }),
+    );
+    await openDialog();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Supprimer définitivement" }),
+    );
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
   });
 
   it("forgets the typed e-mail on cancel", async () => {

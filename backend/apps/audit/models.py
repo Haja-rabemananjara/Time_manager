@@ -46,6 +46,7 @@ class AuditLog(models.Model):
         TEAM_MANAGER_REASSIGNED = "team_manager_reassigned", "Team manager reassigned"
         TEAM_MEMBERSHIP_CHANGED = "team_membership_changed", "Team membership changed"
         ABSENCE_CHANGED = "absence_changed", "Absence changed"
+        LEAVE_DECIDED = "leave_decided", "Leave decided"
         SCHEDULE_CHANGED = "schedule_changed", "Schedule changed"
         REMOTE_DECIDED = "remote_decided", "Remote decided"
         CLOCK_MARKED_INCOMPLETE = "clock_marked_incomplete", "Clock marked incomplete"
@@ -55,6 +56,7 @@ class AuditLog(models.Model):
         DATA_EXPORTED = "data_exported", "Data exported"
         ASSISTANT_ASKED = "assistant_asked", "Assistant asked"
         LOGIN_FAILED = "login_failed", "Login failed"
+        MFA_CHANGED = "mfa_changed", "Two-step sign-in changed"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     actor = models.ForeignKey(

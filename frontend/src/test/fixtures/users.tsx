@@ -5,6 +5,7 @@ import { vi } from "vitest";
 import type { User } from "@/features/users/types";
 import { UsersPage } from "@/features/users/UsersPage";
 import { apiFetch } from "@/lib/api-client";
+import { queryWrapper } from "@/test/query";
 
 /** The mocked apiFetch. Each test file still declares its own vi.mock call. */
 export const mockedFetch = vi.mocked(apiFetch);
@@ -32,10 +33,11 @@ export const page = <T,>(results: T[]) => ({
   results,
 });
 
-export function renderPage() {
+export function renderPage(path = "/utilisateurs") {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <UsersPage />
     </MemoryRouter>,
+    { wrapper: queryWrapper() },
   );
 }

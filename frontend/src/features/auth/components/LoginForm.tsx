@@ -18,9 +18,10 @@ import { Label } from "@/components/ui/label";
 import microsoftLogo from "@/assets/microsoft.svg";
 
 import { loginSchema, type LoginValues } from "../schemas";
-import { useLogin, type LoginTokens } from "../hooks/use-login";
+import { isMfaChallenge, useLogin, type LoginTokens } from "../hooks/use-login";
 import { useMicrosoftLogin } from "../hooks/use-microsoft-login";
 import { isMicrosoftLoginEnabled } from "../microsoft";
+import { MfaStep } from "./MfaStep";
 
 type LoginFormProps = {
   onSuccess: (tokens: LoginTokens, remember: boolean) => void;
@@ -32,6 +33,10 @@ const iconClass =
 
 export function LoginForm({ onSuccess }: LoginFormProps) {
   const [showPassword, setShowPassword] = useState(false);
+  const [challenge, setChallenge] = useState<{
+    token: string;
+    remember: boolean;
+  } | null>(null);
   const { login, isPending, error: loginError } = useLogin();
   const microsoft = useMicrosoftLogin();
   const error = loginError ?? microsoft.error;
@@ -47,13 +52,29 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   });
 
   async function onSubmit(values: LoginValues) {
-    const tokens = await login(values);
-    if (tokens) onSuccess(tokens, values.remember);
+    const result = await login(values);
+    if (!result) return;
+    if (isMfaChallenge(result)) {
+      setChallenge({ token: result.mfa_token, remember: values.remember });
+      return;
+    }
+    onSuccess(result, values.remember);
   }
 
   async function onMicrosoftLogin() {
     const tokens = await microsoft.login();
     if (tokens) onSuccess(tokens, getValues("remember"));
+  }
+
+  if (challenge) {
+    return (
+      <MfaStep
+        mfaToken={challenge.token}
+        remember={challenge.remember}
+        onSuccess={onSuccess}
+        onBack={() => setChallenge(null)}
+      />
+    );
   }
 
   return (
@@ -70,6 +91,33 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
           <p>{error}</p>
         </div>
+      )}
+
+      {isMicrosoftLoginEnabled() && (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 w-full"
+            disabled={isPending || microsoft.isPending}
+            onClick={onMicrosoftLogin}
+          >
+            {microsoft.isPending ? (
+              <Loader2Icon className="animate-spin" aria-hidden />
+            ) : (
+              <img src={microsoftLogo} alt="" className="size-4" />
+            )}
+            Continuer avec Microsoft
+          </Button>
+
+          <div className="flex items-center gap-4" role="presentation">
+            <span className="h-px flex-1 bg-border" />
+            <span className="text-xs text-muted-foreground">
+              ou avec votre e-mail
+            </span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
+        </>
       )}
 
       <div className="space-y-2">
@@ -95,15 +143,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label htmlFor="password">Mot de passe</Label>
-          <a
-            href="/mot-de-passe-oublie"
-            className="rounded-sm text-xs font-medium text-primary transition-colors duration-150 hover:text-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            Mot de passe oublié ?
-          </a>
-        </div>
+        <Label htmlFor="password">Mot de passe</Label>
         <div className="relative">
           <LockKeyholeIcon className={iconClass} aria-hidden />
           <Input
@@ -174,31 +214,6 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           </>
         )}
       </Button>
-
-      {isMicrosoftLoginEnabled() && (
-        <>
-          <div className="flex items-center gap-4" role="presentation">
-            <span className="h-px flex-1 bg-border" />
-            <span className="text-xs text-muted-foreground">ou</span>
-            <span className="h-px flex-1 bg-border" />
-          </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 w-full"
-            disabled={isPending || microsoft.isPending}
-            onClick={onMicrosoftLogin}
-          >
-            {microsoft.isPending ? (
-              <Loader2Icon className="animate-spin" aria-hidden />
-            ) : (
-              <img src={microsoftLogo} alt="" className="size-4" />
-            )}
-            Continuer avec Microsoft
-          </Button>
-        </>
-      )}
     </form>
   );
 }

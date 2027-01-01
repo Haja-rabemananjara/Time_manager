@@ -16,8 +16,8 @@ import {
   userInitials,
   type User,
 } from "@/features/users/types";
-import { formatInstant } from "@/lib/day";
 
+import { ArrivalRow } from "./components/ArrivalRow";
 import { ContractSection } from "./components/ContractSection";
 import { DeleteAccountSection } from "./components/DeleteAccountSection";
 import { useChangePassword } from "./hooks/use-change-password";
@@ -137,7 +137,9 @@ function PasswordForm() {
     );
     if (result.ok) {
       reset();
-      toast.success("Votre mot de passe a été modifié.");
+      toast.success(
+        "Votre mot de passe a été modifié. Vos autres appareils sont déconnectés.",
+      );
     } else if (result.field) {
       setError(result.field, { message: result.message });
     } else {
@@ -241,16 +243,7 @@ export function AccountPage() {
                   {state.me.pole ? POLE_LABELS[state.me.pole] : "Aucun"}
                 </dd>
               </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Arrivée</dt>
-                <dd className="font-medium">
-                  {formatInstant(state.me.date_joined, {
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                  })}
-                </dd>
-              </div>
+              <ArrivalRow me={state.me} />
             </dl>
           </aside>
 
@@ -271,7 +264,7 @@ export function AccountPage() {
               <h2 className="text-base font-semibold">Mot de passe</h2>
               <p className="mt-1 mb-5 text-sm text-muted-foreground">
                 Choisissez un mot de passe que vous n'utilisez nulle part
-                ailleurs.
+                ailleurs. Vos autres appareils devront se reconnecter.
               </p>
               <PasswordForm />
             </section>

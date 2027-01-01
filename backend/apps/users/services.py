@@ -4,13 +4,17 @@ from datetime import timedelta
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from apps.audit.models import AuditLog
 from apps.audit.services import record
+from apps.authentication.sessions import close_others
 from apps.notifications.models import Channel, Notification
 from apps.notifications.services import notify
 from apps.system.models import SystemSettings
+from apps.teams.services import end_memberships
 from apps.users.models import User, UserPreferences
+from apps.users.retention import erase_traces
 from apps.users.wallpaper import clean_wallpaper
 
 
@@ -42,7 +46,6 @@ def create_user(*, actor, password=None, **fields):
     return user
 
 
-@transaction.atomic
 def _erase_wallpaper_image(user):
     """A deactivated or anonymized account keeps no imported picture."""
     preferences = UserPreferences.objects.filter(user=user).first()
@@ -54,6 +57,28 @@ def _erase_wallpaper_image(user):
     preferences.save(update_fields=["wallpaper_image", "wallpaper", "updated_at"])
 
 
+def _keep_one_admin(user):
+    """Refuses to lose the last active admin: nobody could manage accounts any more.
+
+    The admins are locked, so two of them leaving at once are checked in turn.
+    """
+    admins = User.objects.select_for_update().filter(role=User.Role.ADMIN, is_active=True)
+    if list(admins.order_by("pk").values_list("pk", flat=True)) == [user.pk]:
+        raise ValidationError(
+            "C'est le dernier administrateur actif : nommez-en un autre avant cette action."
+        )
+
+
+def _leave_no_team_behind(user):
+    """Refuses a departure that would leave a team without anyone to manage it."""
+    teams = list(user.managed_teams.values_list("name", flat=True))
+    if teams:
+        raise ValidationError(
+            f"Un administrateur doit d'abord nommer un autre manager pour : {', '.join(teams)}."
+        )
+
+
+@transaction.atomic
 def set_user_active(*, user, actor, is_active, deleted=False):
     """Activates or deactivates an account.
 
@@ -62,6 +87,10 @@ def set_user_active(*, user, actor, is_active, deleted=False):
     """
     if user.is_active == is_active:
         return user
+    if user.role == User.Role.ADMIN and not is_active:
+        _keep_one_admin(user)
+    if not is_active:
+        _leave_no_team_behind(user)
     user.is_active = is_active
     if is_active:
         user.deactivated_at = None
@@ -72,6 +101,11 @@ def set_user_active(*, user, actor, is_active, deleted=False):
             user.avatar.delete(save=False)
         _erase_wallpaper_image(user)
     user.save(update_fields=["is_active", "deactivated_at", "phone", "avatar"])
+    if not is_active:
+        # A departure takes effect at once: every device is signed out and the
+        # employee leaves their teams, whose past membership stays as history.
+        close_others(user, keep=None)
+        end_memberships(user=user, actor=actor)
     record(
         actor=actor,
         action=AuditLog.Action.USER_DELETED if deleted else AuditLog.Action.USER_UPDATED,
@@ -83,8 +117,9 @@ def set_user_active(*, user, actor, is_active, deleted=False):
 
 
 # Personal fields whose change is journaled by name only, never by value.
-# Email and phone are deliberately absent: they never reach the journal.
-AUDITED_USER_FIELDS = ("first_name", "last_name", "pole")
+# The e-mail opens the account, so its change must leave a trace. The phone is
+# deliberately absent.
+AUDITED_USER_FIELDS = ("email", "first_name", "last_name", "pole")
 
 # As the web app names them.
 ROLE_LABELS = {
@@ -98,6 +133,8 @@ ROLE_LABELS = {
 def update_user(*, user, actor, **changes):
     is_active = changes.pop("is_active", None)
     old_role = user.role
+    if old_role == User.Role.ADMIN and changes.get("role", old_role) != old_role:
+        _keep_one_admin(user)
     changed_fields = [
         field
         for field in AUDITED_USER_FIELDS
@@ -147,7 +184,7 @@ def anonymize_user(*, user, actor=None):
     user.deleted_at = timezone.now()
     user.set_unusable_password()
     user.save()
-    user.push_subscriptions.all().delete()
+    erase_traces(user)
     record(
         actor=actor,
         action=AuditLog.Action.USER_ANONYMIZED,
@@ -157,19 +194,28 @@ def anonymize_user(*, user, actor=None):
     return user
 
 
-def anonymize_expired_users(*, now=None):
-    now = now or timezone.now()
+def retention_cutoff(now=None):
+    """Nothing that names a former employee is kept from before this moment."""
     years = SystemSettings.load().anonymize_after_years
-    cutoff = now - timedelta(days=365 * years)
-    expired = User.objects.filter(
+    return (now or timezone.now()) - timedelta(days=365 * years)
+
+
+def expired_accounts(*, now=None):
+    """Accounts closed for longer than the retention period, not anonymized yet."""
+    return User.objects.filter(
         is_active=False,
         deleted_at__isnull=True,
-        deactivated_at__lte=cutoff,
+        deactivated_at__lte=retention_cutoff(now),
     )
+
+
+def anonymize_expired_users(*, now=None):
     count = 0
-    for user in expired:
+    for user in expired_accounts(now=now):
         anonymize_user(user=user)
         count += 1
+    # Managers' notifications name people: they go after the same delay.
+    Notification.objects.filter(created_at__lt=retention_cutoff(now)).delete()
     return count
 
 

@@ -16,9 +16,11 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.users import services
+from apps.users import import_services, services
 from apps.users.models import User, UserPreferences
 from apps.users.serializers import (
+    ImportReportSerializer,
+    ImportUploadSerializer,
     MeUpdateSerializer,
     PreferencesSerializer,
     UserCreateSerializer,
@@ -77,7 +79,7 @@ class AnyAccept(DefaultContentNegotiation):
                     "first_name": "Chaymae",
                     "last_name": "Oisti",
                     "email": "chaymae@primebank.com",
-                    "phone_number": "0601020304",
+                    "phone": "0601020304",
                 },
                 request_only=True,
             )
@@ -86,12 +88,16 @@ class AnyAccept(DefaultContentNegotiation):
     partial_update=extend_schema(
         tags=["Users"],
         summary="Modifier un utilisateur",
+        description=(
+            "L'adresse e-mail, le rôle et l'activation sont réservés aux admins. "
+            "L'adresse sert à se connecter, aussi avec Microsoft."
+        ),
         request=UserUpdateSerializer,
         responses={200: UserSerializer, 400: None, 401: None, 403: None, 404: None},
         examples=[
             OpenApiExample(
                 "Changer le téléphone",
-                value={"phone_number": "0611223344"},
+                value={"phone": "0611223344"},
                 request_only=True,
             )
         ],
@@ -99,8 +105,11 @@ class AnyAccept(DefaultContentNegotiation):
     destroy=extend_schema(
         tags=["Users"],
         summary="Désactiver un utilisateur (admin)",
-        description="Réservé aux admins. Désactivation logique, le compte n'est pas effacé.",
-        responses={204: None, 401: None, 403: None, 404: None},
+        description=(
+            "Réservé aux admins. Désactivation logique, le compte n'est pas effacé. "
+            "Refusé (400) tant que la personne dirige une équipe."
+        ),
+        responses={204: None, 400: None, 401: None, 403: None, 404: None},
     ),
 )
 class UserViewSet(viewsets.ModelViewSet):
@@ -169,7 +178,7 @@ class UserViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == "create":
             return [IsManager()]
-        if self.action == "destroy":
+        if self.action in ("destroy", "import_csv"):
             return [IsAdmin()]
         return [IsAuthenticated()]
 
@@ -184,6 +193,8 @@ class UserViewSet(viewsets.ModelViewSet):
             return PreferencesSerializer
         if self.action == "wallpaper":
             return WallpaperUploadSerializer
+        if self.action == "import_csv":
+            return ImportUploadSerializer
         return UserSerializer
 
     def _render(self, user, status_code=status.HTTP_200_OK):
@@ -223,7 +234,7 @@ class UserViewSet(viewsets.ModelViewSet):
         examples=[
             OpenApiExample(
                 "Changer mon téléphone",
-                value={"phone_number": "0611223344"},
+                value={"phone": "0611223344"},
                 request_only=True,
             )
         ],
@@ -232,8 +243,11 @@ class UserViewSet(viewsets.ModelViewSet):
         methods=["DELETE"],
         tags=["Users"],
         summary="Supprimer mon compte",
-        description="Suppression logique : le compte est désactivé.",
-        responses={204: None, 401: None},
+        description=(
+            "Suppression logique : le compte est désactivé. "
+            "Refusée (400) tant qu'on dirige une équipe."
+        ),
+        responses={204: None, 400: None, 401: None},
     )
     @action(detail=False, methods=["get", "patch", "delete"])
     def me(self, request):
@@ -333,3 +347,27 @@ class UserViewSet(viewsets.ModelViewSet):
             user=request.user, upload=serializer.validated_data["image"]
         )
         return Response(PreferencesSerializer(preferences).data)
+
+    @extend_schema(
+        tags=["Users"],
+        summary="Importer des salariés par CSV (admin)",
+        request={
+            "multipart/form-data": {
+                "type": "object",
+                "properties": {"file": {"type": "string", "format": "binary"}},
+                "required": ["file"],
+            }
+        },
+        responses={200: ImportReportSerializer, 400: None, 401: None, 403: None},
+    )
+    @action(detail=False, methods=["post"], url_path="import", parser_classes=[MultiPartParser])
+    def import_csv(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            report = import_services.import_users(
+                request=request, upload=serializer.validated_data["file"]
+            )
+        except import_services.ImportFileError as error:
+            raise ValidationError({"file": str(error)})
+        return Response(ImportReportSerializer(report).data)

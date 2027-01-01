@@ -18,8 +18,14 @@ from apps.users.models import UserPreferences
 
 DEFAULT_CHANNELS = ("in_app", "email")
 
-# Sent by e-mail whatever the person chose: they cannot sign in without it.
-MANDATORY_EMAIL = {Notification.Type.ACCOUNT_CREATED}
+# Sent by e-mail whatever the person chose: they cannot sign in without the
+# first one, and the others warn about a change they may not have made.
+MANDATORY_EMAIL = {
+    Notification.Type.ACCOUNT_CREATED,
+    Notification.Type.MFA_ENABLED,
+    Notification.Type.MFA_DISABLED,
+    Notification.Type.MFA_RECOVERY_CODE_USED,
+}
 
 
 def _wants_email(user, type):

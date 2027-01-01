@@ -38,6 +38,13 @@ if not REDIS_URL:
         "limit counters are duplicated across Gunicorn workers."
     )
 
+MFA_ENCRYPTION_KEY = config("MFA_ENCRYPTION_KEY", default="")
+if not MFA_ENCRYPTION_KEY:
+    raise ImproperlyConfigured(
+        "MFA_ENCRYPTION_KEY is required in production: it encrypts the secrets of "
+        "the authenticator apps, and losing it disables every two-step sign-in."
+    )
+
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",

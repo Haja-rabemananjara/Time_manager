@@ -42,7 +42,7 @@ import {
   type ScheduleType,
   type WorkMode,
 } from "../types";
-import { shortTime } from "../week";
+import { canBeRemote, shortTime } from "../week";
 
 /** What the dialog is opened for: a new slot on a day, or an existing slot. */
 export type SlotTarget =
@@ -234,6 +234,9 @@ export function SlotDialog({
                       mode="single"
                       locale={fr}
                       autoFocus
+                      disabled={(date) =>
+                        isRemote && !canBeRemote(fromPickerDate(date))
+                      }
                       selected={
                         field.value ? toPickerDate(field.value) : undefined
                       }

@@ -70,6 +70,34 @@ def test_signs_out_another_device():
     assert client.get(reverse("auth-sessions")).status_code == status.HTTP_200_OK
 
 
+def change_password(client, old_password):
+    return client.post(
+        reverse("auth-change-password"),
+        {"old_password": old_password, "new_password": "NewPass45678!"},
+        format="json",
+    )
+
+
+def test_a_new_password_signs_out_the_other_devices():
+    user, stranger = UserFactory(password=PASSWORD), UserFactory(password=PASSWORD)
+    phone, client, elsewhere = signed_in(user, SAFARI), signed_in(user), signed_in(stranger)
+
+    assert change_password(client, PASSWORD).status_code == status.HTTP_204_NO_CONTENT
+
+    assert phone.get(reverse("auth-sessions")).status_code == status.HTTP_401_UNAUTHORIZED
+    assert [row["current"] for row in client.get(reverse("auth-sessions")).data] == [True]
+    assert elsewhere.get(reverse("auth-sessions")).status_code == status.HTTP_200_OK
+
+
+def test_a_refused_password_change_signs_out_nobody():
+    user = UserFactory(password=PASSWORD)
+    phone, client = signed_in(user, SAFARI), signed_in(user)
+
+    assert change_password(client, "WrongPass999!").status_code == status.HTTP_400_BAD_REQUEST
+
+    assert phone.get(reverse("auth-sessions")).status_code == status.HTTP_200_OK
+
+
 def test_cannot_touch_the_session_of_someone_else():
     stranger = UserFactory(password=PASSWORD)
     signed_in(stranger, SAFARI)

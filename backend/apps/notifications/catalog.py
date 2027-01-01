@@ -12,7 +12,10 @@ Type = Notification.Type
 MESSAGES = {
     Type.ACCOUNT_CREATED: {
         "title": "Bienvenue sur PrimeBank",
-        "body": "Votre compte a été créé. Connectez-vous pour définir votre mot de passe.",
+        "body": (
+            "Votre compte a été créé. Connectez-vous avec votre compte Microsoft, "
+            "ou avec le mot de passe qui vous a été communiqué."
+        ),
     },
     Type.CLOCK_IN_REMINDER: {
         "title": "Pensez à pointer votre arrivée",
@@ -43,6 +46,20 @@ MESSAGES = {
             "(arrivée à {start}). Son heure de départ est à corriger."
         ),
     },
+    Type.MISSING_SETUP: {
+        "title": "Votre compte n'est pas complet",
+        "body": (
+            "Vous avez pointé le {date} {missing}. Vos heures sont bien enregistrées, "
+            "mais elles ne peuvent pas être contrôlées. Prévenez les RH."
+        ),
+    },
+    Type.SETUP_NEEDS_REVIEW: {
+        "title": "Compte à compléter",
+        "body": (
+            "{employee_name} a pointé le {date} {missing}. "
+            "Complétez son équipe et son volume horaire."
+        ),
+    },
     Type.CORRECTION_SUBMITTED: {
         "title": "Nouvelle demande de correction",
         "body": "{employee_name} demande à corriger son pointage du {date}.",
@@ -50,6 +67,10 @@ MESSAGES = {
     Type.CORRECTION_DECIDED: {
         "title": "Votre demande de correction a été traitée",
         "body": "Votre demande du {date} a été {decision}.",
+    },
+    Type.CORRECTIONS_REMINDER: {
+        "title": "Corrections à valider avant la clôture",
+        "body": "{waiting} votre décision pour la période jusqu'au {until}.",
     },
     Type.COMPLIANCE_ALERT: {
         "title": "Alerte de conformité",
@@ -67,6 +88,14 @@ MESSAGES = {
         "title": "Nouvelle demande de télétravail",
         "body": "{employee_name} demande à télétravailler le {date}.",
     },
+    Type.LEAVE_REQUESTED: {
+        "title": "Nouvelle demande de congé",
+        "body": "{employee_name} demande un congé {period}.",
+    },
+    Type.LEAVE_DECIDED: {
+        "title": "Votre demande de congé a été traitée",
+        "body": "Votre demande de congé {period} a été {decision}.",
+    },
     Type.FEEDBACK_RECEIVED: {
         "title": "Nouvel avis : {category}",
         "body": "{author_name} a écrit : « {excerpt} »",
@@ -74,6 +103,27 @@ MESSAGES = {
     Type.REMOTE_DECIDED: {
         "title": "Votre demande de télétravail a été traitée",
         "body": "Votre demande pour le {date} a été {decision}.",
+    },
+    Type.MFA_ENABLED: {
+        "title": "Double authentification activée",
+        "body": (
+            "Votre compte demande désormais un code de votre application "
+            "d'authentification à chaque connexion par mot de passe."
+        ),
+    },
+    Type.MFA_DISABLED: {
+        "title": "Double authentification désactivée",
+        "body": (
+            "La double authentification de votre compte vient d'être désactivée. "
+            "Si ce n'est pas vous, changez votre mot de passe et prévenez un administrateur."
+        ),
+    },
+    Type.MFA_RECOVERY_CODE_USED: {
+        "title": "Code de secours utilisé",
+        "body": (
+            "Un code de secours vient de servir à vous connecter. Il vous en reste {left}. "
+            "Si ce n'est pas vous, changez votre mot de passe et prévenez un administrateur."
+        ),
     },
 }
 

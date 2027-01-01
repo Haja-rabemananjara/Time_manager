@@ -1,5 +1,6 @@
-import { Loader2Icon, LogInIcon, LogOutIcon } from "lucide-react";
+import { Loader2Icon, LogInIcon, LogOutIcon, MapPinIcon } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -39,7 +40,7 @@ export function ClockCard({
   unavailable = false,
   onClockIn,
   onClockOut,
-}: ClockCardProps) {
+}: Readonly<ClockCardProps>) {
   const working = clockedInAt !== null;
   const elapsedMinutes =
     working && clockedInAt
@@ -55,13 +56,19 @@ export function ClockCard({
   const [workMode, setWorkMode] = useState<WorkMode>("office");
   const time = formatTime(now);
 
+  const handleClick = () => {
+    if (disabled) return;
+    if (working) onClockOut();
+    else onClockIn(workMode);
+  };
+
   const actionButton = (
     <Button
       size="lg"
       variant={working ? "destructive" : "default"}
-      disabled={disabled}
-      onClick={working ? onClockOut : () => onClockIn(workMode)}
-      className="w-full sm:w-auto"
+      aria-disabled={disabled}
+      onClick={handleClick}
+      className="w-full sm:w-auto aria-disabled:pointer-events-auto aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
     >
       {pending ? (
         <Loader2Icon aria-hidden className="animate-spin" />
@@ -95,7 +102,7 @@ export function ClockCard({
             />
             {working
               ? `En service depuis ${formatTime(clockedInAt)} · ${formatMinutes(elapsedMinutes)}`
-              : "Vous n'avez pas encore pointé aujourd'hui"}
+              : "Aucun pointage en cours"}
           </p>
         </div>
 
@@ -121,11 +128,7 @@ export function ClockCard({
 
           {disabled ? (
             <Tooltip>
-              <TooltipTrigger asChild>
-                <span tabIndex={0} className="inline-flex">
-                  {actionButton}
-                </span>
-              </TooltipTrigger>
+              <TooltipTrigger asChild>{actionButton}</TooltipTrigger>
               <TooltipContent>{tooltipMessage}</TooltipContent>
             </Tooltip>
           ) : (
@@ -133,6 +136,20 @@ export function ClockCard({
           )}
         </div>
       </div>
+
+      <p className="mt-4 text-sm text-muted-foreground">
+        <MapPinIcon
+          aria-hidden
+          className="mr-1 inline size-4 align-text-bottom"
+        />
+        Au bureau ?{" "}
+        <Link
+          to="/scan"
+          className="font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Pointer avec le code de la borne
+        </Link>
+      </p>
 
       <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-border pt-5 text-sm">
         <div>

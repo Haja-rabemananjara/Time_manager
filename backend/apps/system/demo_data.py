@@ -8,6 +8,7 @@ which avoids generating 600 invitation emails or 600 audit log entries.
 """
 
 import random
+from collections import defaultdict
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
@@ -17,17 +18,20 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.absences.models import Absence
+from apps.absences.models import Absence, LeaveRequest
 from apps.audit.models import AuditLog
 from apps.audit.services import record_many
 from apps.clocks.models import Clock
 from apps.clocks.selectors import LOCAL_TZ
 from apps.corrections.models import CorrectionRequest
 from apps.schedules.models import Schedule, ScheduleTemplate, WorkMode
+from apps.system.models import SystemSettings
 from apps.teams.models import Team, TeamMembership
 from apps.users.models import User, UserPreferences, WorkContract
+from core.holidays import holiday_name
 
 DEMO_DOMAIN = "demoprimebank.test"
+TEAM_PREFIX = "Équipe démo"
 DEMO_PASSWORD = config("DEMO_PASSWORD")
 TEAM_SIZE = 20
 ADMIN_COUNT = 2
@@ -66,6 +70,8 @@ TEAM_ONE_PROFILES = {
     14: "weekly_max",
     15: "short_rest",
     16: "weekend_worker",
+    17: "unexcused",
+    18: "trainee",
 }
 
 # One profile per legal rule, so no rule stays without a case on screen.
@@ -74,6 +80,9 @@ TEAM_ONE_PROFILES = {
 # profile of its own, it only needs history: weekly_max crosses it too
 # once the seed runs with --weeks 12.
 COMPLIANCE_PROFILES = frozenset({"weekly_max", "short_rest", "weekend_worker"})
+
+# Their case needs whole weeks: a public holiday would hide it.
+HOLIDAY_WORKERS = COMPLIANCE_PROFILES | {"trainee"}
 
 # Weekday short_rest leaves very late, so the next morning starts less
 # than 11 h later.
@@ -97,6 +106,20 @@ SHORT_ABSENCE_TYPES = [
 ]
 
 SENIORITY_WEIGHTS = [(0, 25), (1, 30), (3, 25), (6, 20)]
+
+TRAINING_WEEKDAY = 3
+TRAINING_SHARE = 0.08
+UNEXCUSED_SHARE = 0.03
+FORGETFUL_EVERY = 3
+PENDING_MAX_AGE = 14
+
+CORRECTION_REASONS = [
+    "Oubli de pointer le départ",
+    "Badge oublié, départ à l'heure habituelle",
+    "Réunion tardive, départ non pointé",
+    "Téléphone sans batterie au moment du départ",
+]
+REJECTION_COMMENT = "Heure de départ non confirmée, merci de préciser."
 
 FIRST_NAMES = [
     "Camille",
@@ -172,14 +195,21 @@ def reset():
     users = demo_users()
     demo_ids = list(users.values_list("pk", flat=True))
     AuditLog.objects.filter(actor_id__in=demo_ids).purge_in_development()
+    AuditLog.objects.filter(
+        actor__isnull=True,
+        entity_type="Clock",
+        details__user__in=[str(pk) for pk in demo_ids],
+    ).purge_in_development()
     CorrectionRequest.objects.filter(Q(requester__in=users) | Q(reviewer__in=users)).delete()
+    Clock.objects.filter(user__in=users, replaces__isnull=False).delete()
     Clock.objects.filter(user__in=users).delete()
+    LeaveRequest.objects.filter(Q(requester__in=users) | Q(reviewer__in=users)).delete()
     Absence.objects.filter(Q(user__in=users) | Q(created_by__in=users)).delete()
     Schedule.objects.filter(Q(user__in=users) | Q(created_by__in=users)).delete()
     ScheduleTemplate.objects.filter(Q(user__in=users) | Q(created_by__in=users)).delete()
     WorkContract.objects.filter(user__in=users).delete()
     TeamMembership.objects.filter(Q(user__in=users) | Q(team__manager__in=users)).delete()
-    Team.objects.filter(manager__in=users).delete()
+    Team.objects.filter(Q(manager__in=users) | Q(name__startswith=f"{TEAM_PREFIX} ")).delete()
     count, _ = users.delete()
     return count
 
@@ -231,7 +261,7 @@ DEMO_ACCOUNTS = [
     (3, "télétravail 1 à 2 jours, demandes en attente"),
     (4, "absence longue (motif sensible, masqué au manager)"),
     (5, "temps partiel 28 h, contrat 35 h fermé"),
-    (6, "oublis de pointage fréquents"),
+    (6, "oublis de pointage fréquents, corrections à tous les stades"),
     (7, "télétravail permanent"),
     (8, "aucun planning : complétude indisponible"),
     (9, "heures supplémentaires élevées"),
@@ -242,6 +272,8 @@ DEMO_ACCOUNTS = [
     (14, "6 jours par semaine : plus de 48 h, sans dépasser 10 h par jour"),
     (15, "fin de journée très tardive : moins de 11 h de repos le lendemain"),
     (16, "travaille le samedi et le dimanche : pas de repos de 35 h d'affilée"),
+    (17, "absences injustifiées : jours planifiés sans pointage ni absence"),
+    (18, "formation un jeudi sur deux, pointée comme une journée de travail"),
 ]
 
 
@@ -284,7 +316,8 @@ def _planned_days(profile, start, end):
     extra = {"weekly_max": (5,), "weekend_worker": (5, 6)}.get(profile, ())
     day = start
     while day <= end:
-        if day.weekday() < 5 or day.weekday() in extra:
+        closed = holiday_name(day) is not None and profile not in HOLIDAY_WORKERS
+        if not closed and (day.weekday() < 5 or day.weekday() in extra):
             yield day
         day += timedelta(days=1)
 
@@ -352,7 +385,7 @@ def _make_teams(managers, employees, today):
     for index, manager in enumerate(managers):
         members = employees[index * per_team : (index + 1) * per_team]
         team = Team(
-            name=f"Équipe démo {index + 1:02d}",
+            name=f"{TEAM_PREFIX} {index + 1:02d}",
             description=f"Pôle {manager.get_pole_display()}",
             manager=manager,
         )
@@ -394,7 +427,7 @@ def _make_contracts(admins, managers, employees, today):
 
 def _absence_for(key, profile, history_start, history_end, today):
     """Long absences span the whole period; short ones are ordinary time off."""
-    if profile in COMPLIANCE_PROFILES:
+    if profile in COMPLIANCE_PROFILES or profile == "trainee":
         return None, set()
     rng = random.Random(f"absence:{key}")
     if profile == "long_absence":
@@ -433,6 +466,42 @@ def _remote_status(key, day, today, mode, profile):
     if rng.random() < 0.08:
         return Schedule.RemoteStatus.REJECTED
     return Schedule.RemoteStatus.APPROVED
+
+
+def _training_days(key, profile, start, end):
+    """Every other Thursday for the trainee, a single day for a few others."""
+    if profile in COMPLIANCE_PROFILES:
+        return set()
+    days = list(_weekdays(start, end))
+    if profile == "trainee":
+        return {
+            day
+            for day in days
+            if day.weekday() == TRAINING_WEEKDAY and day.toordinal() // 7 % 2 == 0
+        }
+    rng = random.Random(f"training:{key}")
+    return {days[rng.randrange(len(days))]} if rng.random() < TRAINING_SHARE else set()
+
+
+def _unexcused_days(key, profile, start, end, excluded):
+    """Planned work days left without a clock and without an absence."""
+    if profile in COMPLIANCE_PROFILES:
+        return set()
+    rng = random.Random(f"unexcused:{key}")
+    count = 2 if profile == "unexcused" else int(rng.random() < UNEXCUSED_SHARE)
+    days = [
+        day for day in _weekdays(start, end) if day not in excluded and holiday_name(day) is None
+    ]
+    return set(rng.sample(days, min(count, len(days))))
+
+
+def _day_type(day, kind, on_leave, training):
+    """Sick days show as sick in the planning, not as ordinary leave."""
+    if day in on_leave:
+        return Schedule.Type.SICK if kind == Absence.Type.SICK else Schedule.Type.LEAVE
+    if day in training:
+        return Schedule.Type.TRAINING
+    return Schedule.Type.WORK
 
 
 def _planned_people(employees, managers):
@@ -481,9 +550,12 @@ def _plan_and_clock(people, admin, history_start, history_end, plan_end):
                         valid_from=history_start,
                     )
                 )
+        training = _training_days(key, profile, history_start, plan_end)
+        unexcused = _unexcused_days(key, profile, history_start, history_end, on_leave | training)
         for day in _planned_days(profile, history_start, plan_end):
-            mode = WorkMode.REMOTE if day.weekday() in remote_days else WorkMode.OFFICE
-            day_type = Schedule.Type.LEAVE if day in on_leave else Schedule.Type.WORK
+            remote = day.weekday() in remote_days and day not in training
+            mode = WorkMode.REMOTE if remote else WorkMode.OFFICE
+            day_type = _day_type(day, kind, on_leave, training)
             status = _remote_status(key, day, today, mode, profile)
             for start, end in _slots_for(profile, day):
                 schedules.append(
@@ -498,7 +570,7 @@ def _plan_and_clock(people, admin, history_start, history_end, plan_end):
                         remote_status=status,
                     )
                 )
-            if day > history_end or day in on_leave:
+            if day > history_end or day in on_leave or day in unexcused:
                 continue
             clocks += _day_of_clocks(user, day, mode, profile)
     ScheduleTemplate.objects.bulk_create(templates, batch_size=BATCH)
@@ -544,7 +616,10 @@ def _day_of_clocks(user, day, mode, profile):
         clock_in=_at(day, SLOTS[1][0], rng.randint(-5, 10)),
         clock_out=_at(day, SLOTS[1][1], _evening_offset(rng, profile, day)),
     )
-    forgets = rng.random() < (0.22 if profile == "forgetful" else 0.015)
+    if profile == "forgetful":
+        forgets = day.toordinal() % FORGETFUL_EVERY == 0
+    else:
+        forgets = rng.random() < 0.015
     if forgets:
         afternoon.clock_out = None
         afternoon.status = Clock.Status.INCOMPLETE
@@ -708,6 +783,140 @@ def _audit_remote_decisions(managers, employees, teams, schedules, days, today):
     return rows
 
 
+def _reviewers(admins, managers, employees):
+    """Who decides each person's corrections: their manager, or an admin."""
+    team_of = _team_index_of(employees)
+    reviewer_of = {user.id: managers[team_of[user.id]] for user in employees}
+    reviewer_of.update({manager.id: admins[0] for manager in managers})
+    return reviewer_of
+
+
+def _correction_status(rank, age):
+    """Newest forgotten clock still to fix, the next one waiting, older ones decided."""
+    if rank == 0:
+        return None
+    if rank == 1 and age <= PENDING_MAX_AGE:
+        return CorrectionRequest.Status.PENDING
+    if rank == 3:
+        return CorrectionRequest.Status.REJECTED
+    return CorrectionRequest.Status.APPROVED
+
+
+def _correction_for(clock, status, reviewer, now):
+    """One request on a forgotten clock, decided the way approve and reject do."""
+    day = clock.clock_in.astimezone(LOCAL_TZ).date()
+    rng = random.Random(f"correction:{clock.user.email}:{day.isoformat()}")
+    asked = min(_at(day + timedelta(days=1), time(9, 0), rng.randint(0, 120)), now)
+    request = CorrectionRequest(
+        requester=clock.user,
+        original_clock=clock,
+        proposed_clock_in=clock.clock_in,
+        proposed_clock_out=_at(day, SLOTS[1][1], rng.randint(-10, 25)),
+        reason=CORRECTION_REASONS[rng.randrange(len(CORRECTION_REASONS))],
+        status=status,
+        created_at=asked,
+    )
+    if status == CorrectionRequest.Status.PENDING:
+        return request, None
+    request.reviewer = reviewer
+    request.decided_at = min(asked + timedelta(hours=rng.randint(2, 30)), now)
+    if status == CorrectionRequest.Status.REJECTED:
+        request.decision_comment = REJECTION_COMMENT
+        return request, None
+    request.resulting_clock = Clock(
+        user=clock.user,
+        clock_in=request.proposed_clock_in,
+        clock_out=request.proposed_clock_out,
+        work_mode=clock.work_mode,
+        justification=request.reason,
+        replaces=clock,
+    )
+    clock.status = Clock.Status.SUPERSEDED
+    return request, request.resulting_clock
+
+
+def _correct_forgotten(clocks, reviewer_of, today, now):
+    """Correction requests on the forgotten clocks, ranked newest first per person."""
+    forgotten = defaultdict(list)
+    for clock in clocks:
+        if clock.needs_review:
+            forgotten[clock.user_id].append(clock)
+    requests, replacements = [], []
+    for user_clocks in forgotten.values():
+        user_clocks.sort(key=lambda clock: clock.clock_in, reverse=True)
+        for rank, clock in enumerate(user_clocks):
+            age = (today - clock.clock_in.astimezone(LOCAL_TZ).date()).days
+            status = _correction_status(rank, age)
+            if status is None:
+                continue
+            request, replacement = _correction_for(clock, status, reviewer_of[clock.user_id], now)
+            requests.append(request)
+            if replacement is not None:
+                replacements.append(replacement)
+    superseded = [clock.replaces for clock in replacements]
+    Clock.objects.bulk_update(superseded, ["status"], batch_size=BATCH)
+    Clock.objects.bulk_create(replacements, batch_size=BATCH)
+    asked = {request.id: request.created_at for request in requests}
+    CorrectionRequest.objects.bulk_create(requests, batch_size=BATCH)
+    for request in requests:
+        request.created_at = asked[request.id]
+    CorrectionRequest.objects.bulk_update(requests, ["created_at"], batch_size=BATCH)
+    return requests
+
+
+def _audit_forgotten(clocks, after_hours, now):
+    """One line per forgotten clock, in the shape mark_forgotten_clocks writes."""
+    rows = []
+    for clock in clocks:
+        if not clock.needs_review:
+            continue
+        rng = random.Random(f"forgotten:{clock.user.email}:{clock.clock_in.isoformat()}")
+        moment = clock.clock_in + timedelta(hours=after_hours, minutes=rng.randint(0, 4))
+        rows.append(
+            {
+                "actor": None,
+                "action": AuditLog.Action.CLOCK_MARKED_INCOMPLETE,
+                "entity_type": "Clock",
+                "entity_id": clock.id,
+                "details": {"user": str(clock.user_id)},
+                "occurred_at": min(moment, now),
+            }
+        )
+    return rows
+
+
+def _audit_corrections(requests):
+    """One line per decided request, in the shape approve and reject write."""
+    rows = []
+    for request in requests:
+        if request.status == CorrectionRequest.Status.PENDING:
+            continue
+        details = {"decision": request.status}
+        if request.status == CorrectionRequest.Status.APPROVED:
+            details["original_clock"] = str(request.original_clock_id)
+            details["resulting_clock"] = str(request.resulting_clock_id)
+        details.update(
+            {
+                "user": str(request.requester_id),
+                "before_in": request.original_clock.clock_in.isoformat(),
+                "before_out": None,
+                "after_in": request.proposed_clock_in.isoformat(),
+                "after_out": request.proposed_clock_out.isoformat(),
+            }
+        )
+        rows.append(
+            {
+                "actor": request.reviewer,
+                "action": AuditLog.Action.CORRECTION_DECIDED,
+                "entity_type": "CorrectionRequest",
+                "entity_id": request.id,
+                "details": details,
+                "occurred_at": request.decided_at,
+            }
+        )
+    return rows
+
+
 def _audit_rows(*, admins, managers, employees, teams, absences, schedules, history_start, today):
     """Audit lines for what the seed really did, spread over the window.
 
@@ -753,6 +962,9 @@ def seed(*, size=600, weeks=4):
         history_end=today - timedelta(days=1),
         plan_end=plan_end,
     )
+    now = timezone.now()
+    corrections = _correct_forgotten(clocks, _reviewers(admins, managers, employees), today, now)
+    after_hours = SystemSettings.load().incomplete_after_hours
     audit = record_many(
         _audit_rows(
             admins=admins,
@@ -764,6 +976,8 @@ def seed(*, size=600, weeks=4):
             history_start=history_start,
             today=today,
         )
+        + _audit_forgotten(clocks, after_hours, now)
+        + _audit_corrections(corrections)
     )
     return {
         "users": len(everyone),
@@ -772,5 +986,6 @@ def seed(*, size=600, weeks=4):
         "schedules": len(schedules),
         "absences": len(absences),
         "clocks": len(clocks),
+        "corrections": len(corrections),
         "audit": len(audit),
     }

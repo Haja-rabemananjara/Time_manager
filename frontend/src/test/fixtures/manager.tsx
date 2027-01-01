@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
 import { ManagerPage } from "@/features/manager/ManagerPage";
 import { apiFetch } from "@/lib/api-client";
+import { fakeToken } from "@/test/fake-token";
 
 /** The mocked apiFetch. Each test file still declares its own vi.mock call. */
 export const mockedFetch = vi.mocked(apiFetch);
@@ -83,6 +84,7 @@ export type Routes = {
   teams?: unknown;
   teamsStatus?: number;
   decision?: { status: number; body: unknown };
+  leaves?: unknown[];
 };
 
 /** Answers every call the manager page makes. */
@@ -92,6 +94,7 @@ export function backend({
   ]),
   teamsStatus = 200,
   decision = { status: 200, body: {} },
+  leaves = [],
 }: Routes = {}) {
   mockedFetch.mockImplementation(async (input, init) => {
     const url = String(input);
@@ -100,6 +103,9 @@ export function backend({
     }
     if (url.includes("/members/")) return json([]);
     if (url.startsWith("/v1/teams/")) return json(teams, teamsStatus);
+    if (url.endsWith("/anomalies/")) {
+      return json({ date: "2026-10-21", anomalies: [] });
+    }
     if (url.startsWith("/v1/reports/team/t1/")) {
       const today = url.includes("from=2026-10-22&to=2026-10-22");
       return json({
@@ -155,6 +161,7 @@ export function backend({
     }
     if (url.startsWith("/v1/absences/")) return json(page([]));
     if (url.startsWith("/v1/corrections/")) return json(page([]));
+    if (url.startsWith("/v1/leave-requests/")) return json(page(leaves));
     if (url.startsWith("/v1/contracts/")) {
       return json(
         page(
@@ -183,4 +190,24 @@ export function renderPage(path = "/manager") {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+/**
+ * Signed in as the manager u1 on Thursday 22 October 2026 at 13:10, for every
+ * test of the calling describe block.
+ */
+export function setupManagerSession() {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 9, 22, 13, 10));
+    sessionStorage.setItem(
+      "tm.access",
+      fakeToken("manager", "m@pb.fr", { user_id: "u1" }),
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    mockedFetch.mockReset();
+    sessionStorage.clear();
+  });
 }

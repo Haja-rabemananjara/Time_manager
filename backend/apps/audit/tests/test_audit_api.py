@@ -50,8 +50,10 @@ class TestAccess:
         response = client_for(ManagerFactory()).get(AUDIT_URL)
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
-    def test_log_cannot_be_written_through_the_api(self):
-        response = client_for(AdminFactory()).post(AUDIT_URL, {}, format="json")
+    @pytest.mark.parametrize("method", ["post", "put", "patch", "delete"])
+    def test_log_cannot_be_written_through_the_api(self, method):
+        send = getattr(client_for(AdminFactory()), method)
+        response = send(AUDIT_URL, {}, format="json")
         assert response.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
 
 

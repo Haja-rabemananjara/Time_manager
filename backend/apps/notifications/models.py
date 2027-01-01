@@ -22,12 +22,20 @@ class Notification(models.Model):
         SCHEDULE_MISMATCH = "schedule_mismatch", "Schedule mismatch"
         REMOTE_REQUESTED = "remote_requested", "Remote requested"
         REMOTE_DECIDED = "remote_decided", "Remote decided"
+        LEAVE_REQUESTED = "leave_requested", "Leave requested"
+        LEAVE_DECIDED = "leave_decided", "Leave decided"
         CORRECTION_SUBMITTED = "correction_submitted", "Correction submitted"
         CORRECTION_DECIDED = "correction_decided", "Correction decided"
+        CORRECTIONS_REMINDER = "corrections_reminder", "Corrections reminder"
         COMPLIANCE_ALERT = "compliance_alert", "Compliance alert"
         ROLE_CHANGED = "role_changed", "Role changed"
         TEAM_CHANGED = "team_changed", "Team changed"
         FEEDBACK_RECEIVED = "feedback_received", "Feedback received"
+        MISSING_SETUP = "missing_setup", "Missing team or contract"
+        SETUP_NEEDS_REVIEW = "setup_needs_review", "Setup needs review"
+        MFA_ENABLED = "mfa_enabled", "Two-step sign-in enabled"
+        MFA_DISABLED = "mfa_disabled", "Two-step sign-in disabled"
+        MFA_RECOVERY_CODE_USED = "mfa_recovery_code_used", "Recovery code used"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(

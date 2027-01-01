@@ -10,8 +10,10 @@ import {
   UserCheckIcon,
   UserXIcon,
   UsersIcon,
+  UploadIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -35,10 +37,11 @@ import {
 } from "@/components/ui/table";
 import { ROLE_LABELS, type Role } from "@/features/auth/jwt";
 import { getCurrentUser } from "@/features/auth/token-storage";
-
+import { DeactivateUserDialog } from "./components/DeactivateUserDialog";
+import { ImportUsersDialog } from "./components/ImportUsersDialog";
 import { SortableHead } from "./components/SortableHead";
 import { UserFormDialog } from "./components/UserFormDialog";
-import { useUserActions } from "./hooks/use-user-actions";
+import { ApiError, useUserActions } from "./hooks/use-user-actions";
 import { useUsers } from "./hooks/use-users";
 import type { UserFormValues } from "./schemas";
 import {
@@ -78,6 +81,7 @@ function StatTile({ label, value }: { label: string; value: number }) {
 export function UsersPage() {
   const actor = getCurrentUser();
   const isAdmin = actor?.role === "admin";
+  const only = useSearchParams()[0].get("compte");
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
@@ -87,13 +91,14 @@ export function UsersPage() {
     toOrdering(sort),
     search,
     roleFilter,
+    only,
   );
   const actions = useUserActions();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<User | null>(null);
   const [toToggle, setToToggle] = useState<User | null>(null);
-
+  const [importOpen, setImportOpen] = useState(false);
   const loaded = useMemo(
     () => (state.status === "ready" ? state.page.results : []),
     [state],
@@ -110,7 +115,11 @@ export function UsersPage() {
     employee: byRole?.employee ?? 0,
   };
 
-  const isFiltered = Boolean(search.trim()) || roleFilter !== "all";
+  const isFiltered =
+    Boolean(only) || Boolean(search.trim()) || roleFilter !== "all";
+  const noResultHint = only
+    ? "Ce compte n'existe pas ou n'existe plus."
+    : "Essayez un autre nom, une autre adresse e-mail ou un autre rôle.";
 
   function narrow(apply: () => void) {
     apply();
@@ -140,9 +149,11 @@ export function UsersPage() {
   async function saveUser(values: UserFormValues) {
     const { password, ...details } = values;
     if (editing) {
-      const { email: _email, ...changes } = details;
-      void _email;
-      if (!isAdmin) delete (changes as Partial<UserFormValues>).role;
+      const changes: Partial<UserFormValues> = { ...details };
+      if (!isAdmin) {
+        delete changes.email;
+        delete changes.role;
+      }
       await actions.updateUser(editing.id, changes);
       toast.success(`${values.first_name} ${values.last_name} a été modifié.`);
     } else {
@@ -155,19 +166,18 @@ export function UsersPage() {
     reload();
   }
 
-  async function confirmToggle() {
+  async function confirmReactivation() {
     if (!toToggle) return;
     try {
-      if (toToggle.is_active) {
-        await actions.deactivateUser(toToggle.id);
-        toast.success(`${fullName(toToggle)} a été désactivé.`);
-      } else {
-        await actions.reactivateUser(toToggle.id);
-        toast.success(`${fullName(toToggle)} a été réactivé.`);
-      }
+      await actions.reactivateUser(toToggle.id);
+      toast.success(`${fullName(toToggle)} a été réactivé.`);
       reload();
-    } catch {
-      toast.error("L'action n'a pas abouti. Réessayez.");
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : "L'action n'a pas abouti. Réessayez.",
+      );
     } finally {
       setToToggle(null);
     }
@@ -189,10 +199,18 @@ export function UsersPage() {
               : "Vous et les membres actifs de vos équipes."}
           </p>
         </div>
-        <Button onClick={openCreate}>
-          <PlusIcon aria-hidden />
-          Ajouter un utilisateur
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {isAdmin && (
+            <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <UploadIcon aria-hidden />
+              Importer un CSV
+            </Button>
+          )}
+          <Button onClick={openCreate}>
+            <PlusIcon aria-hidden />
+            Ajouter un utilisateur
+          </Button>
+        </div>
       </header>
 
       {/* Zone bleue n°1 : les 4 cartes, toujours visibles. */}
@@ -207,58 +225,70 @@ export function UsersPage() {
 
       <section className="rounded-xl border border-border bg-card shadow-soft lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
         {/* Zone bleue n°2 : recherche et filtres, toujours visibles. */}
-        <div className="flex shrink-0 flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center">
-          <div className="relative w-full lg:max-w-xs">
-            <SearchIcon
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              type="search"
-              aria-label="Rechercher par nom ou e-mail"
-              placeholder="Rechercher par nom ou e-mail"
-              className="pl-9"
-              value={search}
-              onChange={(event) => narrow(() => setSearch(event.target.value))}
-            />
+        {only ? (
+          <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border p-4">
+            <p className="mr-auto text-sm text-muted-foreground">
+              Un seul compte est affiché, ouvert depuis un lien.
+            </p>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/utilisateurs">Voir tous les comptes</Link>
+            </Button>
           </div>
-          {state.status === "ready" && (
-            <div
-              role="group"
-              aria-label="Filtrer par rôle"
-              className="flex flex-wrap gap-2 lg:ml-auto"
-            >
-              {ROLE_FILTERS.map(({ value, label }) => {
-                const selected = roleFilter === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => narrow(() => setRoleFilter(value))}
-                    className={
-                      selected
-                        ? "inline-flex h-8 items-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring bg-foreground px-3 text-sm font-medium text-background"
-                        : "inline-flex h-8 items-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring border border-border bg-card px-3 text-sm text-foreground hover:bg-surface-alt"
-                    }
-                  >
-                    {label}
-                    <span
+        ) : (
+          <div className="flex shrink-0 flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center">
+            <div className="relative w-full lg:max-w-xs">
+              <SearchIcon
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                aria-label="Rechercher par nom ou e-mail"
+                placeholder="Rechercher par nom ou e-mail"
+                className="pl-9"
+                value={search}
+                onChange={(event) =>
+                  narrow(() => setSearch(event.target.value))
+                }
+              />
+            </div>
+            {state.status === "ready" && (
+              <div
+                role="group"
+                aria-label="Filtrer par rôle"
+                className="flex flex-wrap gap-2 lg:ml-auto"
+              >
+                {ROLE_FILTERS.map(({ value, label }) => {
+                  const selected = roleFilter === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => narrow(() => setRoleFilter(value))}
                       className={
                         selected
-                          ? "text-xs tabular-nums opacity-70"
-                          : "text-xs tabular-nums text-muted-foreground"
+                          ? "inline-flex h-8 items-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring bg-foreground px-3 text-sm font-medium text-background"
+                          : "inline-flex h-8 items-center gap-1.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring border border-border bg-card px-3 text-sm text-foreground hover:bg-surface-alt"
                       }
                     >
-                      {roleCounts[value]}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
+                      {label}
+                      <span
+                        className={
+                          selected
+                            ? "text-xs tabular-nums opacity-70"
+                            : "text-xs tabular-nums text-muted-foreground"
+                        }
+                      >
+                        {roleCounts[value]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
         {/* Seule cette zone défile ; les titres de colonnes restent collés en haut. */}
         <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:[&>div]:overflow-visible">
           {state.status === "loading" && (
@@ -303,7 +333,7 @@ export function UsersPage() {
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
                 {isFiltered
-                  ? "Essayez un autre nom, une autre adresse e-mail ou un autre rôle."
+                  ? noResultHint
                   : "Ajoutez un premier collaborateur pour commencer."}
               </p>
               {!isFiltered && (
@@ -477,24 +507,32 @@ export function UsersPage() {
         />
       )}
 
-      <ConfirmDialog
-        open={Boolean(toToggle)}
-        onOpenChange={(open) => !open && setToToggle(null)}
-        title={
-          toToggle?.is_active
-            ? `Désactiver ${toToggle ? fullName(toToggle) : ""} ?`
-            : `Réactiver ${toToggle ? fullName(toToggle) : ""} ?`
-        }
-        description={
-          toToggle?.is_active
-            ? "Cette personne ne pourra plus se connecter. Ses pointages sont conservés et vous pourrez réactiver le compte à tout moment."
-            : "Cette personne pourra de nouveau se connecter avec ses identifiants."
-        }
-        confirmLabel={toToggle?.is_active ? "Désactiver" : "Réactiver"}
-        destructive={toToggle?.is_active}
-        onConfirm={confirmToggle}
-        isPending={actions.isPending}
-      />
+      {isAdmin && (
+        <ImportUsersDialog
+          open={importOpen}
+          onOpenChange={setImportOpen}
+          onImported={reload}
+        />
+      )}
+
+      {toToggle?.is_active && (
+        <DeactivateUserDialog
+          user={toToggle}
+          onClose={() => setToToggle(null)}
+          onDone={reload}
+        />
+      )}
+      {toToggle && !toToggle.is_active && (
+        <ConfirmDialog
+          open
+          onOpenChange={() => setToToggle(null)}
+          title={`Réactiver ${fullName(toToggle)} ?`}
+          description="Cette personne pourra de nouveau se connecter avec ses identifiants."
+          confirmLabel="Réactiver"
+          onConfirm={confirmReactivation}
+          isPending={actions.isPending}
+        />
+      )}
     </div>
   );
 }

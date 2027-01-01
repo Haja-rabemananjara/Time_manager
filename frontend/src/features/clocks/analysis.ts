@@ -69,9 +69,22 @@ export type ClockRow = {
   status: string;
   /** The arrival, as the API gives it. */
   clockIn: string;
+  clockOut: string | null;
   /** Left without a departure: the person can declare one. */
   fixable: boolean;
+  /** Finished and recent enough: the person can ask to change its times. */
+  correctable: boolean;
+  /** Arrival or departure scanned at a kiosk. */
+  kiosk: boolean;
 };
+
+/** Older clocks are refused by the API. */
+export const MAX_CORRECTION_DAYS = 30;
+
+function isCorrectable(clock: OpenClock, now: Date) {
+  const age = now.getTime() - new Date(clock.clock_in).getTime();
+  return clock.clock_out !== null && age < MAX_CORRECTION_DAYS * 86_400_000;
+}
 
 function statusLabel(clock: OpenClock) {
   if (clock.status === "incomplete") return "À régulariser";
@@ -79,7 +92,7 @@ function statusLabel(clock: OpenClock) {
 }
 
 /** One line per clock, in the order of the API (newest first). */
-export function clockRows(clocks: OpenClock[]): ClockRow[] {
+export function clockRows(clocks: OpenClock[], now = new Date()): ClockRow[] {
   return clocks
     .filter((clock) => clock.status !== SUPERSEDED)
     .map((clock) => ({
@@ -101,6 +114,9 @@ export function clockRows(clocks: OpenClock[]): ClockRow[] {
       mode: clock.work_mode === "remote" ? "Télétravail" : "Bureau",
       status: statusLabel(clock),
       clockIn: clock.clock_in,
+      clockOut: clock.clock_out,
       fixable: clock.status === "incomplete",
+      correctable: isCorrectable(clock, now),
+      kiosk: clock.source === "qr" || clock.clock_out_source === "qr",
     }));
 }

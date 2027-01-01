@@ -71,6 +71,7 @@ Employees clock in/out and track their hours. Managers supervise teams through K
 | gitleaks                            | Secret detection across the full git history                |
 | commitlint / pre-commit             | Commit message and formatting enforcement before push       |
 | Mailjet                             | Production SMTP provider (free tier: 6 000 mails/month)     |
+| SonarQube Cloud                     | Bugs, security, duplication: [report and decisions](docs/QUALITY.md) |
 
 ---
 
@@ -123,19 +124,6 @@ VITE_API_URL=/api
 VITE_PROXY_TARGET=http://localhost:8000
 ```
 
-#### Demo accounts
-
-Password for every account: `Demo-PrimeBank-2026`
-
-| Account                                  | Role     | What it shows                          |
-| ---------------------------------------- | -------- | -------------------------------------- |
-| `manager.it.001@demoprimebank.test`      | Manager  | A 19-member team, dashboards and KPIs  |
-| `user.demo.001` … `009@demoprimebank.test` | Employee | One case each: late arrivals, remote work, long absence, no schedule, overtime |
-
-`seed_demo` prints the full list and what each account demonstrates. Useful
-options: `--reset` wipes the demo data first, `--users 120` changes the
-headcount. Development only: the command refuses to run with `DEBUG=False`.
-
 ### Full stack in Docker
 
 Everything in containers behind nginx, on a single port:
@@ -144,6 +132,9 @@ Everything in containers behind nginx, on a single port:
 cp .env.example .env
 docker compose up --build
 ```
+
+This stack uses the production settings: set `MFA_ENCRYPTION_KEY` in `.env`
+first (see [Two-step sign-in](#two-step-sign-in)), or the backend does not start.
 
 | Service              | URL                       |
 | -------------------- | ------------------------- |
@@ -200,10 +191,12 @@ cp .env.prod.example .env.prod
 docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
 ```
 
-`.env.prod` is never committed. Generate a fresh secret key for it:
+`.env.prod` is never committed. Generate a fresh secret key and a key for the
+two-step sign-in for it:
 
 ```bash
-python -c "import secrets; print(secrets.token_urlsafe(64))"
+python -c "import secrets; print(secrets.token_urlsafe(64))"                       # DJANGO_SECRET_KEY
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"  # MFA_ENCRYPTION_KEY
 ```
 
 What differs from the local stack:
@@ -218,10 +211,98 @@ What differs from the local stack:
 - **Mailjet** replaces MailHog. The sender address must be verified in
   Mailjet, or every send is rejected.
 
-TLS is terminated upstream, by the cloud load balancer, so no certificate
-lives in Compose and nginx serves plain HTTP on port 80.
+nginx serves plain HTTP on port 80. Online, Caddy sits in front of it,
+obtains the Let's Encrypt certificate by itself and terminates TLS (see below).
 
-To put it online on a single Azure machine, with HTTPS: [docs/AZURE.md](docs/AZURE.md).
+### Online
+
+**Live demo: <https://timemanager.hajalab.fr>**
+
+```
+timemanager.hajalab.fr (DNS A record, OVH)
+  -> Elastic IP of one AWS EC2 machine (t3.small, Ubuntu 24.04, Stockholm)
+  -> Caddy (HTTPS) -> nginx -> backend / frontend -> PostgreSQL, Redis
+```
+
+The machine runs `docker-compose.prod.yml` plus `docker-compose.azure.yml`,
+which adds Caddy (the name is historical, nothing in it is specific to Azure).
+Images are built by GitHub Actions on the personal mirror and pulled from GHCR:
+nothing is built on the server, nor on a PC.
+
+**Once, before the first deployment**
+
+- EC2 instance: Ubuntu 24.04 x86, 20 GB disk, user data =
+  [docs/azure-init.yml](docs/azure-init.yml) (installs Docker, adds 2 GB of swap).
+- Security group: 22 from your own IPv4 only (`x.x.x.x/32`), 80 and 443 open.
+- An Elastic IP on the instance, and a DNS `A` record pointing to it.
+- `.env.prod` from `.env.prod.example`: new secrets, `SITE_ADDRESS` and
+  `DJANGO_ALLOWED_HOSTS` = the host name, `FRONTEND_URL` = `https://` + the host
+  name, `AZURE_CLIENT_ID` / `AZURE_TENANT_ID`, `ASSISTANT_API_KEY` (Groq, `gsk_`),
+  `MFA_ENCRYPTION_KEY` (its own key, saved with the other secrets),
+  `IMAGE_REGISTRY=ghcr.io/haja-rabemananjara`. Never `DEMO_PASSWORD`.
+- If the GHCR packages are private: `sudo docker login ghcr.io` once on the VM,
+  with a token that can read packages.
+- Microsoft Entra ID, *Authentication*: add `https://<host>/redirect.html` as a
+  single-page application address. Every new address of the site needs it.
+
+**Session variables** (in zsh, write `${=PROD}` where bash takes `$PROD`)
+
+```bash
+VM=timemanager.hajalab.fr
+KEY=~/.ssh/timemanager.pem
+PROD="docker compose --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.azure.yml"
+export APP_VERSION=vX.Y.Z   # a published tag
+```
+
+**Deploy or update the application**
+
+1. Publish the images: push a tag (see [Versions](#versions-and-releases-semver)).
+   On the mirror, `release.yml` builds both images, scans them with Trivy and
+   pushes `ghcr.io/haja-rabemananjara/time-manager-{backend,frontend}:<tag>`.
+2. Send the compose files, pull the tag and restart:
+
+```bash
+tar cz docker-compose.prod.yml docker-compose.azure.yml caddy nginx .env.prod \
+  | ssh -i $KEY ubuntu@$VM 'mkdir -p app && tar xz -C app && chmod 600 app/.env.prod'
+ssh -i $KEY ubuntu@$VM "cd app && sudo APP_VERSION=$APP_VERSION $PROD pull && sudo APP_VERSION=$APP_VERSION $PROD up -d --no-build"
+```
+
+`init` migrates the database before the backend starts. The previous image
+stays on the machine, so going back is the last command with the old `APP_VERSION`.
+
+**Change settings only** (`.env.prod`): send the file again (the `tar` line),
+then recreate the backend. If the site answers 502 afterwards, restart nginx.
+
+```bash
+ssh -i $KEY ubuntu@$VM "cd app && sudo APP_VERSION=$APP_VERSION $PROD up -d --no-build --force-recreate backend"
+ssh -i $KEY ubuntu@$VM "cd app && sudo APP_VERSION=$APP_VERSION $PROD restart nginx"
+```
+
+The Microsoft client and tenant IDs are written into the frontend when it is
+built, from the mirror's repository variables `AZURE_CLIENT_ID` and
+`AZURE_TENANT_ID`: after changing them, publish a new tag.
+
+**Demo data** (the password is typed on the server and differs from the local one)
+
+```bash
+ssh -t -i $KEY ubuntu@$VM "cd app && read -rsp 'Demo password: ' DEMO_PASSWORD && echo && export DEMO_PASSWORD && \
+  sudo --preserve-env=DEMO_PASSWORD APP_VERSION=$APP_VERSION $PROD run --rm -e DEMO_PASSWORD -e POSTGRES_HOST=db \
+  -e DJANGO_SETTINGS_MODULE=config.settings.dev backend python manage.py seed_demo --reset --weeks 12"
+```
+
+`--reset` only removes the `@demoprimebank.test` accounts. Real accounts stay,
+but the demo teams are created again: give them back to their managers.
+
+**Logs and state**
+
+```bash
+ssh -i $KEY ubuntu@$VM "cd app && sudo APP_VERSION=$APP_VERSION $PROD ps -a"
+ssh -i $KEY ubuntu@$VM "cd app && sudo APP_VERSION=$APP_VERSION $PROD logs backend --tail 50"
+```
+
+Data lives in Docker volumes (`tm-prod_pg_data`, `tm-prod_media_data`,
+`tm-prod_caddy_data`) and survives every command above. Never run `down -v`
+on the server: it deletes the database.
 
 ### Scheduled jobs
 
@@ -263,6 +344,9 @@ docker compose exec scheduler python manage.py send_alerts --at 2026-12-16T18:00
 ```
 
 After changing the scheduler, recreate it on the server: `up -d` does it.
+
+What is kept after a departure, for how long, and what anonymization erases:
+[docs/RGPD.md](docs/RGPD.md). Durations are to be confirmed by the DPO.
 
 ### Emails
 
@@ -331,13 +415,88 @@ Sensitive actions (role changes, account and team changes, failed logins...)
 are recorded in an append-only log: lines can be read, never edited or deleted.
 Admins read it on the audit screen, <http://localhost:5173/audit> in
 development, from the sidebar. Lines come newest first, in Paris time, and can
-be filtered by actor, action type and period; click a line to see its JSON
-payload. The API behind it is `GET /api/v1/audit`, documented in Swagger.
+be filtered by actor, action type and period. The target of a line links to the
+person (`/utilisateurs?compte=<id>`) or the team (`/equipes?equipe=<id>`): the
+address holds an identifier, never a name. A deleted target has no link, and
+following one writes nothing to the log. The API behind it is
+`GET /api/v1/audit`, documented in Swagger.
+
+## Clocking rules
+
+- One open clock per person: a second clock-in creates nothing and returns the open one (HTTP 200), so a double click or a retry is harmless. A partial unique index in the database enforces it.
+- Night shifts are not part of the company's organisation. If a clock still crosses midnight, reports split its hours by calendar day, while legal checks count them on the day it started.
+
+## Clock-in kiosk
+
+A screen at the entrance shows a QR code and the same 6-digit code, both
+changing every 30 seconds. The employee scans it with their phone, or types the
+code from « Pointer avec le code de la borne », then taps once: the button
+records the arrival or the departure according to the open clock, never the
+time of day.
+
+```
+screen /kiosk  -- GET /api/v1/kiosks/code (X-Kiosk-Key) -->  code + seconds left
+phone /scan?c=482193  -- POST /api/v1/clocks/in|out {kiosk_code} -->  source qr + kiosk
+```
+
+- Create a kiosk: `python manage.py create_kiosk Accueil --location Hall`
+  (online: `$PROD exec backend ...` on the VM). The key is shown once; only its
+  SHA-256 hash is stored. Open `/kiosk` on the screen and paste it: it stays in
+  that browser. `/kiosk?reset` forgets it; a disabled kiosk asks for a new key.
+- The code is computed by the server from a seed encrypted with
+  `MFA_ENCRYPTION_KEY`, which never reaches the screen. It is valid during its
+  30 seconds and the previous ones (typing time), never the next ones, and it is
+  not single use: everyone arriving at once scans the same one. Clocking stays
+  limited to 10 requests per minute per person.
+- A kiosk clock forces the office mode and counts like any other clock in every
+  KPI. Reports only add « Confirmé en borne » to the team comparison: the share
+  of clocked days with a scan, hidden under 5 people. No geolocation, no photo.
+- On the phone, sign in with « Rester connecté »: the camera opens the link in
+  a new tab, which cannot read a session kept for one tab only.
+
+## Public holidays
+
+The eleven French public holidays are computed for any year in
+`backend/core/holidays.py`. They owe no hours, and a slot planned on one of them
+is not expected in the KPIs. Hours clocked on a public holiday still count. The
+two extra days of Alsace-Moselle are left out, and Whit Monday counts as a day off.
+
+## Monthly statement of hours
+
+« Mes pointages » offers a PDF of any finished month among the last twelve:
+hours worked and due, gap to the contract, absences, then every day of the
+month. A manager or an admin finds the one of a team member in « Rapports »,
+with the detail per person. It uses the same figures as the reports, hides
+health and family reasons from managers, and is not a payslip: the application
+holds no pay. Reading someone else's statement is recorded in the audit log.
+The API is `/api/v1/reports/timesheet/?month=2026-11&user=<id>`.
+
+## 3D office view
+
+The "Plan du bureau" screen (`/bureau`, visible to every role) draws the head
+office in 3D with three.js: one floor per pole (five floors), up to 24 desks
+per floor (120 in total). It is a view by team, not a seating plan: beyond the
+seats, people are in the presence list beside it. Desks are filled from the
+users API, which only returns what the caller may see, and nobody is made up.
+Without WebGL, the page says so and the list still works. Each
+employee is a figure at their desk, coloured by today's status from
+`GET /api/v1/presence/today` (`backend/apps/presence/`). People at the office
+walk in from the street; remote workers sit at once; the others (on leave,
+unavailable, clocked out, public holiday or weekend, absent) sit faded, with
+their status next to their name. The
+toolbar shows everyone, the present people (office and remote) or the absent
+ones, with a count on each button. The presence list beside the scene gives
+arrival times and filters. Sensitive absence reasons are never returned.
+
+Demo data stops before today, so in development run
+`python manage.py seed_presence_today` (DEBUG only, local database) to give the
+demo accounts a status for today; `--reset` removes it.
 
 ## Clock corrections
 
 An employee can ask to correct one of their clocks, or to add a forgotten
-arrival, with a reason (up to 30 days back, never in the future). A manager of
+arrival, with a reason (up to 30 days back, never in the future, 14 hours at
+most with the default `incomplete_after_hours`). A manager of
 the team, or an admin, approves or rejects it; nobody decides their own
 request, so a manager's request goes to an admin. Approving never edits the
 original clock: it creates a new one linked through `replaces` and marks the
@@ -346,13 +505,32 @@ request can be pending per clock. For a forgotten arrival, the approver gives
 the work mode. The API is `/api/v1/corrections/` (`scope=mine|team`, `approve`,
 `reject`), documented in Swagger. Every decision is recorded in the audit log.
 
-In the web app, a clock marked incomplete shows "Déclarer mon départ" in
-« Mes pointages ». The person gives the time they left and a reason; the
-request goes to their managers, who see it on the manager page under
+In the web app, « Mes pointages » offers three requests: "Déclarer mon départ"
+on a clock marked incomplete, "Corriger" on a finished clock, and "Ajouter un
+pointage oublié" for a day nobody clocked. The person gives the times and a
+reason; the request goes to their managers, who see it on the manager page under
 « Pointages à corriger ». A person without a manager notifies the admins
 instead, who find the same list on their home page while a request waits. A
 refusal always
 carries a comment, sent back to the person. Both sides are notified.
+
+
+Before a month is closed, admins open « Avant clôture » (`/cloture`): requests
+still waiting, grouped by the manager who decides, plus the number of forgotten
+departures nobody declared. « Relancer » notifies the manager, once a day at
+most. The API is `/api/v1/corrections/closing/` and `closing/remind/`.
+
+## Leave requests
+
+An employee asks for a leave in « Mon planning » and withdraws it while nobody
+has answered. Their managers decide on the manager page; a person without a
+manager notifies the admins, who find the request on their home page. Accepting
+records the absence and closes the request in one transaction, so a pending
+request never counts in the KPIs. A refusal always carries a comment, and
+nobody decides on their own request. A sick leave is declared, not requested.
+Paid leave and RTT are limited to 24 working days (Saturdays included) per
+request, the other types to one year.
+The API is `/api/v1/leave-requests/` (`scope=mine|team`, `approve`, `reject`).
 
 ## Signed-in devices
 
@@ -362,9 +540,46 @@ session id travels in the tokens (claim `sid`), so it survives the rotation of
 the refresh token. In Paramètres > « Appareils connectés » a person sees their
 devices and signs one, or all the others, out. A closed session is refused on
 its next request, without waiting for the access token to expire. Logging out
-closes the session too. A session unused for 7 days is deleted at the next
-login. API: `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/<id>`,
+closes the session too, and changing the password closes all the others. A
+session unused for 7 days is deleted at the next login. API: `GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/<id>`,
 `DELETE /api/v1/auth/sessions/others`.
+
+## Two-step sign-in
+
+Optional, for the password login only: the Microsoft login keeps the rules of
+Entra ID. In Paramètres > « Double authentification » a person scans a QR code
+with an authenticator app (Microsoft Authenticator, Google Authenticator), or
+types its key, then confirms with a first code and gets 8 single-use recovery
+codes, shown once.
+
+```
+email + password -> MFA off: tokens
+                 -> MFA on:  { mfa_required, mfa_token } (5 min)
+mfa_token + code -> tokens   (POST /api/v1/auth/mfa/verify)
+```
+
+- The secret is encrypted with `MFA_ENCRYPTION_KEY` (Fernet); recovery codes are
+  hashed. Losing the key disables every two-step sign-in: keep a copy. Empty in
+  development, a key derived from `DJANGO_SECRET_KEY` is used; production refuses
+  to start without one.
+- A code is accepted once (no replay), 5 attempts per 10 minutes.
+- Turning it off asks for the password and a code. Activation, deactivation and
+  each recovery code used are audited and sent by e-mail, whatever the
+  notification settings.
+- Known limits: no "remember this device"; an account without a password
+  (Microsoft only) cannot turn it off by itself.
+
+API: `GET /api/v1/auth/mfa`, `POST /api/v1/auth/mfa/setup`, `.../confirm`,
+`.../verify`, `.../recovery-codes`, `.../disable`.
+
+## Forgotten password
+
+The sign-in page leads to a form that asks for an e-mail address. If an active
+account has it, a link is sent. It lives 30 minutes (`PASSWORD_RESET_TIMEOUT`)
+and works once: nothing is stored, the token depends on the current password.
+The answer is the same when no account exists, with 3 requests per hour for one
+address. A new password signs out every device and is confirmed by e-mail; the
+two-step sign-in stays required. The link starts with `FRONTEND_URL`.
 
 ## Idle logout
 
@@ -390,8 +605,9 @@ contract, how punctuality evolves, what to look at first.
   `ASSISTANT_MODEL` point to another OpenAI-compatible API (Mistral, Groq, or
   Ollama), without a change in the code. One call has 40 s to answer: too short
   for Ollama on a laptop without a graphics card.
-- **Online, Groq.** The Azure server uses Groq's free tier, which may be opened
-  to other users: see [docs/AZURE.md](docs/AZURE.md#5-ai-assistant).
+- **Online, Groq.** The online server uses Groq's free tier, which may be opened
+  to other users: see [docs/AZURE.md](docs/AZURE.md#5-ai-assistant). The key
+  starts with `gsk_`: a Google key sent to Groq is refused (401, shown as 503).
 - **Read only, same rights as the reports.** The team is checked by the API and
   is not something the model can choose. Figures come from the services behind
   the reports page; the list under each answer shows what was read.
@@ -425,10 +641,11 @@ The code is in `backend/apps/assistant/`: `pseudonyms.py` (names), `tools.py`
 python manage.py seed_demo --reset --users 120
 ```
 
-Creates accounts on `@demoprimebank.test`, password `Demo-PrimeBank-2026`.
+Creates accounts on `@demoprimebank.test`. They all share one password: the
+value of `DEMO_PASSWORD` in your `.env`, also printed at the end of the command.
 Every employee gets a realistic profile (regular, late, remote, part time,
 long absence…), so the KPIs and manager alerts have something to show.
-The command prints the nine demo accounts and what each one demonstrates.
+The command prints the eighteen demo accounts and what each one demonstrates.
 Development only: it refuses to run with `DEBUG=False`.
 
 ---
@@ -454,7 +671,7 @@ The frontend follows [UI_GUIDELINES.md](./UI_GUIDELINES.md) - palette, typograph
 
 ### Accessibility and dark patterns
 
-Every front-end PR ticks the checklist of the PR template. Accessibility rules and the dark patterns list are in [docs/UI_GUIDELINES.md](docs/UI_GUIDELINES.md) (sections 8 and 9). Each main page has an axe test (`*.a11y.test.tsx`) that runs in CI and blocks the PR on a violation.
+Accessibility rules and the dark patterns list are in [docs/UI_GUIDELINES.md](docs/UI_GUIDELINES.md) (sections 8 and 9). Each main page has an axe test (`*.a11y.test.tsx`) that runs in CI and blocks the PR on a violation. Two wording tests refuse guilt-tripping phrases in the pages, notifications and e-mails.
 
 ---
 
@@ -463,13 +680,15 @@ Every front-end PR ticks the checklist of the PR template. Accessibility rules a
 Format: `vMAJOR.MINOR.PATCH` (e.g. `v0.1.0`). An `-rc.1` does not move `latest`.
 
 | Tag | When |
-|---|---|
+| --- | --- |
 | `v0.1.0` | End of Milestone 0 (DevOps groundwork) |
 | `v0.x.0` | End of each milestone |
 | `v1.0.0` | Final defence |
 
 To publish: `git tag -a vX.Y.Z -m "message"` then `git push origin vX.Y.Z`.
-The `release.yml` workflow publishes the images `ghcr.io/<owner>/time-manager-backend|frontend:vX.Y.Z` and `latest`.
+`release.yml` runs on the personal mirror only (repository variable
+`RELEASE_ENABLED=true`): the school repository cannot publish to GHCR. Once the
+images are published, set `APP_VERSION=vX.Y.Z` and follow [Online](#online).
 
 ---
 
@@ -482,6 +701,7 @@ The `release.yml` workflow publishes the images `ghcr.io/<owner>/time-manager-ba
 Academic project
 
 ## Notifications push
+
 - Set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in the `.env` file (one key pair per environment).
 - After changing the keys, recreate the `backend` and `scheduler` services, then re-enable push notifications.
 - Only compliance alerts are automatically sent as push notifications.

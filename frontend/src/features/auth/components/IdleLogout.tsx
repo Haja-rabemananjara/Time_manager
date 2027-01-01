@@ -87,10 +87,10 @@ export function IdleLogout() {
     <Dialog open={left !== null} onOpenChange={(open) => !open && stay()}>
       <DialogContent className="sm:max-w-md" showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>Toujours là ?</DialogTitle>
+          <DialogTitle>Votre session va se fermer</DialogTitle>
           <DialogDescription>
-            Vous n'avez rien fait depuis {IDLE_MINUTES} minutes. Pour protéger
-            vos données, vous serez déconnecté(e) dans{" "}
+            Cette page n'a pas été utilisée depuis {IDLE_MINUTES} minutes. Pour
+            protéger vos données, vous serez déconnecté(e) dans{" "}
             <span className="font-semibold tabular-nums">{left} s</span>. Votre
             pointage en cours reste ouvert.
           </DialogDescription>

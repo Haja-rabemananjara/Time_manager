@@ -1,5 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { CalendarPlusIcon, RefreshCwIcon, UsersRoundIcon } from "lucide-react";
+import {
+  CalendarPlusIcon,
+  ChevronDownIcon,
+  RefreshCwIcon,
+  UsersRoundIcon,
+} from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -18,6 +23,8 @@ import { useNow } from "@/features/auth/hooks/use-now";
 import { getCurrentUser } from "@/features/auth/token-storage";
 import { PendingCorrections } from "@/features/corrections/PendingCorrections";
 import { formatMinutes } from "@/features/dashboard/format";
+import { usePendingLeaves } from "@/features/leaves/hooks";
+import { PendingLeaves } from "@/features/leaves/PendingLeaves";
 import TeamsListPage from "@/features/teams/pages/TeamsListPage";
 import {
   addDays,
@@ -33,10 +40,12 @@ import { DateRangeFilter } from "./components/DateRangeFilter";
 import { MemberHours } from "./components/MemberHours";
 import { PendingRequests } from "./components/PendingRequests";
 import { TodayTimeline } from "./components/TodayTimeline";
+import { YesterdayAnomalies } from "./components/YesterdayAnomalies";
 import {
   managerKeys,
   useAbsences,
   useAlerts,
+  HORIZON_DAYS,
   useManagedTeams,
   usePendingRemote,
   useSchedules,
@@ -50,9 +59,6 @@ import {
   weekRange,
   type Range,
 } from "./insights";
-
-/** Days ahead read for pending requests and upcoming returns. */
-const HORIZON_DAYS = 30;
 
 type QueryLike = {
   isPending: boolean;
@@ -102,28 +108,49 @@ function Panel({
   description,
   aside,
   className,
+  collapsible,
   children,
 }: {
   title: string;
   description?: string;
   aside?: ReactNode;
   className?: string;
+  /** Closed at first: the reader opens what they need. */
+  collapsible?: boolean;
   children: ReactNode;
 }) {
-  return (
-    <section
-      className={cn(
-        "rounded-xl border border-border bg-card p-5 shadow-soft sm:p-6",
-        className,
+  const card = "rounded-xl border border-border bg-card shadow-soft";
+  const heading = (
+    <div>
+      <h2 className="text-base font-semibold">{title}</h2>
+      {description && (
+        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       )}
-    >
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold">{title}</h2>
-          {description && (
-            <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-          )}
+    </div>
+  );
+
+  if (collapsible) {
+    return (
+      <details className={cn("group", card, className)}>
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl p-5 sm:p-6 [&::-webkit-details-marker]:hidden">
+          {heading}
+          <ChevronDownIcon
+            aria-hidden="true"
+            className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+          />
+        </summary>
+        <div className="px-5 pb-5 sm:px-6 sm:pb-6">
+          {aside && <div className="mb-4">{aside}</div>}
+          {children}
         </div>
+      </details>
+    );
+  }
+
+  return (
+    <section className={cn(card, "p-5 sm:p-6", className)}>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+        {heading}
         {aside}
       </div>
       {children}
@@ -172,6 +199,15 @@ function TodayStat({
   );
 }
 
+/** What waits for an answer: "2 télétravail, 1 congé". */
+function waitingHint(remote: number, leaves: number) {
+  const parts = [
+    remote > 0 && `${remote} télétravail`,
+    leaves > 0 && `${leaves} congé${leaves > 1 ? "s" : ""}`,
+  ].filter(Boolean);
+  return parts.join(", ") || "Rien en attente";
+}
+
 const hours = (value: number) => formatMinutes(Math.round(value * 60));
 
 /** Team dashboard: today, pending requests and figures over a period (issue #75). */
@@ -194,6 +230,7 @@ function TeamDashboard() {
   const kpis = useTeamKpis(team?.id, range.from, range.to);
   const schedules = useSchedules(todayKey, horizonKey);
   const pending = usePendingRemote(todayKey, horizonKey);
+  const leaves = usePendingLeaves();
   const upcoming = useAbsences(todayKey, horizonKey);
   const alerts = useAlerts(team?.id, range.from, range.to);
 
@@ -292,6 +329,7 @@ function TeamDashboard() {
   }
 
   const weekend = isWeekend(todayKey);
+  const leaveCount = leaves.data?.length ?? 0;
   const planned = rows.filter(
     (row) => row.tone === "office" || row.tone === "remote",
   );
@@ -360,10 +398,8 @@ function TeamDashboard() {
             />
             <TodayStat
               label="Demandes à valider"
-              value={requests.length}
-              hint={
-                requests.length ? "Télétravail à confirmer" : "Rien en attente"
-              }
+              value={requests.length + leaveCount}
+              hint={waitingHint(requests.length, leaveCount)}
               dot="bg-primary"
             />
           </div>
@@ -372,6 +408,7 @@ function TeamDashboard() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Panel
+          collapsible
           title="Aujourd'hui"
           description="Planning prévu de l'équipe pour aujourd'hui."
         >
@@ -395,8 +432,9 @@ function TeamDashboard() {
           </Loaded>
         </Panel>
         <Panel
-          title="Demandes à valider"
-          description="Jours de télétravail en attente de votre réponse."
+          collapsible
+          title="Télétravail à valider"
+          description="Jours de télétravail en attente. Une fois donnée, votre réponse ne peut plus être changée."
         >
           <Loaded queries={[today, pending]}>
             {() => <PendingRequests requests={requests} />}
@@ -405,8 +443,19 @@ function TeamDashboard() {
       </div>
 
       <Panel
+        title="Demandes de congé"
+        description="Une fois acceptées, elles deviennent des absences dans le planning."
+      >
+        <PendingLeaves />
+      </Panel>
+
+      <Panel title="Anomalies d'hier">
+        <YesterdayAnomalies teamId={team.id} />
+      </Panel>
+
+      <Panel
         title="Pointages à corriger"
-        description="Départs oubliés que la personne a déclarés après coup."
+        description="Départs oubliés, heures à corriger et journées non pointées."
       >
         <PendingCorrections />
       </Panel>
@@ -453,6 +502,7 @@ function TeamDashboard() {
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <Panel
+            collapsible
             title="Heures par collaborateur"
             description="Le trait vertical marque les heures dues au contrat."
             aside={
@@ -502,7 +552,7 @@ function TeamDashboard() {
               }
             </Loaded>
           </Panel>
-          <Panel title="Points d'attention">
+          <Panel collapsible title="Points d'attention">
             <Loaded queries={[alerts]}>
               {() => <AttentionList alerts={points} />}
             </Loaded>

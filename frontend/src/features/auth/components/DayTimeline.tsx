@@ -1,3 +1,12 @@
+import {
+  ARC_CX as CX,
+  ARC_HORIZON as HORIZON,
+  ARC_RX as RX,
+  ARC_RY as RY,
+  ARC_WIDTH as WIDTH,
+  pointAt,
+} from "@/components/shared/sun-arc";
+
 import { describeDay } from "../day-progress";
 import type { WeatherKind } from "../hooks/use-weather";
 
@@ -96,18 +105,6 @@ function WeatherLayer({
       )}
     </g>
   );
-}
-
-// Arc geometry (SVG units): the sun rises on the left, sets on the right.
-const WIDTH = 400;
-const CX = WIDTH / 2;
-const HORIZON = 132;
-const RX = 176;
-const RY = 100;
-
-function pointAt(t: number) {
-  const angle = Math.PI * (1 - t);
-  return { x: CX + RX * Math.cos(angle), y: HORIZON - RY * Math.sin(angle) };
 }
 
 /** The working day as the course of the sun: it rises at the start, sets at the end. */

@@ -8,6 +8,7 @@ import type {
   AuditPage as AuditPageData,
 } from "@/features/audit/types";
 import { apiFetch } from "@/lib/api-client";
+import { MemoryRouter } from "react-router-dom";
 
 /** The mocked apiFetch. Each test file still declares its own vi.mock call. */
 export const mockedFetch = vi.mocked(apiFetch);
@@ -63,7 +64,9 @@ export function renderPage() {
   });
   return render(
     <QueryClientProvider client={client}>
-      <AuditPage />
+      <MemoryRouter>
+        <AuditPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }

@@ -1,11 +1,25 @@
 import uuid
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.reports.kpis import COMPARISONS
 from apps.users.models import User
 
 MAX_PERIOD_DAYS = 366
+
+
+class TimesheetParamsSerializer(serializers.Serializer):
+    month = serializers.DateField(
+        input_formats=["%Y-%m"],
+        error_messages={"invalid": "Indiquez un mois, par exemple 2026-11."},
+    )
+    user = serializers.UUIDField(required=False)
+
+    def validate_month(self, value):
+        if value >= timezone.localdate().replace(day=1):
+            raise serializers.ValidationError("Le relevé est disponible une fois le mois terminé.")
+        return value
 
 
 class ReportPeriodSerializer(serializers.Serializer):
@@ -95,6 +109,9 @@ class TeamReportSerializer(serializers.Serializer):
     date_to = serializers.DateField()
     daily_avg = serializers.FloatField(help_text="Moyenne des membres.")
     weekly_avg = serializers.FloatField(help_text="Moyenne des membres.")
+    holidays = serializers.ListField(
+        child=serializers.DateField(), help_text="Jours fériés de la période : rien n'est dû."
+    )
     per_member = MemberStatsSerializer(many=True)
     violations = TeamViolationSerializer(many=True)
 
@@ -222,3 +239,36 @@ class KpiHistorySerializer(serializers.Serializer):
     date_from = serializers.DateField()
     date_to = serializers.DateField()
     months = MonthKpisSerializer(many=True)
+
+
+class TeamTrendWeekSerializer(serializers.Serializer):
+    week_start = serializers.DateField(help_text="Lundi de la semaine.")
+    hidden = serializers.BooleanField(help_text="Trop peu de personnes : aucun chiffre.")
+    avg_hours = serializers.FloatField(
+        allow_null=True, help_text="Heures par personne ayant pointé."
+    )
+    violations = serializers.IntegerField(
+        allow_null=True, help_text="Infractions aux seuils légaux."
+    )
+    gap_hours = serializers.FloatField(
+        allow_null=True, help_text="Écart moyen au contrat par personne, en heures."
+    )
+    remote_percent = serializers.FloatField(
+        allow_null=True, help_text="Part des jours pointés en télétravail."
+    )
+    alerts = serializers.ListField(
+        child=serializers.CharField(), help_text="Indicateurs qui dépassent leur seuil."
+    )
+
+
+class TrendThresholdsSerializer(serializers.Serializer):
+    violations = serializers.IntegerField()
+    gap_hours = serializers.FloatField()
+    remote_percent = serializers.FloatField(allow_null=True, help_text="null sans limite.")
+
+
+class TeamTrendsSerializer(serializers.Serializer):
+    team = serializers.DictField()
+    min_people = serializers.IntegerField(help_text="Une semaine sous ce nombre est masquée.")
+    thresholds = TrendThresholdsSerializer()
+    weeks = TeamTrendWeekSerializer(many=True)

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   CalendarCheckIcon,
   HouseIcon,
+  PlusIcon,
   RefreshCwIcon,
   TimerIcon,
   TriangleAlertIcon,
@@ -12,10 +13,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/features/auth/hooks/use-now";
-import {
-  DeclareDepartureDialog,
-  type ForgottenClock,
-} from "@/features/corrections/DeclareDepartureDialog";
+import { CorrectionDialog } from "@/features/corrections/CorrectionDialog";
 import { usePendingCorrections } from "@/features/corrections/hooks";
 import { ClockCard } from "@/features/dashboard/components/ClockCard";
 import { StatTile } from "@/features/dashboard/components/StatTile";
@@ -26,14 +24,15 @@ import { DateRangeFilter } from "@/features/manager/components/DateRangeFilter";
 import { monthRange, type Range } from "@/features/manager/insights";
 import { ArrivalsChart } from "@/features/reports/components/ArrivalsChart";
 import { ReportPanel } from "@/features/reports/components/ReportPanel";
+import { TimesheetPanel } from "@/features/reports/components/TimesheetPanel";
 import { WeeklyHoursChart } from "@/features/reports/components/WeeklyHoursChart";
 import { useArrivals } from "@/features/reports/hooks/use-arrivals";
 import { useGlobalReport } from "@/features/reports/hooks/use-global-report";
 import { formatDay } from "@/features/reports/period";
 import { ReportBody } from "@/features/reports/ReportsPage";
-import { today as dayOf } from "@/lib/day";
+import { formatInstant, formatTime, today as dayOf } from "@/lib/day";
 
-import { clockRows, clockStats, weeklyHours } from "./analysis";
+import { clockRows, clockStats, weeklyHours, type ClockRow } from "./analysis";
 import { ClockHistoryTable } from "./components/ClockHistoryTable";
 import { clockKeys, useMyClocks, useMySummary } from "./hooks";
 
@@ -55,7 +54,8 @@ export function MyClocksPage() {
   const history = useMyClocks(range);
   const summary = useMySummary(range);
   const corrections = usePendingCorrections("mine");
-  const [declaring, setDeclaring] = useState<ForgottenClock | null>(null);
+  const [correcting, setCorrecting] = useState<ClockRow | "new" | null>(null);
+  const added = (corrections.data ?? []).filter((c) => !c.original_clock);
   const waiting = new Set(
     (corrections.data ?? []).flatMap((c) =>
       c.original_clock ? [c.original_clock] : [],
@@ -185,24 +185,54 @@ export function MyClocksPage() {
         </ReportPanel>
       </div>
 
-      <ReportPanel title="Détail des pointages">
+      <ReportPanel
+        title="Détail des pointages"
+        aside={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCorrecting("new")}
+          >
+            <PlusIcon aria-hidden />
+            Ajouter un pointage oublié
+          </Button>
+        }
+      >
+        {added.length > 0 && (
+          <ul className="mb-4 space-y-1 text-sm text-muted-foreground">
+            {added.map((request) => (
+              <li key={request.id}>
+                Ajout en attente de validation :{" "}
+                {formatInstant(request.proposed_clock_in, {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "long",
+                })}
+                , {formatTime(request.proposed_clock_in)} –{" "}
+                {formatTime(request.proposed_clock_out)}
+              </li>
+            ))}
+          </ul>
+        )}
         {history.data ? (
           <ClockHistoryTable
             rows={clockRows(history.data)}
             pending={waiting}
-            onDeclare={(row) =>
-              setDeclaring({ id: row.id, clock_in: row.clockIn })
-            }
+            onCorrect={setCorrecting}
           />
         ) : (
           <Skeleton aria-busy="true" className="h-40 w-full rounded-lg" />
         )}
       </ReportPanel>
 
-      <DeclareDepartureDialog
-        clock={declaring}
-        onOpenChange={() => setDeclaring(null)}
-      />
+      <TimesheetPanel />
+
+      {correcting && (
+        <CorrectionDialog
+          clock={correcting === "new" ? null : correcting}
+          onClose={() => setCorrecting(null)}
+        />
+      )}
     </div>
   );
 }

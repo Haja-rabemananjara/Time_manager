@@ -5,7 +5,9 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from apps.absences.models import Absence
 from apps.clocks.models import Clock
+from apps.clocks.selectors import LOCAL_TZ
 from apps.users.tests.factories import UserFactory
 
 
@@ -20,6 +22,25 @@ class ClockInTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["status"], "active")
         self.assertIsNone(response.data["clock_out"])
+
+    def test_clock_in_on_a_working_day_says_nothing(self):
+        self.client.force_authenticate(self.user)
+        response = self.client.post(self.url, {"work_mode": "office"}, format="json")
+        self.assertIs(response.data["day_off"], False)
+
+    def test_clock_in_on_leave_is_accepted_and_told(self):
+        today = timezone.localdate(timezone=LOCAL_TZ)
+        Absence.objects.create(
+            user=self.user,
+            created_by=self.user,
+            type="paid_leave",
+            start_date=today,
+            end_date=today,
+        )
+        self.client.force_authenticate(self.user)
+        response = self.client.post(self.url, {"work_mode": "office"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertIs(response.data["day_off"], True)
 
     def test_clock_in_uses_server_time(self):
         self.client.force_authenticate(self.user)
@@ -39,6 +60,27 @@ class ClockInTests(APITestCase):
         self.assertEqual(second.status_code, status.HTTP_200_OK)
         self.assertEqual(first.data["id"], second.data["id"])
         self.assertEqual(Clock.objects.filter(user=self.user).count(), 1)
+
+    def test_second_clock_in_keeps_the_first_arrival(self):
+        self.client.force_authenticate(self.user)
+        self.client.post(self.url, {"work_mode": "office"}, format="json")
+        first = Clock.objects.get(user=self.user)
+
+        self.client.post(self.url, {"work_mode": "remote"}, format="json")
+
+        again = Clock.objects.get(user=self.user)
+        self.assertEqual(again.clock_in, first.clock_in)
+        self.assertEqual(again.work_mode, "office")
+
+    def test_clock_in_after_departure_opens_a_new_clock(self):
+        self.client.force_authenticate(self.user)
+        first = self.client.post(self.url, {"work_mode": "office"}, format="json")
+        self.client.post(reverse("clock-out"))
+
+        second = self.client.post(self.url, {"work_mode": "office"}, format="json")
+
+        self.assertEqual(second.status_code, status.HTTP_201_CREATED)
+        self.assertNotEqual(second.data["id"], first.data["id"])
 
     def test_clock_in_invalid_work_mode_returns_400(self):
         self.client.force_authenticate(self.user)

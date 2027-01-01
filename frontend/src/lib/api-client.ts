@@ -4,16 +4,15 @@ import {
   getRefreshToken,
   saveTokens,
 } from "@/features/auth/token-storage";
+import { announceSessionExpired } from "@/lib/session";
 
-const API_URL = import.meta.env.VITE_API_URL ?? "/api";
+export const API_URL = import.meta.env.VITE_API_URL ?? "/api";
 
 let refreshPromise: Promise<string | null> | null = null;
 
-function redirectToLogin(): void {
+function endSession(): void {
   clearTokens();
-  if (window.location.pathname !== "/connexion") {
-    window.location.assign("/connexion");
-  }
+  announceSessionExpired();
 }
 
 function wasRemembered(): boolean {
@@ -63,7 +62,7 @@ export async function apiFetch(
     const newAccess = await refreshPromise;
 
     if (!newAccess) {
-      redirectToLogin();
+      endSession();
       return response;
     }
     response = await makeRequest(newAccess);

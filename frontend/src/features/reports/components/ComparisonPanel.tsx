@@ -34,6 +34,22 @@ const TOOLTIP_STYLE = {
   fontSize: 12,
 };
 
+const AXIS_TICK = { fontSize: 11, fill: "hsl(var(--muted-foreground))" };
+
+const X_AXIS = {
+  dataKey: "label",
+  tickLine: false,
+  axisLine: false,
+  tick: AXIS_TICK,
+} as const;
+
+const Y_AXIS = {
+  width: 56,
+  tickLine: false,
+  axisLine: false,
+  tick: AXIS_TICK,
+} as const;
+
 export type ViewKey = "kpis" | "weeks" | "months";
 
 type Loadable<T> =
@@ -217,19 +233,8 @@ function WeeksChart({
           margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
         >
           <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
-          <XAxis
-            dataKey="label"
-            tickLine={false}
-            axisLine={false}
-            tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
-          />
-          <YAxis
-            width={56}
-            tickLine={false}
-            axisLine={false}
-            tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
-            tickFormatter={(value: number) => `${value} h`}
-          />
+          <XAxis {...X_AXIS} />
+          <YAxis {...Y_AXIS} tickFormatter={(value: number) => `${value} h`} />
           <Tooltip
             formatter={(value, name) => [
               format(Number(value), "h"),
@@ -323,17 +328,9 @@ function MonthsChart({ history }: { history: KpiHistory }) {
             margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
           >
             <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
-            <XAxis
-              dataKey="label"
-              tickLine={false}
-              axisLine={false}
-              tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
-            />
+            <XAxis {...X_AXIS} />
             <YAxis
-              width={56}
-              tickLine={false}
-              axisLine={false}
-              tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+              {...Y_AXIS}
               tickFormatter={(value: number) => `${value} ${unit}`}
             />
             <Tooltip

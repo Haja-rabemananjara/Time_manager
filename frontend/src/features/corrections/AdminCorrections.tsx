@@ -23,7 +23,7 @@ function Waiting() {
         Pointages à corriger
       </h2>
       <p className="mt-1 mb-4 text-sm text-muted-foreground">
-        Départs déclarés par des personnes qui n'ont pas de manager.
+        Demandes des personnes sans manager et des équipes que vous dirigez.
       </p>
       <PendingCorrections />
     </section>

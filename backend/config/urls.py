@@ -5,9 +5,11 @@ URL configuration for config project.
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
+from django.views.decorators.http import require_http_methods
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 
+@require_http_methods(["GET", "HEAD"])
 def health(request):
     return JsonResponse({"status": "ok"})
 
@@ -21,6 +23,7 @@ urlpatterns = [
     path("api/v1/", include("apps.corrections.urls")),
     path("api/v1/", include("apps.schedules.urls")),
     path("api/v1/", include("apps.absences.urls")),
+    path("api/v1/", include("apps.presence.urls")),
     path("api/v1/", include("apps.reports.urls")),
     path("api/v1/auth/", include("apps.authentication.urls")),
     path("api/v1/", include("apps.notifications.urls")),

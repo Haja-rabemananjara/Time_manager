@@ -69,6 +69,36 @@ describe("AuditPage", () => {
     expect(screen.queryByText("22222222")).not.toBeInTheDocument();
   });
 
+  it("links the target to its page and only ever reads the log", async () => {
+    serve(() => json(page([entry()])));
+    renderPage();
+    const link = await screen.findByRole("link", { name: "Alan Turing" });
+    expect(link).toHaveAttribute(
+      "href",
+      `/utilisateurs?compte=${entry().entity_id}`,
+    );
+
+    await userEvent.click(link);
+
+    expect(mockedFetch.mock.calls.every(([, init]) => !init?.method)).toBe(
+      true,
+    );
+  });
+
+  it("does not link a target that no longer exists", async () => {
+    serve(() => json(page([entry({ names: {} })])));
+    renderPage();
+    await screen.findByText("22222222");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("names a target that has no page without linking it", async () => {
+    serve(() => json(page([entry({ entity_type: "Gizmo" })])));
+    renderPage();
+    expect(await screen.findByText("Alan Turing")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
   it("keeps the short identifier of a target that has no name", async () => {
     serve(() => json(page([entry({ names: {} })])));
     renderPage();
@@ -96,8 +126,8 @@ describe("AuditPage", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      within(dialog).getByText("Utilisateur · Alan Turing"),
-    ).toBeInTheDocument();
+      within(dialog).getByRole("link", { name: "Alan Turing" }),
+    ).toHaveAttribute("href", `/utilisateurs?compte=${entry().entity_id}`);
     expect(within(dialog).getByText("Collaborateur")).toBeInTheDocument();
     expect(
       within(dialog).getByText("22222222-aaaa-bbbb-cccc-000000000002"),

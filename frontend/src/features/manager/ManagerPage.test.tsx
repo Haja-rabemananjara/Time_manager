@@ -1,34 +1,24 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { toast } from "sonner";
 
-import { fakeToken } from "@/test/fake-token";
+import { LEAVE } from "@/test/fixtures/leaves";
+
 import {
   backend,
   mockedFetch,
   page,
   renderPage,
+  setupManagerSession,
 } from "@/test/fixtures/manager";
 
 vi.mock("@/lib/api-client", () => ({ apiFetch: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 describe("ManagerPage", () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 9, 22, 13, 10));
-    sessionStorage.setItem(
-      "tm.access",
-      fakeToken("manager", "m@pb.fr", { user_id: "u1" }),
-    );
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-    mockedFetch.mockReset();
-    sessionStorage.clear();
-  });
+  setupManagerSession();
 
   it("shows today, the pending requests and last week's figures", async () => {
     backend();
@@ -63,6 +53,29 @@ describe("ManagerPage", () => {
     expect(mockedFetch).not.toHaveBeenCalledWith(
       expect.stringContaining("/v1/contracts/"),
     );
+  });
+
+  it("counts the leave requests with the remote days to answer", async () => {
+    backend({ leaves: [LEAVE, { ...LEAVE, id: "l2" }] });
+    renderPage();
+    expect(
+      await screen.findByText("1 télétravail, 2 congés"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: /^Accepter le congé/ }),
+    ).toHaveLength(2);
+  });
+
+  it("keeps the large panels closed until they are opened", async () => {
+    backend();
+    renderPage();
+
+    const title = await screen.findByRole("heading", { name: "Aujourd'hui" });
+    const panel = title.closest("details");
+    expect(panel).not.toHaveAttribute("open");
+
+    await userEvent.click(title);
+    expect(panel).toHaveAttribute("open");
   });
 
   it("reloads every figure when the period changes", async () => {

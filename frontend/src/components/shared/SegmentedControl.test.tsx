@@ -32,4 +32,16 @@ describe("SegmentedControl", () => {
     fireEvent.click(screen.getByRole("button", { name: "Semaine" }));
     expect(onChange).toHaveBeenCalledWith("week");
   });
+
+  it("goes to the next line rather than widening the page on a phone", () => {
+    render(
+      <SegmentedControl
+        label="Période"
+        value="month"
+        options={OPTIONS}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("group")).toHaveClass("max-w-full", "flex-wrap");
+  });
 });

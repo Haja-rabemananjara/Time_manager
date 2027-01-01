@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   afterEach,
@@ -11,11 +11,20 @@ import {
 } from "vitest";
 
 import type { Role } from "@/features/auth/jwt";
+import { apiFetch } from "@/lib/api-client";
+import { announceSessionExpired } from "@/lib/session";
 
 import App from "./App";
 import { fakeToken } from "./test/fake-token";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+// Loading pages ahead could go on after the last test: src/lib/pages.test.ts covers it.
+vi.mock("@/lib/pages", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/pages")>()),
+  preloadPage: vi.fn(),
+  preloadWhenIdle: vi.fn(),
+}));
 
 vi.mock("@/components/shared/notifications/api", () => ({
   fetchNotifications: vi.fn().mockResolvedValue({
@@ -166,6 +175,42 @@ describe("App routes", () => {
     expect(await screen.findByRole("note")).toHaveTextContent(
       "Session terminée",
     );
+    // An answer that comes late must not erase the explanation.
+    act(() => announceSessionExpired());
+    expect(screen.getByRole("note")).toBeInTheDocument();
+  });
+
+  it("shows the login page without reloading when the session is refused", async () => {
+    sessionStorage.setItem("tm.access", fakeToken("manager"));
+    openAt("/accueil");
+    await screen.findByText(/^(Bonjour|Bonsoir)/);
+    // A full reload would lose this mark.
+    const mark = Symbol("same page");
+    Object.assign(window, { mark });
+
+    vi.mocked(fetch).mockImplementation(
+      async () => new Response(null, { status: 401 }),
+    );
+    await apiFetch("/v1/users/me/");
+
+    expect(
+      await screen.findByRole("heading", { name: "Connexion" }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/connexion");
+    expect(window).toHaveProperty("mark", mark);
+  });
+
+  it("forgets the data of the previous session on the login page", async () => {
+    window.history.pushState({}, "", "/connexion");
+    const client = new QueryClient();
+    client.setQueryData(["teams"], ["Support"]);
+    render(
+      <QueryClientProvider client={client}>
+        <App />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("heading", { name: "Connexion" });
+    expect(client.getQueryData(["teams"])).toBeUndefined();
   });
 
   it("skips the login page when already signed in", async () => {

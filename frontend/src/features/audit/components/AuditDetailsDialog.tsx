@@ -10,6 +10,7 @@ import { describeDetails, targetName } from "../describe";
 import { formatParisLong } from "../format";
 import { summarize } from "../summary";
 import { actionLabel, entityLabel, type AuditEntry } from "../types";
+import { TargetLink } from "./TargetLink";
 
 type Props = {
   entry: AuditEntry | null;
@@ -36,7 +37,7 @@ export function AuditDetailsDialog({ entry, onClose }: Props) {
   return (
     <Dialog open={entry !== null} onOpenChange={(open) => !open && onClose()}>
       {entry && (
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{actionLabel(entry.action)}</DialogTitle>
             <DialogDescription className="text-base text-foreground">
@@ -55,7 +56,12 @@ export function AuditDetailsDialog({ entry, onClose }: Props) {
               </Row>
               <Row label="Concerne">
                 {entityLabel(entry.entity_type)}
-                {targetName(entry) ? ` · ${targetName(entry)}` : ""}
+                {targetName(entry) && (
+                  <>
+                    {" · "}
+                    <TargetLink entry={entry} />
+                  </>
+                )}
               </Row>
             </dl>
           </section>
@@ -78,6 +84,26 @@ export function AuditDetailsDialog({ entry, onClose }: Props) {
               </dl>
             )}
           </section>
+
+          {entry.explanation && (
+            <section aria-labelledby="audit-why" className="space-y-2">
+              <h3 id="audit-why" className="text-sm font-semibold">
+                Pourquoi
+              </h3>
+              <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-sm">
+                <Row label="Motif de la demande">
+                  {entry.explanation.reason || "—"}
+                </Row>
+                <Row label="Commentaire du valideur">
+                  {entry.explanation.comment || "—"}
+                </Row>
+              </dl>
+              <p className="text-xs text-muted-foreground">
+                Lu sur la demande de correction, sans être recopié dans le
+                journal.
+              </p>
+            </section>
+          )}
 
           <section aria-labelledby="audit-refs" className="space-y-2">
             <h3 id="audit-refs" className="text-sm font-semibold">

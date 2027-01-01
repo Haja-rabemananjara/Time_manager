@@ -63,6 +63,14 @@ def get_review_clocks(user) -> QuerySet[Clock]:
     )
 
 
+def incomplete_clocks(until: date) -> QuerySet[Clock]:
+    """Forgotten clock-outs up to `until`, included, that no approval replaced."""
+    _, end = period_bounds(until, until)
+    return Clock.objects.filter(
+        status=Clock.Status.INCOMPLETE, clock_in__lt=end, user__is_active=True
+    )
+
+
 def _completed_clocks(user, start: datetime, end: datetime) -> QuerySet[Clock]:
     """Only clocks that count toward worked hours: closed AND active.
 
@@ -162,13 +170,28 @@ def _is_forgotten(clock, start_of_day) -> bool:
     return left_open or clock.status == Clock.Status.INCOMPLETE or clock.needs_review
 
 
+def _is_off(user_id, absences, slots) -> bool:
+    """On leave: a recorded absence, or a day planned without any work."""
+    return user_id in absences or (
+        bool(slots) and all(slot.type in OFF_SLOT_TYPES for slot in slots)
+    )
+
+
+def is_off_today(user) -> bool:
+    """Whether the person clocks in on a day off: allowed, but worth a word."""
+    today = timezone.now().astimezone(LOCAL_TZ).date()
+    slots = slots_on([user.pk], today).get(user.pk, [])
+    return _is_off(user.pk, absences_on([user.pk], today), slots)
+
+
 def presence(users, now=None) -> list[dict]:
     """Where each person stands today, from clocks, slots and absences.
 
     Three queries whatever the number of people. The first rule that applies
     wins: absent, forgotten clock, clocked in (office or remote), late to clock
-    in, then idle. Each row has a short label anyone may read and a detail for
-    the person and those who manage them.
+    in, then idle. Someone at work on a day off is not absent. Each row has a
+    short label anyone may read and a detail for the person and those who manage
+    them.
     """
     now = (now or timezone.now()).astimezone(LOCAL_TZ)
     today = now.date()
@@ -194,7 +217,11 @@ def presence(users, now=None) -> list[dict]:
         forgotten = [clock for clock in own_clocks if _is_forgotten(clock, start_of_day)]
         today_clocks = [clock for clock in own_clocks if clock.clock_in >= start_of_day]
         work = [slot for slot in own_slots if slot.type not in OFF_SLOT_TYPES]
-        if user.pk in absences or (own_slots and not work):
+        working = any(
+            clock.status == Clock.Status.ACTIVE and clock.clock_out is None
+            for clock in today_clocks
+        )
+        if _is_off(user.pk, absences, own_slots) and not working:
             row = ("absent", "Absent", "Absent aujourd'hui")
         elif forgotten:
             day = forgotten[-1].clock_in.astimezone(LOCAL_TZ)

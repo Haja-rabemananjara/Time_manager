@@ -3,6 +3,9 @@ import { configure } from "@testing-library/react";
 import * as axeMatchers from "vitest-axe/matchers";
 import { expect } from "vitest";
 
+// The app texts, in French as the tests expect them.
+import "@/i18n";
+
 // Adds expect(...).toHaveNoViolations() for the accessibility tests.
 expect.extend(axeMatchers);
 

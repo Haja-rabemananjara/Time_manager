@@ -3,15 +3,16 @@ import datetime
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from apps.notifications.alerts import due_alerts
+from apps.notifications.alerts import due_alerts, due_setup_alerts
 from apps.notifications.services import notify
 from apps.users.models import User
 
 
 class Command(BaseCommand):
     help = (
-        "Envoie les alertes sur les pointages restés ouverts : journée longue et départ "
-        "oublié (toutes les 5 minutes). Peut être relancée : une alerte ne part qu'une fois."
+        "Envoie les alertes sur les pointages : journée longue, départ oublié, et pointage "
+        "sans équipe ou sans contrat (toutes les 5 minutes). Peut être relancée : une alerte "
+        "ne part qu'une fois."
     )
 
     def add_arguments(self, parser):
@@ -23,7 +24,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         now = options["at"] or timezone.now()
-        alerts = due_alerts(now)
+        alerts = [*due_alerts(now), *due_setup_alerts(now)]
         people = User.objects.in_bulk({alert.user_id for alert in alerts})
         sent = 0
         for alert in alerts:

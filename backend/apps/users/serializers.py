@@ -4,6 +4,7 @@ from rest_framework import serializers
 
 from apps.system.models import SystemSettings
 from apps.users.models import User, UserPreferences
+from apps.users.phone import clean_phone
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -24,7 +25,14 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class UserCreateSerializer(serializers.ModelSerializer):
+class PhoneMixin(serializers.Serializer):
+    """Every form that takes a phone number checks it the same way."""
+
+    def validate_phone(self, value) -> str:
+        return clean_phone(value)
+
+
+class UserCreateSerializer(PhoneMixin, serializers.ModelSerializer):
     password = serializers.CharField(
         write_only=True,
         required=False,
@@ -56,10 +64,19 @@ class UserCreateSerializer(serializers.ModelSerializer):
         return value
 
 
-class UserUpdateSerializer(serializers.ModelSerializer):
+class UserUpdateSerializer(PhoneMixin, serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "phone", "pole", "role", "is_active"]
+        fields = ["email", "first_name", "last_name", "phone", "pole", "role", "is_active"]
+        # validate_email checks that the address is free, with its own message.
+        extra_kwargs = {"email": {"validators": []}}
+
+    def validate_email(self, value):
+        if value.lower() == self.instance.email.lower():
+            return self.instance.email
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError("Un compte existe déjà avec cet email.")
+        return value.lower()
 
     def validate(self, attrs):
         if self.instance.deleted_at is not None:
@@ -69,7 +86,7 @@ class UserUpdateSerializer(serializers.ModelSerializer):
         actor = self.context["request"].user
         reserved = []
         if actor.role != User.Role.ADMIN:
-            reserved += ["role", "is_active"]
+            reserved += ["email", "role", "is_active"]
         if actor.role == User.Role.EMPLOYEE:
             reserved += ["pole"]
         for field in reserved:
@@ -77,10 +94,20 @@ class UserUpdateSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {field: "Vous n'avez pas le droit de modifier ce champ."}
                 )
+        new_role = attrs.get("role", self.instance.role)
+        if new_role != self.instance.role:
+            if self.instance.pk == actor.pk:
+                raise serializers.ValidationError(
+                    {"role": "Vous ne pouvez pas modifier votre propre rôle."}
+                )
+            if new_role == User.Role.EMPLOYEE and self.instance.managed_teams.exists():
+                raise serializers.ValidationError(
+                    {"role": "Réassignez d'abord les équipes dirigées par cet utilisateur."}
+                )
         return attrs
 
 
-class MeUpdateSerializer(serializers.ModelSerializer):
+class MeUpdateSerializer(PhoneMixin, serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ["first_name", "last_name", "phone"]
@@ -127,6 +154,7 @@ class PreferencesSerializer(serializers.ModelSerializer):
             "theme",
             "font_scale",
             "reduce_motion",
+            "language",
             "wallpaper",
             "has_wallpaper_image",
             "reminders_enabled",
@@ -181,3 +209,18 @@ class PreferencesSerializer(serializers.ModelSerializer):
 
 class WallpaperUploadSerializer(serializers.Serializer):
     image = serializers.FileField(help_text="JPG, PNG ou WebP, 5 Mo max, 1280 x 720 px min.")
+
+
+class ImportUploadSerializer(serializers.Serializer):
+    file = serializers.FileField(help_text="CSV UTF-8, 1 Mo max.")
+
+
+class ImportErrorSerializer(serializers.Serializer):
+    line = serializers.IntegerField()
+    field = serializers.CharField(allow_null=True)
+    message = serializers.CharField()
+
+
+class ImportReportSerializer(serializers.Serializer):
+    created = serializers.IntegerField()
+    errors = ImportErrorSerializer(many=True)

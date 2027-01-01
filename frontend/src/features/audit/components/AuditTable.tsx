@@ -17,6 +17,7 @@ import { describeDetails, targetName } from "../describe";
 import { AuditDetailsDialog } from "./AuditDetailsDialog";
 import { formatParis, shortId } from "../format";
 import { actionLabel, entityLabel, type AuditEntry } from "../types";
+import { TargetLink } from "./TargetLink";
 
 function AuditRow({
   entry,
@@ -61,7 +62,9 @@ function AuditRow({
             {entityLabel(entry.entity_type)}
           </span>
           {target ? (
-            <span className="ml-1.5 font-medium">{target}</span>
+            <span className="ml-1.5">
+              <TargetLink entry={entry} />
+            </span>
           ) : (
             entry.entity_id && (
               <span className="ml-1.5 font-mono text-xs text-muted-foreground">

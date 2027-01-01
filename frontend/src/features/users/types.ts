@@ -30,7 +30,8 @@ export type UserCounts = {
   by_role: Record<Role, number>;
 };
 
-export type UserListPage = Page<User> & { counts: UserCounts };
+/** The counters describe a list: a single account opened by a link has none. */
+export type UserListPage = Page<User> & { counts?: UserCounts };
 
 export const POLE_LABELS: Record<Pole, string> = {
   it: "IT",
@@ -49,3 +50,10 @@ export function fullName(user: Pick<User, "first_name" | "last_name">) {
 export function userInitials(user: Pick<User, "first_name" | "last_name">) {
   return `${user.first_name[0] ?? ""}${user.last_name[0] ?? ""}`.toUpperCase();
 }
+export type ImportError = {
+  line: number;
+  field: string | null;
+  message: string;
+};
+
+export type ImportReport = { created: number; errors: ImportError[] };
