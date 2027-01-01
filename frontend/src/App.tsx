@@ -54,6 +54,11 @@ const FeedbackPage = lazy(() =>
     default: m.FeedbackPage,
   })),
 );
+const CompanySettingsPage = lazy(() =>
+  import("@/features/company-settings/CompanySettingsPage").then((m) => ({
+    default: m.CompanySettingsPage,
+  })),
+);
 const AccountPage = lazy(() =>
   import("@/features/account/AccountPage").then((m) => ({
     default: m.AccountPage,
@@ -153,6 +158,14 @@ function App() {
             element={
               <RequireAuth roles={["admin"]}>
                 <FeedbackPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/parametres-entreprise"
+            element={
+              <RequireAuth roles={["admin"]}>
+                <CompanySettingsPage />
               </RequireAuth>
             }
           />
