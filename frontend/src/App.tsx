@@ -38,6 +38,10 @@ const UsersPage = page("/utilisateurs", "UsersPage");
 const AuditPage = page("/audit", "AuditPage");
 const ClosingPage = page("/cloture", "ClosingPage");
 const FeedbackPage = page("/feedback", "FeedbackPage");
+const CompanySettingsPage = page(
+  "/parametres-entreprise",
+  "CompanySettingsPage",
+);
 const AccountPage = page("/profil", "AccountPage");
 const SettingsPage = page("/parametres", "SettingsPage");
 const TeamsListPage = page("/equipes", "default");
@@ -182,6 +186,14 @@ function App() {
             element={
               <RequireAuth roles={["admin"]}>
                 <FeedbackPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/parametres-entreprise"
+            element={
+              <RequireAuth roles={["admin"]}>
+                <CompanySettingsPage />
               </RequireAuth>
             }
           />

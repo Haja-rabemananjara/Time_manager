@@ -23,6 +23,12 @@ describe("page preloading", () => {
     await expect(preloadPageCode("/inconnue")).resolves.toBeUndefined();
   });
 
+  it("loads the company settings page from its menu path", async () => {
+    await expect(
+      preloadPageCode("/parametres-entreprise"),
+    ).resolves.toHaveProperty("CompanySettingsPage");
+  });
+
   it("loads the data of a page along with its code", async () => {
     preloadPage("/parametres");
     await vi.waitFor(

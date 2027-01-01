@@ -34,6 +34,7 @@ CI fail.
 | Request a clock correction | For themselves | For themselves | For themselves |
 | Decide on a correction | No | Their team, never their own | All, except their own |
 | Anomalies before closing a month, reminder to a manager | No | No | Yes |
+| View and change the company settings | No | No | Yes |
 | Reports and KPIs | Their own | Their own and their team's | All |
 | Monthly statement of hours (PDF) | Their own | Their own and their team's, health and family reasons hidden | All |
 | Team comparison, exports, assistant | No | Their team | All |

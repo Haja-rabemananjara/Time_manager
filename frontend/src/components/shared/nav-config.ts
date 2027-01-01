@@ -10,6 +10,7 @@ import {
   MessageSquareTextIcon,
   ScrollTextIcon,
   SettingsIcon,
+  SlidersHorizontalIcon,
   SparklesIcon,
   UserIcon,
   UsersIcon,
@@ -84,6 +85,12 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Feedback",
         icon: MessageSquareTextIcon,
         to: "/feedback",
+        roles: ["admin"],
+      },
+      {
+        label: "Paramètres entreprise",
+        icon: SlidersHorizontalIcon,
+        to: "/parametres-entreprise",
         roles: ["admin"],
       },
       {

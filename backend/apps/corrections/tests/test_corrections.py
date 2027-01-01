@@ -158,8 +158,8 @@ class TestCreate:
             assert response.data["error"]["message"] == "Un pointage dure au plus 14 heures."
 
     def test_the_longest_clock_follows_the_settings(self, data):
-        SystemSettings.objects.update_or_create(id=1, defaults={"incomplete_after_hours": 6})
-        clock = make_clock(data["employee"])
+        SystemSettings.objects.update_or_create(id=1, defaults={"incomplete_after_hours": 12})
+        clock = make_clock(data["employee"], hours=12)
         response = client_for(data["employee"]).post(URL, body(clock), format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 

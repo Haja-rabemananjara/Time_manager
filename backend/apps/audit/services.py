@@ -33,6 +33,7 @@ ALLOWED_DETAILS = {
     "Clock": {"user"},
     "Mfa": {"change"},
     "Kiosk": {"change"},
+    "SystemSettings": {"fields"},
 }
 
 # Never allowed, whatever the allow-list says (matched inside the key name).

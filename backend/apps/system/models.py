@@ -6,7 +6,13 @@ class SystemSettings(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     clock_window_before_min = models.PositiveSmallIntegerField(default=30)
     clock_window_after_min = models.PositiveSmallIntegerField(default=120)
-    incomplete_after_hours = models.PositiveSmallIntegerField(default=14)
+    incomplete_after_hours = models.PositiveSmallIntegerField(
+        default=14,
+        help_text=(
+            "Heures après lesquelles un pointage ouvert depuis la veille est marqué incomplet, "
+            "de 12 à 24 h et toujours plus que le travail maximal sur une journée."
+        ),
+    )
     long_shift_warning_min = models.PositiveSmallIntegerField(default=570)
     punctuality_tolerance_min = models.PositiveSmallIntegerField(default=10)
     remote_notice_hours = models.PositiveSmallIntegerField(default=24)
@@ -92,6 +98,14 @@ class SystemSettings(models.Model):
             models.CheckConstraint(
                 condition=Q(weekly_rest_hours__gte=35, weekly_rest_hours__lte=72),
                 name="systemsettings_weekly_rest_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(incomplete_after_hours__gte=12, incomplete_after_hours__lte=24),
+                name="systemsettings_incomplete_after_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(incomplete_after_hours__gt=F("daily_max_hours")),
+                name="systemsettings_incomplete_after_daily_max",
             ),
         ]
 
