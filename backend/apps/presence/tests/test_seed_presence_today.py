@@ -10,6 +10,12 @@ from apps.users.models import User
 pytestmark = pytest.mark.django_db
 
 
+@pytest.fixture(autouse=True)
+def _a_workday(monkeypatch):
+    """Nobody is "absent" on a weekend or a public holiday."""
+    monkeypatch.setattr("apps.presence.selectors.is_workday", lambda day: True)
+
+
 @pytest.fixture
 def demo(settings):
     settings.DEBUG = True
