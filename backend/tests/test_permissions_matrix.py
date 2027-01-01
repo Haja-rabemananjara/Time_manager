@@ -227,6 +227,8 @@ MATRIX = [
     ("PATCH", "admin/users/{target}/role", {"role": "manager"}, 401, 403, 403, 403, 200),
     ("PATCH", "admin/teams/{team}/manager", {"manager_id": "{other}"}, 401, 403, 403, 403, 200),
     ("GET", "audit", None, 401, 403, 403, 403, 200),
+    ("GET", "system/settings", None, 401, 403, 403, 403, 200),
+    ("PATCH", "system/settings", {"daily_max_hours": 9}, 401, 403, 403, 403, 200),
     # Assistant
     ("GET", "assistant/", None, 401, 403, 200, 200, 200),
     ("POST", "assistant/", QUESTION, 401, 403, 403, 200, 200),
