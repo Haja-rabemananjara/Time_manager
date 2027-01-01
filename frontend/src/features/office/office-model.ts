@@ -168,6 +168,10 @@ export function applyPendingRequests(
   );
 }
 
+/** The people sitting at these desks. */
+export const occupantsOf = (desks: Desk[]): Occupant[] =>
+  desks.flatMap((desk) => (desk.occupant ? [desk.occupant] : []));
+
 /** People the plan has no desk for: they must be announced, not dropped silently. */
 export function unseatedPeople<T extends { id: string }>(
   people: T[],

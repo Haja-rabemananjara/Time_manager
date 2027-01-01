@@ -214,17 +214,15 @@ describe("OfficePage, filters", () => {
   it("highlights on the first click and shows everyone again on the second", async () => {
     const user = userEvent.setup();
     await openPage();
-    expect(screen.getByText("7 personnes affichées")).toBeInTheDocument();
+    expect(screen.getByText("7 personnes")).toBeInTheDocument();
 
     await user.click(statusButton(/Présents/));
     expect(statusButton(/Présents/)).toHaveAttribute("aria-pressed", "true");
-    expect(
-      screen.getByText("4 personnes mises en avant sur 7"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("4 personnes sur 7")).toBeInTheDocument();
 
     await user.click(statusButton(/Présents/));
     expect(statusButton(/Présents/)).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText("7 personnes affichées")).toBeInTheDocument();
+    expect(screen.getByText("7 personnes")).toBeInTheDocument();
   });
 
   it("works with the keyboard alone", async () => {
@@ -454,5 +452,15 @@ describe("OfficePage, empty and failed states", () => {
         { exact: false },
       ),
     ).toBeInTheDocument();
+    // The counters agree with the presence list: nobody is left out.
+    const total = DESKS_PER_FLOOR + 3;
+    expect(
+      statusButton(new RegExp(String.raw`Présents\s*${total}`)),
+    ).toBeInTheDocument();
+    expect(
+      teamButton(new RegExp(`${total} au bureau sur ${total} personnes`)),
+    ).toBeInTheDocument();
+    await userEvent.click(teamButton(/Siège social/));
+    expect(screen.getByText("+ 3 dans la liste")).toBeInTheDocument();
   });
 });
