@@ -40,6 +40,15 @@ export function validate(values: FormValues): FormErrors {
   ) {
     errors.weekly_average_max_hours = "Pas plus que le maximum par semaine.";
   }
+  const daily = Number(values.daily_max_hours);
+  const forgotten = Number(values.incomplete_after_hours);
+  if (
+    !errors.daily_max_hours &&
+    !errors.incomplete_after_hours &&
+    forgotten <= daily
+  ) {
+    errors.incomplete_after_hours = "Plus que le maximum par jour.";
+  }
   return errors;
 }
 
