@@ -101,6 +101,11 @@ export function summarize(entry: AuditEntry): string {
     case "correction_decided":
       return `${who} a ${d.decision === "approved" ? "accepté" : "refusé"} une demande de correction de pointage${d.user ? ` de ${person}` : ""}.`;
     case "data_exported": {
+      if (entry.entity_type === "User") {
+        return entry.actor === entry.entity_id
+          ? `${who} a téléchargé ses données personnelles.`
+          : `${who} a exporté les données personnelles de ${target}.`;
+      }
       const what = d.scope === "user" ? "de" : "de l'équipe";
       return `${who} a exporté le rapport ${what} ${target} en ${String(d.format).toUpperCase()}, du ${day(d.from)} au ${day(d.to)}.`;
     }
