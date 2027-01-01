@@ -24,6 +24,9 @@ export function rangeBounds({ from, to }: Range) {
 export const getMyClocks = (range: Range) =>
   fetchAll<OpenClock>("/v1/clocks/me", rangeBounds(range));
 
+/** Forgotten departures, newest first: the person still has to declare them. */
+export const getClocksToFix = () => fetchAll<OpenClock>("/v1/clocks/me/review");
+
 export async function getMySummary(range: Range): Promise<ClockSummary> {
   const query = new URLSearchParams(rangeBounds(range));
   const response = await apiFetch(`/v1/clocks/me/summary?${query}`);
