@@ -2,6 +2,7 @@ import { PresenceDot } from "@/components/shared/PresenceDot";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  DownloadIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
@@ -35,6 +36,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { usePersonalData } from "@/features/account/hooks/use-personal-data";
 import { ROLE_LABELS, type Role } from "@/features/auth/jwt";
 import { getCurrentUser } from "@/features/auth/token-storage";
 import { DeactivateUserDialog } from "./components/DeactivateUserDialog";
@@ -94,6 +96,7 @@ export function UsersPage() {
     only,
   );
   const actions = useUserActions();
+  const personalData = usePersonalData();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<User | null>(null);
@@ -439,6 +442,17 @@ export function UsersPage() {
                             <PencilIcon aria-hidden />
                             Modifier
                           </DropdownMenuItem>
+                          {isAdmin && (
+                            <DropdownMenuItem
+                              disabled={personalData.isPending}
+                              onSelect={() =>
+                                void personalData.download(user.id)
+                              }
+                            >
+                              <DownloadIcon aria-hidden />
+                              Exporter les données
+                            </DropdownMenuItem>
+                          )}
                           {isAdmin && user.id !== actor?.user_id && (
                             <DropdownMenuItem
                               onSelect={() => setToToggle(user)}

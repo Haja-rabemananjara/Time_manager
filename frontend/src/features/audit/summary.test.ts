@@ -159,6 +159,7 @@ describe("summarize", () => {
     [
       {
         action: "data_exported",
+        entity_type: "Report",
         details: {
           scope: "team",
           format: "pdf",
@@ -171,6 +172,7 @@ describe("summarize", () => {
     [
       {
         action: "data_exported",
+        entity_type: "Report",
         details: {
           scope: "user",
           format: "csv",
@@ -179,6 +181,25 @@ describe("summarize", () => {
         },
       },
       "Lauren Ambassa a exporté le rapport de Support en CSV, du 01/12/2026 au 14/12/2026.",
+    ],
+    [
+      {
+        action: "data_exported",
+        entity_type: "User",
+        entity_id: ALAN,
+        details: { format: "zip" },
+      },
+      "Lauren Ambassa a exporté les données personnelles de Alan Turing.",
+    ],
+    [
+      {
+        action: "data_exported",
+        entity_type: "User",
+        actor: ALAN,
+        entity_id: ALAN,
+        details: { format: "zip" },
+      },
+      "Lauren Ambassa a téléchargé ses données personnelles.",
     ],
     [
       { action: "assistant_asked", details: { scope: "team" } },

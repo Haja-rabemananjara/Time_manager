@@ -20,6 +20,7 @@ CI fail.
 | Deactivate an account, import a CSV | No | No | Yes |
 | Change a role | No | No | Yes, except their own |
 | Delete, deactivate or change the role of the last active administrator | No | No | No |
+| Download personal data (GDPR right of access) | Their own | Their own | Everyone's |
 | View contracts | Their own | Their own and their team's | All |
 | Create a contract | No | No | Yes |
 | View a team | Their own | The ones they lead | All |
