@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/features/account/hooks/use-me";
 import { useNow } from "@/features/auth/hooks/use-now";
 import { AdminCorrections } from "@/features/corrections/AdminCorrections";
+import { ForgottenDepartureNotice } from "@/features/corrections/ForgottenDepartureNotice";
 import { ClockCard } from "@/features/dashboard/components/ClockCard";
 import { DayCourseCard } from "@/features/dashboard/components/DayCourseCard";
 import { RecentHistory } from "@/features/dashboard/components/RecentHistory";
@@ -141,6 +142,8 @@ export function HomePage() {
           course && <DayCourseCard course={course} />
         )}
       </header>
+
+      <ForgottenDepartureNotice now={now} />
 
       {clockState.status === "loading" ? (
         <ClockCardSkeleton />

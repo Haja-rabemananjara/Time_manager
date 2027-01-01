@@ -2,7 +2,11 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { meQuery } from "@/features/account/hooks/use-me";
 import { getCurrentUser } from "@/features/auth/token-storage";
-import { mySummaryQuery, myClocksQuery } from "@/features/clocks/hooks";
+import {
+  clocksToFixQuery,
+  mySummaryQuery,
+  myClocksQuery,
+} from "@/features/clocks/hooks";
 import { pendingCorrectionsQuery } from "@/features/corrections/hooks";
 import { currentClockQuery } from "@/features/dashboard/hooks/use-clock";
 import {
@@ -57,6 +61,11 @@ const PREFETCH: Record<string, Prefetch> = {
         staleTime: FRESH,
       }),
       client.prefetchQuery({ ...monthFiguresQuery(day), staleTime: FRESH }),
+      client.prefetchQuery({ ...clocksToFixQuery(), staleTime: FRESH }),
+      client.prefetchQuery({
+        ...pendingCorrectionsQuery("mine"),
+        staleTime: FRESH,
+      }),
     ]);
   },
   "/pointages": (client, day) => {

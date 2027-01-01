@@ -85,6 +85,7 @@ export type Routes = {
   teamsStatus?: number;
   decision?: { status: number; body: unknown };
   leaves?: unknown[];
+  corrections?: unknown[];
 };
 
 /** Answers every call the manager page makes. */
@@ -95,6 +96,7 @@ export function backend({
   teamsStatus = 200,
   decision = { status: 200, body: {} },
   leaves = [],
+  corrections = [],
 }: Routes = {}) {
   mockedFetch.mockImplementation(async (input, init) => {
     const url = String(input);
@@ -104,7 +106,7 @@ export function backend({
     if (url.includes("/members/")) return json([]);
     if (url.startsWith("/v1/teams/")) return json(teams, teamsStatus);
     if (url.endsWith("/anomalies/")) {
-      return json({ date: "2026-10-21", anomalies: [] });
+      return json({ date: "2026-10-21", anomalies: [], undeclared: [] });
     }
     if (url.startsWith("/v1/reports/team/t1/")) {
       const today = url.includes("from=2026-10-22&to=2026-10-22");
@@ -160,7 +162,7 @@ export function backend({
       );
     }
     if (url.startsWith("/v1/absences/")) return json(page([]));
-    if (url.startsWith("/v1/corrections/")) return json(page([]));
+    if (url.startsWith("/v1/corrections/")) return json(page(corrections));
     if (url.startsWith("/v1/leave-requests/")) return json(page(leaves));
     if (url.startsWith("/v1/contracts/")) {
       return json(

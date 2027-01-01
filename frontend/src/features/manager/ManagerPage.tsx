@@ -21,6 +21,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/features/auth/hooks/use-now";
 import { getCurrentUser } from "@/features/auth/token-storage";
+import { usePendingCorrections } from "@/features/corrections/hooks";
 import { PendingCorrections } from "@/features/corrections/PendingCorrections";
 import { formatMinutes } from "@/features/dashboard/format";
 import { usePendingLeaves } from "@/features/leaves/hooks";
@@ -40,6 +41,7 @@ import { DateRangeFilter } from "./components/DateRangeFilter";
 import { MemberHours } from "./components/MemberHours";
 import { PendingRequests } from "./components/PendingRequests";
 import { TodayTimeline } from "./components/TodayTimeline";
+import { UndeclaredDepartures } from "./components/UndeclaredDepartures";
 import { YesterdayAnomalies } from "./components/YesterdayAnomalies";
 import {
   managerKeys,
@@ -199,11 +201,12 @@ function TodayStat({
   );
 }
 
-/** What waits for an answer: "2 télétravail, 1 congé". */
-function waitingHint(remote: number, leaves: number) {
+/** What waits for an answer: "2 télétravail, 1 congé, 1 correction". */
+function waitingHint(remote: number, leaves: number, corrections: number) {
   const parts = [
     remote > 0 && `${remote} télétravail`,
     leaves > 0 && `${leaves} congé${leaves > 1 ? "s" : ""}`,
+    corrections > 0 && `${corrections} correction${corrections > 1 ? "s" : ""}`,
   ].filter(Boolean);
   return parts.join(", ") || "Rien en attente";
 }
@@ -231,6 +234,7 @@ function TeamDashboard() {
   const schedules = useSchedules(todayKey, horizonKey);
   const pending = usePendingRemote(todayKey, horizonKey);
   const leaves = usePendingLeaves();
+  const corrections = usePendingCorrections("team");
   const upcoming = useAbsences(todayKey, horizonKey);
   const alerts = useAlerts(team?.id, range.from, range.to);
 
@@ -330,6 +334,7 @@ function TeamDashboard() {
 
   const weekend = isWeekend(todayKey);
   const leaveCount = leaves.data?.length ?? 0;
+  const correctionCount = corrections.data?.length ?? 0;
   const planned = rows.filter(
     (row) => row.tone === "office" || row.tone === "remote",
   );
@@ -398,8 +403,8 @@ function TeamDashboard() {
             />
             <TodayStat
               label="Demandes à valider"
-              value={requests.length + leaveCount}
-              hint={waitingHint(requests.length, leaveCount)}
+              value={requests.length + leaveCount + correctionCount}
+              hint={waitingHint(requests.length, leaveCount, correctionCount)}
               dot="bg-primary"
             />
           </div>
@@ -454,8 +459,15 @@ function TeamDashboard() {
       </Panel>
 
       <Panel
+        title="Départs oubliés"
+        description="La personne déclare son heure de départ, puis sa demande arrive dans « Pointages à corriger »."
+      >
+        <UndeclaredDepartures teamId={team.id} />
+      </Panel>
+
+      <Panel
         title="Pointages à corriger"
-        description="Départs oubliés, heures à corriger et journées non pointées."
+        description="Les demandes de l'équipe : départs déclarés, heures à corriger et journées non pointées."
       >
         <PendingCorrections />
       </Panel>
