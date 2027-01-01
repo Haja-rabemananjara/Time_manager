@@ -43,7 +43,7 @@ function age(createdAt: string) {
 
 function ManagerCard({ group, until }: { group: ClosingGroup; until: string }) {
   const remind = useRemindManager(until);
-  const { manager, corrections, undeclared, reminded_today } = group;
+  const { manager, corrections, reminded_today } = group;
   const name = manager ? nameOf(manager) : "Sans manager";
 
   const send = (id: string) =>
@@ -64,8 +64,9 @@ function ManagerCard({ group, until }: { group: ClosingGroup; until: string }) {
         <div>
           <h2 className="text-base font-semibold">{name}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {waitingText(corrections.length)}
-            {undeclared > 0 && ` · ${undeclaredText(undeclared)}`}
+            {corrections.length === 0
+              ? "Rien à faire"
+              : waitingText(corrections.length)}
           </p>
           {!manager && corrections.length > 0 && (
             <p className="mt-1 text-sm text-muted-foreground">
