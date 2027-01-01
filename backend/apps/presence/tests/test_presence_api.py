@@ -250,6 +250,11 @@ class DayOffTests(APITestCase):
         self.assertEqual(self._status(user, self.SATURDAY), "off")
         self.assertEqual(self._status(user, self.MONDAY), "absent")
 
+    def test_a_slot_planned_on_a_public_holiday_does_not_make_an_absence(self):
+        user = UserFactory()
+        self._slot(user, self.HOLIDAY)
+        self.assertEqual(self._status(user, self.HOLIDAY), "off")
+
     def test_someone_planned_on_a_saturday_is_expected(self):
         user = UserFactory()
         self._slot(user, self.SATURDAY)
