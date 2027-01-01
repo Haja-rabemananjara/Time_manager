@@ -89,7 +89,24 @@ describe("OfficePresence", () => {
     expect(
       screen.queryByRole("button", { name: /Ada Lovelace/ }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText(/1 sur 3 employés? affichés?/)).toBeInTheDocument();
+    expect(screen.getByText("1 employé sur 3")).toBeInTheDocument();
+  });
+
+  it("starts again from the first page when a filter changes", async () => {
+    const user = userEvent.setup();
+    const crowd = Array.from({ length: 40 }, (_, index) => ({
+      ...entries[2],
+      id: `crowd-${index}`,
+    }));
+    entries.push(...crowd);
+    render(<OfficePresence />);
+
+    await user.click(screen.getByRole("button", { name: "Suivant" }));
+    expect(screen.getByText("Page 2 sur 3")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Statut"), "remote");
+    expect(screen.getByText("Page 1 sur 3")).toBeInTheDocument();
+
+    entries.length = 3;
   });
 
   it("opens the employee sheet with the selected person's details", async () => {

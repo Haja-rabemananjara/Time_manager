@@ -126,12 +126,12 @@ export function OfficePresence({
       />
 
       <p role="status" className="text-xs text-muted-foreground">
-        {visible.length} sur {entries.length} employé
-        {entries.length > 1 ? "s" : ""} affiché
-        {visible.length > 1 ? "s" : ""}
+        {visible.length} employé{visible.length > 1 ? "s" : ""} sur{" "}
+        {entries.length}
       </p>
 
       <PresenceList
+        key={JSON.stringify(effectiveFilters)}
         entries={visible}
         selectedId={selectedId}
         onSelect={selectEmployee}
