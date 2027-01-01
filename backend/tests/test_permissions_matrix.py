@@ -106,6 +106,9 @@ MATRIX = [
     ("GET", "users/me/wallpaper/", None, 401, 404, 404, 404, 404),  # none imported yet
     ("POST", "users/me/wallpaper/", None, 401, 400, 400, 400, 400),  # no file sent
     ("DELETE", "users/me/wallpaper/", None, 401, 200, 200, 200, 200),
+    # Right of access: one's own data, or anyone's for an admin. Never a manager.
+    ("GET", "users/me/personal-data/", None, 401, 200, 200, 200, 200),
+    ("GET", "users/{target}/personal-data/", None, 401, 403, 403, 403, 200),
     # Contracts
     ("GET", "contracts/", None, 401, 200, 200, 200, 200),
     ("GET", "contracts/{contract}/", None, 401, 404, 404, 200, 200),

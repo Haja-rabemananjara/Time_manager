@@ -1,5 +1,5 @@
 from django.db.models import Count, Q
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     OpenApiExample,
@@ -16,7 +16,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from apps.users import import_services, services
+from apps.users import import_services, personal_data, services
 from apps.users.models import User, UserPreferences
 from apps.users.serializers import (
     ImportReportSerializer,
@@ -38,6 +38,16 @@ class AnyAccept(DefaultContentNegotiation):
 
     def select_renderer(self, request, renderers, format_suffix=None):
         return renderers[0], renderers[0].media_type
+
+
+def _personal_data_file(*, user, actor):
+    """The export as a download that no cache may keep."""
+    response = HttpResponse(
+        personal_data.export(user=user, actor=actor), content_type="application/zip"
+    )
+    response["Content-Disposition"] = 'attachment; filename="donnees-personnelles.zip"'
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @extend_schema_view(
@@ -178,7 +188,7 @@ class UserViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == "create":
             return [IsManager()]
-        if self.action in ("destroy", "import_csv"):
+        if self.action in ("destroy", "import_csv", "personal_data_of"):
             return [IsAdmin()]
         return [IsAuthenticated()]
 
@@ -347,6 +357,34 @@ class UserViewSet(viewsets.ModelViewSet):
             user=request.user, upload=serializer.validated_data["image"]
         )
         return Response(PreferencesSerializer(preferences).data)
+
+    @extend_schema(
+        tags=["Users"],
+        summary="Mes données personnelles (RGPD)",
+        description="Droit d'accès : un ZIP de fichiers CSV. Chaque export est journalisé.",
+        responses={(200, "application/zip"): OpenApiTypes.BINARY, 401: None},
+    )
+    @action(detail=False, methods=["get"], url_path="me/personal-data")
+    def my_personal_data(self, request):
+        return _personal_data_file(user=request.user, actor=request.user)
+
+    @extend_schema(
+        tags=["Users"],
+        summary="Données personnelles d'un salarié (admin)",
+        description=(
+            "Pour répondre à une demande d'accès, même après un départ. Refusé aux "
+            "managers : l'export contient les motifs d'absence. Chaque export est journalisé."
+        ),
+        responses={
+            (200, "application/zip"): OpenApiTypes.BINARY,
+            401: None,
+            403: None,
+            404: None,
+        },
+    )
+    @action(detail=True, methods=["get"], url_path="personal-data")
+    def personal_data_of(self, request, pk=None):
+        return _personal_data_file(user=self.get_object(), actor=request.user)
 
     @extend_schema(
         tags=["Users"],
