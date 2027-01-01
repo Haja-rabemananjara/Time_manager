@@ -64,8 +64,12 @@ function ManagerCard({ group, until }: { group: ClosingGroup; until: string }) {
         <div>
           <h2 className="text-base font-semibold">{name}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {waitingText(corrections.length)}
-            {undeclared > 0 && ` · ${undeclaredText(undeclared)}`}
+            {corrections.length === 0
+              ? "0 correction à faire"
+              : waitingText(corrections.length)}
+            {corrections.length > 0 &&
+              undeclared > 0 &&
+              ` · ${undeclaredText(undeclared)}`}
           </p>
           {!manager && corrections.length > 0 && (
             <p className="mt-1 text-sm text-muted-foreground">
@@ -171,6 +175,12 @@ export function ClosingPage() {
               {waitingText(query.data.total_corrections)} ·{" "}
               {undeclaredText(query.data.total_undeclared)}
             </p>
+            {query.data.total_undeclared > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Un départ oublié compte 0 h tant que le salarié n'a pas demandé
+                une correction dans « Mes pointages ».
+              </p>
+            )}
             {query.data.groups.map((group) => (
               <ManagerCard
                 key={group.manager?.id ?? "none"}
