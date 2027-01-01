@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 
 import { getCurrentUser } from "@/features/auth/token-storage";
+import { useWaitingLeaves } from "@/features/leaves/hooks";
 import { usePendingRemote } from "@/features/manager/hooks";
 import { useUsers } from "@/features/teams/hooks";
 import type { Pole } from "@/features/users/types";
@@ -88,20 +89,22 @@ export function OfficePage() {
     addDays(today, REQUEST_HORIZON_DAYS),
   );
   const requests = pendingRemote.data ?? NO_REQUESTS;
+  const waitingLeaves = useWaitingLeaves();
+  const leaves = waitingLeaves.data ?? NO_REQUESTS;
 
   // The plan has fewer desks than the company has people. It draws `desks`,
   // but every counter reads `everyone`, like the presence list.
   const { desks, everyone } = useMemo(() => {
     const withStatuses = (plan: Desk[]) =>
-      applyPendingRequests(
-        applyPresence(plan, presenceEntries ?? []),
-        requests,
-      );
+      applyPendingRequests(applyPresence(plan, presenceEntries ?? []), [
+        ...requests,
+        ...leaves.map(({ requester }) => ({ user: requester })),
+      ]);
     return {
       desks: withStatuses(buildDesks(people, DESK_COUNT, SEATING_RULE)),
       everyone: occupantsOf(withStatuses(buildDesks(people, people.length))),
     };
-  }, [people, presenceEntries, requests]);
+  }, [people, presenceEntries, requests, leaves]);
   const unseated = useMemo(
     () => unseatedPeople(people, desks),
     [people, desks],
@@ -212,6 +215,7 @@ export function OfficePage() {
   const renderRequests = (personId: string) => (
     <PersonRequests
       requests={requests.filter((request) => request.user.id === personId)}
+      leaves={leaves.filter((leave) => leave.requester.id === personId)}
       canDecide={canDecideFor(user, personId, visibleIds)}
     />
   );
@@ -231,7 +235,7 @@ export function OfficePage() {
     people.length === 0 && "Aucune personne à afficher pour le moment.",
     presenceEntries === undefined &&
       "La présence du jour n'a pas pu être chargée : les statuts sont inconnus.",
-    pendingRemote.isError &&
+    (pendingRemote.isError || waitingLeaves.isError) &&
       "Les demandes en attente n'ont pas pu être chargées. Rechargez la page pour réessayer.",
     unseated.length > 0 &&
       `Le plan montre ${people.length - unseated.length} personnes sur ${people.length}, faute de place. Les compteurs et la liste portent sur tout le monde.`,

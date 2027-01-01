@@ -6,9 +6,11 @@ import type { LeaveDraft, LeaveRequest, LeaveStatus } from "./types";
 
 const URL = "/v1/leave-requests/";
 
-/** mine: my own requests. team: those I decide on (manager or admin). */
-export const listLeaves = (scope: "mine" | "team", status?: LeaveStatus) =>
-  fetchAll<LeaveRequest>(URL, { scope, ...(status ? { status } : {}) });
+/** mine: my own requests. team: those I decide on. all: every one I may see. */
+export const listLeaves = (
+  scope: "mine" | "team" | "all",
+  status?: LeaveStatus,
+) => fetchAll<LeaveRequest>(URL, { scope, ...(status ? { status } : {}) });
 
 export const requestLeave = (draft: LeaveDraft) => send("POST", URL, draft);
 

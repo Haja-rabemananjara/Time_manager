@@ -17,8 +17,6 @@ const nameOf = ({ requester }: LeaveRequest) =>
 /** Leave requests waiting for the manager: accept, or refuse with a word. */
 export function PendingLeaves() {
   const query = usePendingLeaves();
-  const decide = useDecideLeave();
-  const [refusing, setRefusing] = useState<LeaveRequest | null>(null);
 
   if (query.isError) {
     return (
@@ -38,6 +36,15 @@ export function PendingLeaves() {
     );
   }
 
+  return <LeaveDecisions leaves={query.data} />;
+}
+
+/** The same buttons wherever these requests are shown. */
+export function LeaveDecisions({
+  leaves,
+}: Readonly<{ leaves: LeaveRequest[] }>) {
+  const decide = useDecideLeave();
+  const [refusing, setRefusing] = useState<LeaveRequest | null>(null);
   const accept = async (leave: LeaveRequest) => {
     try {
       await decide.mutateAsync({ id: leave.id });
@@ -56,7 +63,7 @@ export function PendingLeaves() {
   return (
     <>
       <ul className="space-y-3">
-        {query.data.map((leave) => {
+        {leaves.map((leave) => {
           const name = nameOf(leave);
           const period = periodOf(leave);
           return (
