@@ -171,6 +171,12 @@ export function ClosingPage() {
               {waitingText(query.data.total_corrections)} ·{" "}
               {undeclaredText(query.data.total_undeclared)}
             </p>
+            {query.data.total_undeclared > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Un départ oublié compte 0 h tant que le salarié n'a pas demandé
+                une correction dans « Mes pointages ».
+              </p>
+            )}
             {query.data.groups.map((group) => (
               <ManagerCard
                 key={group.manager?.id ?? "none"}
