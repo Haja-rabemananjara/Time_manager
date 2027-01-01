@@ -21,6 +21,7 @@ ALLOWED_DETAILS = {
     "Report": {"format", "scope", "from", "to"},
     "Assistant": {"scope"},
     "Clock": {"user"},
+    "SystemSettings": {"fields"},
 }
 
 # Never allowed, whatever the allow-list says (matched inside the key name).
