@@ -69,9 +69,9 @@ export const SECTIONS: Section[] = [
       {
         key: "incomplete_after_hours",
         label: "Pointage oublié après",
-        hint: "Un pointage resté ouvert plus longtemps est marqué incomplet.",
+        hint: "Un pointage resté ouvert plus longtemps est marqué incomplet. Toujours plus que le maximum par jour.",
         unit: "h",
-        min: 1,
+        min: 12,
         max: 24,
       },
       {
@@ -138,10 +138,10 @@ export const SECTIONS: Section[] = [
       {
         key: "anonymize_after_years",
         label: "Conservation après départ",
-        hint: "Passé ce délai, le compte désactivé est anonymisé.",
+        hint: "Passé ce délai, le compte désactivé est anonymisé. Loi : de 1 an (Code du travail) à 5 ans (CNIL).",
         unit: "ans",
         min: 1,
-        max: 10,
+        max: 5,
       },
     ],
   },
