@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 from io import StringIO
 from unittest.mock import patch
 
@@ -7,10 +7,10 @@ from django.core.management import CommandError, call_command
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.absences.models import Absence
+from apps.absences.models import Absence, LeaveRequest
 from apps.audit.models import AuditLog
 from apps.audit.services import ALLOWED_DETAILS
-from apps.clocks.models import Clock
+from apps.clocks.models import Clock, Kiosk
 from apps.clocks.selectors import LOCAL_TZ
 from apps.corrections.models import CorrectionRequest
 from apps.reports import alerts, compliance
@@ -452,3 +452,153 @@ def test_reset_removes_a_demo_team_handed_to_a_real_manager():
     team = Team.objects.get(name=f"{demo_data.TEAM_PREFIX} 01")
     assert team.manager.email.endswith(f"@{demo_data.DEMO_DOMAIN}")
     assert User.objects.filter(pk=real_manager.pk).exists()
+
+
+# --- History window, kiosks, leave requests, --extend -----------------------
+
+WEDNESDAY = datetime(2027, 1, 6, 10, 0, tzinfo=LOCAL_TZ)
+
+
+def _at(moment, *args):
+    out = StringIO()
+    with patch("django.utils.timezone.now", return_value=moment):
+        call_command("seed_demo", "--users", "41", "--weeks", "2", *args, stdout=out)
+    return out.getvalue()
+
+
+def _regular():
+    return User.objects.get(email=demo_data.employee_email(1))
+
+
+def _scan_share(pole):
+    """Share of office days with a kiosk scan, as the team comparison counts them."""
+    days = {}
+    for clock in Clock.objects.filter(
+        user__pole=pole, user__role=User.Role.EMPLOYEE, work_mode=WorkMode.OFFICE
+    ):
+        key = (clock.user_id, clock.clock_in.astimezone(LOCAL_TZ).date())
+        scanned = Clock.Source.QR in (clock.source, clock.clock_out_source)
+        days[key] = days.get(key, False) or scanned
+    return sum(days.values()) / len(days)
+
+
+def test_the_history_ends_yesterday_on_the_clock_of_paris():
+    # 00:30 in Paris is still the day before in UTC.
+    _at(datetime(2027, 1, 5, 0, 30, tzinfo=LOCAL_TZ))
+    assert max(_local_days(Clock.objects.all())) == date(2027, 1, 4)
+
+
+def test_office_days_are_partly_scanned_at_a_demo_kiosk():
+    seed()
+    assert Clock.objects.filter(source=Clock.Source.QR).exists()
+    assert Clock.objects.filter(clock_out_source=Clock.Source.QR).exists()
+    remote = Clock.objects.filter(work_mode=WorkMode.REMOTE)
+    assert not remote.filter(source=Clock.Source.QR).exists()
+    assert not remote.filter(clock_out_source=Clock.Source.QR).exists()
+
+
+def test_demo_kiosks_can_never_be_used():
+    seed()
+    used = Kiosk.objects.filter(clocks__isnull=False).distinct()
+    names = {name for name, _, _ in demo_data.DEMO_KIOSKS}
+    assert used.exists()
+    assert set(used.values_list("name", flat=True)) <= names
+    assert not Kiosk.objects.filter(name__in=names, is_active=True).exists()
+
+
+def test_one_pole_mostly_clocks_from_the_app():
+    seed()
+    assert _scan_share(User.Pole.IT) > _scan_share(demo_data.LOW_KIOSK_POLE)
+
+
+def test_leave_requests_exist_at_every_stage():
+    seed()
+    requests = LeaveRequest.objects.all()
+    assert set(requests.values_list("status", flat=True)) == {
+        LeaveRequest.Status.PENDING,
+        LeaveRequest.Status.APPROVED,
+        LeaveRequest.Status.REJECTED,
+    }
+    assert not requests.filter(type=Absence.Type.SICK).exists()
+    today = demo_data.local_today()
+    for request in requests.select_related("absence", "reviewer", "requester"):
+        assert request.requester.role == User.Role.EMPLOYEE
+        if request.status == LeaveRequest.Status.PENDING:
+            assert request.reviewer is None and request.decided_at is None
+            assert request.start_date > today
+            continue
+        assert request.reviewer.role == User.Role.MANAGER
+        assert request.created_at <= request.decided_at
+        if request.status == LeaveRequest.Status.APPROVED:
+            assert request.absence is not None
+            assert (request.start_date, request.end_date) == (
+                request.absence.start_date,
+                request.absence.end_date,
+            )
+        else:
+            assert request.absence is None
+            assert request.decision_comment
+
+
+def test_reset_removes_leave_requests_and_demo_kiosks():
+    seed()
+    demo_data.reset()
+    assert not LeaveRequest.objects.exists()
+    assert not Kiosk.objects.exists()
+
+
+def test_extend_fills_the_days_since_the_last_seed():
+    _at(WEDNESDAY)
+    before = (AuditLog.objects.count(), Team.objects.count(), LeaveRequest.objects.count())
+
+    output = _at(WEDNESDAY + timedelta(days=7), "--extend")
+
+    assert "7 jour(s)" in output
+    days = _local_days(Clock.objects.filter(user=_regular()))
+    assert {date(2027, 1, d) for d in (6, 7, 8, 11, 12)} <= days
+    assert date(2027, 1, 13) not in days
+    after = (AuditLog.objects.count(), Team.objects.count(), LeaveRequest.objects.count())
+    assert after == before
+
+
+def test_extend_never_clocks_a_day_twice():
+    _at(WEDNESDAY)
+    _at(WEDNESDAY + timedelta(days=7), "--extend")
+    output = _at(WEDNESDAY + timedelta(days=7), "--extend")
+    assert "déjà à jour" in output
+    per_day = {}
+    for clock in Clock.objects.exclude(status=Clock.Status.SUPERSEDED):
+        key = (clock.user_id, clock.clock_in.astimezone(LOCAL_TZ).date())
+        per_day[key] = per_day.get(key, 0) + 1
+    assert max(per_day.values()) <= 2
+
+
+def test_extend_leaves_a_day_already_clocked_alone():
+    _at(WEDNESDAY)
+    regular = _regular()
+    Clock.objects.create(
+        user=regular,
+        clock_in=datetime(2027, 1, 7, 9, 0, tzinfo=LOCAL_TZ),
+        clock_out=datetime(2027, 1, 7, 17, 0, tzinfo=LOCAL_TZ),
+        work_mode=WorkMode.OFFICE,
+    )
+    _at(WEDNESDAY + timedelta(days=7), "--extend")
+    on_that_day = [
+        clock
+        for clock in Clock.objects.all()
+        if clock.clock_in.astimezone(LOCAL_TZ).date() == date(2027, 1, 7)
+    ]
+    assert len([clock for clock in on_that_day if clock.user_id == regular.id]) == 1
+    # One account clocking live does not stop the others from being filled.
+    assert len({clock.user_id for clock in on_that_day}) > 10
+
+
+def test_extend_needs_demo_data():
+    with pytest.raises(CommandError, match="Aucune donnée de démo"):
+        call_command("seed_demo", "--extend", stdout=StringIO())
+
+
+def test_extend_and_reset_do_not_go_together():
+    seed()
+    with pytest.raises(CommandError, match="ne vont pas ensemble"):
+        call_command("seed_demo", "--extend", "--reset", stdout=StringIO())

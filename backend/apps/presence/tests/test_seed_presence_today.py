@@ -1,9 +1,14 @@
 # pyright: reportAttributeAccessIssue=false
 
+from datetime import datetime
+from unittest.mock import patch
+
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
 
+from apps.clocks.models import Clock, Kiosk
+from apps.clocks.selectors import LOCAL_TZ
 from apps.presence.selectors import presence_for
 from apps.users.models import User
 
@@ -71,3 +76,32 @@ def test_needs_an_admin_to_sign_the_absences(demo):
     User.objects.filter(role=User.Role.ADMIN).delete()
     with pytest.raises(CommandError, match="No admin account"):
         call_command("seed_presence_today")
+
+
+def _statuses_at(admin, moment):
+    with patch("django.utils.timezone.now", return_value=moment):
+        call_command("seed_presence_today")
+        return _statuses(admin)
+
+
+def test_some_people_have_already_left_in_the_afternoon(demo):
+    assert "left" in _statuses_at(demo, datetime(2027, 1, 5, 15, 0, tzinfo=LOCAL_TZ))
+
+
+def test_nobody_has_left_before_the_morning_is_over(demo):
+    assert "left" not in _statuses_at(demo, datetime(2027, 1, 5, 9, 0, tzinfo=LOCAL_TZ))
+
+
+def test_some_office_arrivals_are_scanned_at_the_demo_kiosk(demo):
+    kiosk = Kiosk.objects.create(
+        name="Accueil (démo)",
+        location="Hall",
+        totp_secret="x",
+        device_key_hash="y",
+        is_active=False,
+    )
+    _statuses_at(demo, datetime(2027, 1, 5, 15, 0, tzinfo=LOCAL_TZ))
+    scanned = Clock.objects.filter(source=Clock.Source.QR)
+    assert scanned.exists()
+    assert set(scanned.values_list("kiosk", flat=True)) == {kiosk.pk}
+    assert set(scanned.values_list("work_mode", flat=True)) == {"office"}
