@@ -39,21 +39,35 @@ def _pending(until):
     )
 
 
-def open_anomalies(until):
-    """Waiting corrections per manager, and forgotten departures nobody declared."""
-    corrections = list(_pending(until))
+def _undeclared(until):
+    """Forgotten departures up to `until` with no request waiting for an answer."""
     waiting = CorrectionRequest.objects.filter(
         status=CorrectionRequest.Status.PENDING, original_clock__isnull=False
     )
-    forgotten = (
-        incomplete_clocks(until)
-        .exclude(pk__in=waiting.values("original_clock"))
-        .values_list("user_id", "clock_in")
+    return incomplete_clocks(until).exclude(pk__in=waiting.values("original_clock"))
+
+
+def _oldest_declarable():
+    """Same limit as a correction request: before it, the API refuses."""
+    return timezone.now() - timedelta(days=services.MAX_BACKDATE_DAYS)
+
+
+def undeclared_departures(users, until):
+    """The forgotten departures these people can still declare, oldest first."""
+    return (
+        _undeclared(until)
+        .filter(user__in=users, clock_in__gte=_oldest_declarable())
+        .select_related("user")
+        .order_by("clock_in")
     )
-    # Same limit as a correction request: before it, the API refuses.
-    oldest = timezone.now() - timedelta(days=services.MAX_BACKDATE_DAYS)
+
+
+def open_anomalies(until):
+    """Waiting corrections per manager, and forgotten departures nobody declared."""
+    corrections = list(_pending(until))
+    oldest = _oldest_declarable()
     undeclared, expired = [], 0
-    for user_id, clock_in in forgotten:
+    for user_id, clock_in in _undeclared(until).values_list("user_id", "clock_in"):
         if clock_in < oldest:
             expired += 1
         else:
