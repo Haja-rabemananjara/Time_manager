@@ -128,6 +128,29 @@ describe("CompanySettingsPage", () => {
     expect(patches()).toEqual([]);
   });
 
+  it("keeps a forgotten clock beyond the daily maximum", async () => {
+    serve();
+    renderPage();
+    await setField("Maximum par jour", "12");
+    await setField("Pointage oublié après", "12");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(
+      await screen.findByText("Plus que le maximum par jour."),
+    ).toBeInTheDocument();
+    expect(patches()).toEqual([]);
+  });
+
+  it("keeps personal data five years at most", async () => {
+    serve();
+    renderPage();
+    await setField("Conservation après départ", "6");
+    await userEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText("Entre 1 et 5 ans.")).toBeInTheDocument();
+    expect(patches()).toEqual([]);
+  });
+
   it("shows the server's message when it refuses", async () => {
     serve({ patchError: "Durée maximale par jour : entre 1 et 12 h." });
     renderPage();
