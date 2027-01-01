@@ -58,9 +58,17 @@ describe("badgeMarks", () => {
 
   it("uses a different drawing for each status, not only another colour", () => {
     const marks = (
-      ["office", "remote", "leave", "unavailable", "absent"] as const
+      [
+        "office",
+        "remote",
+        "leave",
+        "unavailable",
+        "left",
+        "off",
+        "absent",
+      ] as const
     ).map((status) => badgeMarks({ status, roles: [], pending: false })[0]);
-    expect(new Set(marks).size).toBe(5);
+    expect(new Set(marks).size).toBe(7);
   });
 
   it("marks an unknown status as unknown", () => {

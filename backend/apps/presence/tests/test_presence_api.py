@@ -1,6 +1,7 @@
 # pyright: reportAttributeAccessIssue=false
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from django.urls import reverse
@@ -10,6 +11,8 @@ from rest_framework.test import APITestCase
 
 from apps.absences.models import Absence
 from apps.clocks.models import Clock
+from apps.presence.selectors import presence_for
+from apps.schedules.models import Schedule
 from apps.teams.models import Team, TeamMembership
 from apps.users.tests.factories import AdminFactory, ManagerFactory, UserFactory
 
@@ -48,6 +51,11 @@ def _absence(user, kind, start=None, end=None):
 class PresenceTodayTests(APITestCase):
     def setUp(self):
         self.url = reverse("presence-today")
+
+        # The tests read today: they must pass on a weekend too.
+        workday = patch("apps.presence.selectors.is_workday", return_value=True)
+        workday.start()
+        self.addCleanup(workday.stop)
 
     def _results(self, viewer):
         self.client.force_authenticate(viewer)
@@ -100,13 +108,19 @@ class PresenceTodayTests(APITestCase):
         self.assertEqual(entry["status"], "remote")
         self.assertEqual(entry["work_mode"], "remote")
 
-    def test_closed_clock_gives_absent_with_arrival_and_departure(self):
+    def test_closed_clock_gives_left_with_arrival_and_departure(self):
         user = UserFactory()
         _closed_clock(user, 9, 17)
         entry = self._results(user)[str(user.pk)]
-        self.assertEqual(entry["status"], "absent")
+        self.assertEqual(entry["status"], "left")
         self.assertIsNotNone(entry["arrival"])
         self.assertIsNotNone(entry["departure"])
+
+    def test_back_from_a_break_is_at_the_office_again(self):
+        user = UserFactory()
+        _closed_clock(user, 0, 1)
+        _open_clock(user)
+        self.assertEqual(self._results(user)[str(user.pk)]["status"], "office")
 
     def test_open_clock_from_yesterday_is_not_presence(self):
         user = UserFactory()
@@ -180,3 +194,43 @@ class PresenceTodayTests(APITestCase):
         )
         entry = self._results(member)[str(member.pk)]
         self.assertEqual(entry["teams"], [])
+
+
+class DayOffTests(APITestCase):
+    HOLIDAY = date(2027, 1, 1)
+    SATURDAY = date(2027, 1, 9)
+    MONDAY = date(2027, 1, 11)
+
+    def _status(self, user, day):
+        return presence_for(user, day)[0]["status"]
+
+    def _slot(self, user, day, kind=Schedule.Type.WORK):
+        Schedule.objects.create(
+            user=user,
+            created_by=user,
+            date=day,
+            planned_start="09:00",
+            planned_end="17:00",
+            type=kind,
+        )
+
+    def test_nobody_is_absent_on_a_weekend_or_a_public_holiday(self):
+        user = UserFactory()
+        self.assertEqual(self._status(user, self.HOLIDAY), "off")
+        self.assertEqual(self._status(user, self.SATURDAY), "off")
+        self.assertEqual(self._status(user, self.MONDAY), "absent")
+
+    def test_someone_planned_on_a_saturday_is_expected(self):
+        user = UserFactory()
+        self._slot(user, self.SATURDAY)
+        self.assertEqual(self._status(user, self.SATURDAY), "absent")
+
+    def test_a_slot_that_is_not_work_does_not_count(self):
+        user = UserFactory()
+        self._slot(user, self.SATURDAY, Schedule.Type.LEAVE)
+        self.assertEqual(self._status(user, self.SATURDAY), "off")
+
+    def test_an_absence_comes_before_the_day_off(self):
+        user = UserFactory()
+        _absence(user, Absence.Type.SICK, start=self.HOLIDAY, end=self.HOLIDAY)
+        self.assertEqual(self._status(user, self.HOLIDAY), "unavailable")

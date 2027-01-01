@@ -54,6 +54,8 @@ describe("statusGroupOf", () => {
     expect(statusGroupOf("leave")).toBe("absent");
     expect(statusGroupOf("unavailable")).toBe("absent");
     expect(statusGroupOf("absent")).toBe("absent");
+    expect(statusGroupOf("left")).toBe("absent");
+    expect(statusGroupOf("off")).toBe("absent");
   });
 
   it("puts an unknown status in no group rather than guessing", () => {

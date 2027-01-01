@@ -30,8 +30,9 @@ export const STATUS_FILTER_META: Record<StatusFilter, FilterMeta> = {
     icon: Laptop,
   },
   absent: {
-    label: "Absents",
-    description: "Personnes en congé, indisponibles ou absentes aujourd'hui.",
+    label: "Pas au travail",
+    description:
+      "Personnes en congé, en repos, parties, indisponibles ou absentes.",
     icon: UserX,
   },
   pending: {

@@ -102,6 +102,8 @@ export const STATUS_COLORS = {
   remote: 0x3b82f6, // blue-500
   leave: 0x8b5cf6, // violet-500
   unavailable: 0xf97316, // orange-500
+  left: 0x14b8a6, // teal-500
+  off: 0x6366f1, // indigo-500
   absent: 0x94a3b8, // slate-400
 } as const;
 
@@ -117,6 +119,8 @@ export const STATUS_BADGE_COLORS = {
   remote: 0x1d4ed8, // blue-700
   leave: 0x6d28d9, // violet-700
   unavailable: 0xc2410c, // orange-700
+  left: 0x0f766e, // teal-700
+  off: 0x4338ca, // indigo-700
   absent: 0x475569, // slate-600
   unknown: 0x475569,
 } as const;

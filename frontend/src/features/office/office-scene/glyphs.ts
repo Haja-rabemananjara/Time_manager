@@ -8,6 +8,8 @@ export type MarkName =
   | "remote"
   | "leave"
   | "unavailable"
+  | "left"
+  | "off"
   | "absent"
   | "unknown"
   | "pending"
@@ -42,6 +44,14 @@ export const GLYPHS: Record<MarkName, string[]> = {
     "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0z",
     "M4.93 4.93 19.07 19.07",
   ],
+  // log-out
+  left: [
+    "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4",
+    "M16 17l5-5-5-5",
+    "M21 12H9",
+  ],
+  // moon
+  off: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"],
   // user-x
   absent: [
     "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
