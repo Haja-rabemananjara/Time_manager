@@ -232,10 +232,11 @@ export function UserFormDialog({
                 id="user-password-hint"
                 className="text-xs text-muted-foreground"
               >
-                Générez-le ou saisissez-le (12 caractères minimum), puis
-                transmettez-le à la personne : elle pourra le changer depuis «
-                Mon profil ». Sans mot de passe, elle ne pourra se connecter
-                qu'avec son compte Microsoft.
+                Laissez vide : la personne reçoit par e-mail un lien pour créer
+                son mot de passe, ou se connecte avec son compte Microsoft. Si
+                vous en choisissez un (12 caractères minimum),
+                transmettez-le-lui : elle pourra le changer depuis « Mon profil
+                ».
               </p>
             </div>
           )}
