@@ -1,10 +1,9 @@
-from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.presence.selectors import presence_for
+from apps.presence.selectors import local_today, presence_for
 
 
 class PresenceTodayView(APIView):
@@ -25,5 +24,5 @@ class PresenceTodayView(APIView):
         responses={200: None, 401: None},
     )
     def get(self, request):
-        day = timezone.localdate()
+        day = local_today()
         return Response({"date": day.isoformat(), "results": presence_for(request.user, day)})

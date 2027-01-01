@@ -17,12 +17,11 @@ Meetings and business trips have no source in the backend yet, so they are
 not produced here. Nothing is simulated.
 """
 
-from datetime import datetime, time, timedelta
-
 from django.utils import timezone
 
 from apps.absences.models import Absence
 from apps.clocks.models import Clock
+from apps.clocks.selectors import LOCAL_TZ, period_bounds
 from apps.schedules.models import Schedule
 from apps.schedules.selectors import visible_users
 from apps.teams.models import TeamMembership
@@ -39,10 +38,9 @@ class PresenceStatus:
     ABSENT = "absent"
 
 
-def _day_bounds(day):
-    """Start and end of a local day, as aware datetimes."""
-    start = timezone.make_aware(datetime.combine(day, time.min))
-    return start, start + timedelta(days=1)
+def local_today():
+    """Today on the clock of Paris, whatever the server's zone (UTC)."""
+    return timezone.now().astimezone(LOCAL_TZ).date()
 
 
 def _absence_status(absences):
@@ -93,8 +91,8 @@ def _teams_by_user(user_ids):
 
 def presence_for(actor, day=None):
     """Presence entries for every active account the actor may see."""
-    day = day or timezone.localdate()
-    start, end = _day_bounds(day)
+    day = day or local_today()
+    start, end = period_bounds(day, day)
 
     people = list(
         visible_users(actor).filter(is_active=True).order_by("last_name", "first_name", "pk")

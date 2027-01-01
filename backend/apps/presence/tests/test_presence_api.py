@@ -11,7 +11,7 @@ from rest_framework.test import APITestCase
 
 from apps.absences.models import Absence
 from apps.clocks.models import Clock
-from apps.presence.selectors import presence_for
+from apps.presence.selectors import local_today, presence_for
 from apps.schedules.models import Schedule
 from apps.teams.models import Team, TeamMembership
 from apps.users.tests.factories import AdminFactory, ManagerFactory, UserFactory
@@ -20,7 +20,7 @@ PARIS = ZoneInfo("Europe/Paris")
 
 
 def _today():
-    return timezone.localdate()
+    return local_today()
 
 
 def _open_clock(user, work_mode="office"):
@@ -194,6 +194,36 @@ class PresenceTodayTests(APITestCase):
         )
         entry = self._results(member)[str(member.pk)]
         self.assertEqual(entry["teams"], [])
+
+
+class ParisDayTests(APITestCase):
+    """The day starts at midnight in Paris, not at midnight UTC (01:00 in winter)."""
+
+    def setUp(self):
+        workday = patch("apps.presence.selectors.is_workday", return_value=True)
+        workday.start()
+        self.addCleanup(workday.stop)
+
+    def _entry(self, user, now):
+        self.client.force_authenticate(user)
+        with patch("django.utils.timezone.now", return_value=now):
+            response = self.client.get(reverse("presence-today"))
+        return response.json()
+
+    def test_a_clock_in_at_half_past_midnight_counts_for_the_day(self):
+        user = UserFactory()
+        Clock.objects.create(
+            user=user,
+            clock_in=datetime(2027, 1, 5, 0, 30, tzinfo=PARIS),
+            work_mode="office",
+        )
+        body = self._entry(user, datetime(2027, 1, 5, 8, 0, tzinfo=PARIS))
+        self.assertEqual(body["results"][0]["status"], "office")
+
+    def test_the_day_is_the_paris_day_before_one_in_the_morning(self):
+        user = UserFactory()
+        body = self._entry(user, datetime(2027, 1, 5, 0, 30, tzinfo=PARIS))
+        self.assertEqual(body["date"], "2027-01-05")
 
 
 class DayOffTests(APITestCase):

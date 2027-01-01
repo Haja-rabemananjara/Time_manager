@@ -10,7 +10,7 @@ import {
 import { ROLE_LABELS } from "@/features/auth/jwt";
 import { POLE_LABELS, fullName, userInitials } from "@/features/users/types";
 
-import { STATUS_META, formatClockTime } from "./model";
+import { STATUS_META, formatClockTime, showsClockTimes } from "./model";
 import type { PresenceEntry } from "./types";
 
 type Props = {
@@ -74,7 +74,7 @@ function EmployeeDetails({
 }) {
   const meta = STATUS_META[entry.status];
   const Icon = meta.icon;
-  const showTimes = entry.status === "office" || entry.status === "remote";
+  const showTimes = showsClockTimes(entry.status);
 
   return (
     <>
