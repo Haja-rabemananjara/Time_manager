@@ -70,6 +70,41 @@ describe("UsersPage", () => {
     );
   });
 
+  it("lets an admin export the data of a person", async () => {
+    mockedFetch.mockImplementation(async (path) =>
+      String(path).includes("personal-data")
+        ? json({}, 500)
+        : json(page([marie])),
+    );
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Actions pour Marie Dupont" }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Exporter les données" }),
+    );
+    await waitFor(() =>
+      expect(mockedFetch).toHaveBeenCalledWith(
+        `/v1/users/${marie.id}/personal-data/`,
+      ),
+    );
+  });
+
+  it("does not offer the export to a manager", async () => {
+    sessionStorage.setItem("tm.access", fakeToken("manager"));
+    mockedFetch.mockResolvedValue(json(page([marie])));
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Actions pour Marie Dupont" }),
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: "Modifier" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: "Exporter les données" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows an error with a retry button", async () => {
     mockedFetch.mockResolvedValueOnce(json({}, 500));
     renderPage();
