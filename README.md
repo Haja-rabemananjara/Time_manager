@@ -187,7 +187,7 @@ address on its own, so there is nothing else to restart.
 ### Production
 
 ```bash
-cp .env.prod.example .env.prod 
+cp .env.prod.example .env.prod
 docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
 ```
 
@@ -292,6 +292,10 @@ ssh -t -i $KEY ubuntu@$VM "cd app && read -rsp 'Demo password: ' DEMO_PASSWORD &
 
 `--reset` only removes the `@demoprimebank.test` accounts. Real accounts stay,
 but the demo teams are created again: give them back to their managers.
+
+The history stops the day before the seed. To add the days that passed since,
+without touching accounts, teams or the audit log, run the same command with
+`seed_demo --extend` in place of `seed_demo --reset --weeks 12`.
 
 **Logs and state**
 
@@ -655,6 +659,9 @@ value of `DEMO_PASSWORD` in your `.env`, also printed at the end of the command.
 Every employee gets a realistic profile (regular, late, remote, part time,
 long absence…), so the KPIs and manager alerts have something to show.
 The command prints the eighteen demo accounts and what each one demonstrates.
+The data also holds kiosk scans (two inactive demo kiosks) and leave requests
+at every stage. The history stops yesterday: `seed_demo --extend` adds the days
+that passed since the last seed, and nothing else.
 Development only: it refuses to run with `DEBUG=False`.
 
 ---
