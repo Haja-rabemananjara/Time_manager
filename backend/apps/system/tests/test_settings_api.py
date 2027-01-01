@@ -79,3 +79,28 @@ class TestChange:
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "ne peut pas dépasser" in response.data["error"]["message"]
         assert legal_limits().weekly_max == 48
+
+    @pytest.mark.parametrize(
+        ("field", "value", "message"),
+        [
+            ("anonymize_after_years", 6, "Conservation avant anonymisation : entre 1 et 5 ans."),
+            ("incomplete_after_hours", 11, "Pointage oublié après : entre 12 et 24 h."),
+            ("incomplete_after_hours", 25, "Pointage oublié après : entre 12 et 24 h."),
+        ],
+    )
+    def test_the_ranges_of_the_database_are_checked_first(self, field, value, message):
+        response = patch({field: value})
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.data["error"]["message"] == message
+
+    def test_a_forgotten_clock_comes_after_the_daily_maximum(self):
+        response = patch({"daily_max_hours": 12, "incomplete_after_hours": 12})
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "durée maximale par jour" in response.data["error"]["message"]
+        assert legal_limits().daily_max == 10
+
+    def test_the_saved_daily_maximum_is_checked_too(self):
+        assert patch({"daily_max_hours": 12}).status_code == status.HTTP_200_OK
+        response = patch({"incomplete_after_hours": 12})
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert SystemSettings.load().incomplete_after_hours == 14
