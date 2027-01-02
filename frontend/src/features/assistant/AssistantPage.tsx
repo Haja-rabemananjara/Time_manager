@@ -17,6 +17,7 @@ import { getCurrentUser } from "@/features/auth/token-storage";
 import { useReportTeams } from "@/features/reports/hooks/use-report-teams";
 import { formatDay } from "@/features/reports/period";
 import { cn } from "@/lib/utils";
+import { teamLabel } from "@/lib/team-label";
 
 import {
   askAssistant,
@@ -246,7 +247,7 @@ export function AssistantPage() {
             <SelectContent>
               {teams.map(({ id, name }) => (
                 <SelectItem key={id} value={id}>
-                  Équipe {name}
+                  {teamLabel(name)}
                 </SelectItem>
               ))}
             </SelectContent>
