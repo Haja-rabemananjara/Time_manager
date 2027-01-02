@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { teamLabel } from "@/lib/team-label";
 
 import { TeamError } from "../api";
 import {
@@ -78,7 +79,7 @@ export function TeamPanel({ team, isAdmin, onDeleted }: Props) {
 
   return (
     <aside
-      aria-label={`Équipe ${team.name}`}
+      aria-label={teamLabel(team.name)}
       className="min-w-0 rounded-xl border border-border bg-card p-5 shadow-soft sm:p-6 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
     >
       <div className="flex items-start gap-3">

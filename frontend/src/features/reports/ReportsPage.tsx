@@ -51,6 +51,7 @@ import { SitePresenceHeatmap } from "./components/SitePresenceHeatmap";
 import { TeamCompletionChart } from "./components/TeamCompletionChart";
 import { TeamComparisonPanel } from "./components/TeamComparisonPanel";
 import { POLE_LABELS } from "@/features/users/types";
+import { teamLabel } from "@/lib/team-label";
 import { ReportPanel } from "./components/ReportPanel";
 import { ScrollBox } from "./components/ScrollBox";
 import { TeamTrendsPanel } from "./components/TeamTrendsPanel";
@@ -337,7 +338,7 @@ export function ReportsPage() {
                 <SelectItem value={SELF}>Mes indicateurs</SelectItem>
                 {teams.map((team) => (
                   <SelectItem key={team.id} value={`team:${team.id}`}>
-                    Équipe {team.name}
+                    {teamLabel(team.name)}
                   </SelectItem>
                 ))}
               </SelectContent>
