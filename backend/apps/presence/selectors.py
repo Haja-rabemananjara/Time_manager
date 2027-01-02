@@ -10,7 +10,8 @@ stores, in this order of precedence:
    cannot leak it.
 3. Any other absence covering today gives ``leave``.
 4. Someone who clocked out is ``left``. They may come back after a break.
-5. On a weekend or a public holiday, someone with no work planned is ``off``.
+5. On a public holiday, everyone else is ``off``. On a weekend, only someone
+   with no work planned is.
 6. Otherwise the person is ``absent``.
 
 Meetings and business trips have no source in the backend yet, so they are
@@ -25,7 +26,7 @@ from apps.clocks.selectors import LOCAL_TZ, period_bounds
 from apps.schedules.models import Schedule
 from apps.schedules.selectors import visible_users
 from apps.teams.models import TeamMembership
-from core.holidays import is_workday
+from core.holidays import holiday_name, is_workday
 
 
 class PresenceStatus:
@@ -51,9 +52,16 @@ def _absence_status(absences):
 
 
 def _off_today(user_ids, day):
-    """People nobody expects: a weekend or a public holiday, with no work planned."""
+    """People nobody expects: everyone on a public holiday, and those with no
+    work planned on a weekend.
+
+    A slot planned on a public holiday does not count, as in the KPIs: nobody
+    owes hours on that day.
+    """
     if is_workday(day):
         return set()
+    if holiday_name(day):
+        return set(user_ids)
     planned = Schedule.objects.filter(
         user_id__in=user_ids,
         date=day,

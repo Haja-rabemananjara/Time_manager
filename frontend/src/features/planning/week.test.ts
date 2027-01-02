@@ -25,6 +25,11 @@ describe("canBeRemote", () => {
   ])("%s, seen on Tuesday 20 October: %s", (day, expected) => {
     expect(canBeRemote(day, "2026-10-20")).toBe(expected);
   });
+
+  it("refuses a public holiday, as the server does", () => {
+    expect(canBeRemote("2027-05-06", "2027-05-03")).toBe(false); // Ascension
+    expect(canBeRemote("2027-05-07", "2027-05-03")).toBe(true);
+  });
 });
 
 function slot(partial: Partial<Schedule>): Schedule {
@@ -75,6 +80,15 @@ describe("week helpers", () => {
         slot({ id: "s3", planned_start: "18:00:00", planned_end: "19:00:00" }),
       ]),
     ).toBe(540);
+  });
+
+  it("does not count a work slot on a public holiday", () => {
+    expect(
+      plannedMinutes([
+        slot({ date: "2026-12-31" }),
+        slot({ id: "s2", date: "2027-01-01" }),
+      ]),
+    ).toBe(480);
   });
 
   it("picks the slots of a day and a person, in time order", () => {

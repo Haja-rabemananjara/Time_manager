@@ -148,6 +148,36 @@ describe("HomePage", () => {
     expect(screen.queryByRole("figure", { name: /^Ma journée/ })).toBeNull();
   });
 
+  it("says above the clock that a departure is missing", async () => {
+    serve();
+    const answer = mockedFetch.getMockImplementation()!;
+    mockedFetch.mockImplementation(async (path, init) => {
+      const url = String(path);
+      if (url.includes("/corrections/"))
+        return json({ next: null, results: [] });
+      if (!url.includes("/clocks/me/review")) return answer(path, init);
+      return json({
+        next: null,
+        results: [
+          {
+            id: "c9",
+            clock_in: "2026-10-19T06:00:00Z",
+            clock_out: null,
+            work_mode: "office",
+            status: "incomplete",
+          },
+        ],
+      });
+    });
+    renderPage();
+    expect(
+      await screen.findByText(/pointage du lundi 19 octobre/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Déclarer mon départ" }),
+    ).toBeEnabled();
+  });
+
   it("greets the user by first name", async () => {
     serve();
     renderPage();

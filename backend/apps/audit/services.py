@@ -11,7 +11,7 @@ from apps.audit.models import AuditLog
 # Keys allowed in 'details', per entity_type. Values are identifiers, dates,
 # enum labels or field *names*: never the content of a personal field.
 ALLOWED_DETAILS = {
-    "User": {"role", "from", "to", "is_active", "fields"},
+    "User": {"role", "from", "to", "is_active", "fields", "format"},
     "WorkContract": {"user", "weekly_hours", "start_date"},
     "Team": {"manager", "from", "to", "user", "change", "fields"},
     "Absence": {"user", "change", "start_date", "end_date"},
@@ -33,6 +33,7 @@ ALLOWED_DETAILS = {
     "Clock": {"user"},
     "Mfa": {"change"},
     "Kiosk": {"change"},
+    "SystemSettings": {"fields"},
 }
 
 # Never allowed, whatever the allow-list says (matched inside the key name).

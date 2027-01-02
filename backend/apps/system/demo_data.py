@@ -1,17 +1,21 @@
 """Dataset for demonstration and load testing.
 
 Creates dummy accounts (all within the DEMO_DOMAIN), along with their teams,
-contracts, preferences, standard weekly schedules, time slots, absences and
-time logs. The data is deterministic: two separate executions produce the same
-result. Accounts are created directly in the database, bypassing create_user,
-which avoids generating 600 invitation emails or 600 audit log entries.
+contracts, preferences, standard weekly schedules, time slots, absences, leave
+requests and time logs, some of them scanned at a kiosk. The data is
+deterministic: two separate executions produce the same result. The history
+ends yesterday, on the clock of Paris; `extend` adds the days that passed since.
+Accounts are created directly in the database, bypassing create_user, which
+avoids generating 600 invitation emails or 600 audit log entries.
 """
 
 import random
+import secrets
 from collections import defaultdict
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
+import pyotp
 from decouple import config
 from django.contrib.auth.hashers import make_password
 from django.db import transaction
@@ -21,13 +25,14 @@ from django.utils import timezone
 from apps.absences.models import Absence, LeaveRequest
 from apps.audit.models import AuditLog
 from apps.audit.services import record_many
-from apps.clocks.models import Clock
+from apps.clocks.models import Clock, Kiosk
 from apps.clocks.selectors import LOCAL_TZ
 from apps.corrections.models import CorrectionRequest
 from apps.schedules.models import Schedule, ScheduleTemplate, WorkMode
 from apps.system.models import SystemSettings
 from apps.teams.models import Team, TeamMembership
 from apps.users.models import User, UserPreferences, WorkContract
+from core.crypto import encrypt
 from core.holidays import holiday_name
 
 DEMO_DOMAIN = "demoprimebank.test"
@@ -175,9 +180,56 @@ LAST_NAMES = [
 POLES = list(User.Pole.values)
 SLOTS = [(time(9, 0), time(12, 30)), (time(13, 30), time(17, 0))]
 
+# Kiosks of the demo, kept inactive: they carry the history of the scans, but
+# no screen can show their code and no code of theirs is ever accepted.
+DEMO_KIOSKS = [
+    ("Accueil (démo)", "Hall, rez-de-chaussée", 70),
+    ("Plateau (démo)", "2e étage", 30),
+]
+# How a person uses the kiosk on office days: never, at arrival, or both ways.
+KIOSK_HABITS = [("none", 40), ("arrival", 30), ("both", 30)]
+# One pole mostly clocks from the app, so the team comparison has a contrast.
+LOW_KIOSK_POLE = User.Pole.FINANCE
+LOW_KIOSK_HABITS = [("none", 85), ("arrival", 10), ("both", 5)]
+KIOSK_DAY_SHARE = 0.85
+
+# Leave requests: every ordinary short leave was asked for and approved; a few
+# people wait for an answer on a coming leave, a few more were turned down.
+LEAVE_PENDING_SHARE = 0.12
+LEAVE_REJECTED_SHARE = 0.05
+LEAVE_PENDING_INDEX = 1
+LEAVE_REJECTED_INDEX = 10
+LEAVE_REQUEST_TYPES = [
+    Absence.Type.PAID_LEAVE,
+    Absence.Type.RTT,
+    Absence.Type.PAID_LEAVE,
+    Absence.Type.UNPAID,
+]
+LEAVE_REJECTION_COMMENT = (
+    "Période déjà très demandée dans l'équipe, merci de proposer d'autres dates."
+)
+# Profiles whose planning is already taken by a long leave.
+NO_LEAVE_REQUEST = frozenset({"long_absence", "back_from_leave", "no_schedule"})
+
+# Written by seed_presence_today on the clocks of the day.
+PRESENCE_MARKER = "seed_presence_today"
+# A day counts as seeded when at least this share of the demo accounts clocked
+# that day: a few accounts used live on the site do not make a seeded day.
+SEEDED_DAY_SHARE = 0.2
+SEEDED_LOOKBACK_DAYS = 70
+
 
 class DemoDataExists(Exception):
     pass
+
+
+class NoDemoData(Exception):
+    pass
+
+
+def local_today():
+    """Today on the clock of Paris: the server runs in UTC."""
+    return timezone.now().astimezone(LOCAL_TZ).date()
 
 
 def demo_users():
@@ -211,6 +263,12 @@ def reset():
     TeamMembership.objects.filter(Q(user__in=users) | Q(team__manager__in=users)).delete()
     Team.objects.filter(Q(manager__in=users) | Q(name__startswith=f"{TEAM_PREFIX} ")).delete()
     count, _ = users.delete()
+    Kiosk.objects.filter(
+        name__in=[name for name, _, _ in DEMO_KIOSKS],
+        is_active=False,
+        clocks__isnull=True,
+        clock_outs__isnull=True,
+    ).delete()
     return count
 
 
@@ -518,9 +576,9 @@ def _planned_people(employees, managers):
     return people
 
 
-def _plan_and_clock(people, admin, history_start, history_end, plan_end):
+def _plan_and_clock(people, admin, history_start, history_end, plan_end, kiosks):
     """Typical week, time slots, absences, and clock-ins/clock-outs, with realistic variations."""
-    today = timezone.localdate()
+    today = local_today()
     templates, schedules, absences, clocks = [], [], [], []
     for user, profile, key in people:
         remote_days = _remote_days_for(key, profile)
@@ -572,7 +630,7 @@ def _plan_and_clock(people, admin, history_start, history_end, plan_end):
                 )
             if day > history_end or day in on_leave or day in unexcused:
                 continue
-            clocks += _day_of_clocks(user, day, mode, profile)
+            clocks += _day_of_clocks(user, day, mode, profile, kiosks)
     ScheduleTemplate.objects.bulk_create(templates, batch_size=BATCH)
     Schedule.objects.bulk_create(schedules, batch_size=BATCH)
     Absence.objects.bulk_create(absences, batch_size=BATCH)
@@ -595,7 +653,53 @@ def _evening_offset(rng, profile, day):
     return rng.randint(-10, 25)
 
 
-def _day_of_clocks(user, day, mode, profile):
+def _demo_kiosks():
+    """The demo kiosks, created on first use, never active."""
+    kiosks = []
+    for name, location, _ in DEMO_KIOSKS:
+        kiosk = Kiosk.objects.filter(name=name, is_active=False).first()
+        if kiosk is None:
+            kiosk = Kiosk.objects.create(
+                name=name,
+                location=location,
+                totp_secret=encrypt(pyotp.random_base32()),
+                # Hash of a key nobody keeps: no screen can ever sign in as it.
+                device_key_hash=secrets.token_hex(32),
+                is_active=False,
+            )
+        kiosks.append(kiosk)
+    return kiosks
+
+
+def _kiosk_habit(user):
+    """Same person, same habit and same favourite kiosk, run after run."""
+    rng = random.Random(f"kiosk-habit:{user.email}")
+    habits = LOW_KIOSK_HABITS if user.pole == LOW_KIOSK_POLE else KIOSK_HABITS
+    habit = _pick(rng, habits)
+    favourite = _pick(rng, [(index, weight) for index, (_, _, weight) in enumerate(DEMO_KIOSKS)])
+    return habit, favourite
+
+
+def _scan_at_kiosk(clocks, user, day, mode, kiosks):
+    """Marks the arrival, and for some the departure, as scanned at a kiosk.
+
+    Only on office days: a kiosk stands in the office. Its own random draw,
+    so the times of the clocks stay those of the runs before kiosks existed.
+    """
+    if not kiosks or mode != WorkMode.OFFICE or not clocks:
+        return
+    habit, favourite = _kiosk_habit(user)
+    rng = random.Random(f"kiosk:{user.email}:{day.isoformat()}")
+    if habit == "none" or rng.random() > KIOSK_DAY_SHARE:
+        return
+    kiosk = kiosks[favourite]
+    first, last = clocks[0], clocks[-1]
+    first.source, first.kiosk = Clock.Source.QR, kiosk
+    if habit == "both" and last.clock_out is not None:
+        last.clock_out_source, last.clock_out_kiosk = Clock.Source.QR, kiosk
+
+
+def _day_of_clocks(user, day, mode, profile, kiosks=None):
     rng = random.Random(f"{user.email}:{day.isoformat()}")
     if profile == "late":
         late = rng.randint(12, 35) if rng.random() < 0.55 else rng.randint(-3, 6)
@@ -624,9 +728,9 @@ def _day_of_clocks(user, day, mode, profile):
         afternoon.clock_out = None
         afternoon.status = Clock.Status.INCOMPLETE
         afternoon.needs_review = True
-    if len(_slots_for(profile, day)) == 1:
-        return [morning]
-    return [morning, afternoon]
+    clocks = [morning] if len(_slots_for(profile, day)) == 1 else [morning, afternoon]
+    _scan_at_kiosk(clocks, user, day, mode, kiosks)
+    return clocks
 
 
 def _audit_moment(key, day):
@@ -937,11 +1041,181 @@ def _audit_rows(*, admins, managers, employees, teams, absences, schedules, hist
     )
 
 
+def _asked_at(day, rng, now):
+    """A request sent during office hours on that day, never in the future."""
+    return min(_at(day, time(9, 0), rng.randint(0, 480)), now)
+
+
+def _next_weekdays(start, count):
+    """`count` weekdays from `start`, skipping weekends and public holidays."""
+    days, day = [], start
+    while len(days) < count:
+        if day.weekday() < 5 and holiday_name(day) is None:
+            days.append(day)
+        day += timedelta(days=1)
+    return days
+
+
+def _coming_leave(rng, today):
+    """A few weekdays, two to six weeks ahead."""
+    days = _next_weekdays(today + timedelta(days=rng.randint(14, 42)), rng.choice([1, 2, 3, 5]))
+    return days[0], days[-1]
+
+
+def _leave_requests(people, reviewer_of, absences, today, now):
+    """Leave requests at every stage, decided by the person's manager.
+
+    Each ordinary short leave of an employee was requested and approved: the
+    request points at the absence it became. Sick leave is declared, never
+    requested, and stays without a request.
+    """
+    employees = {user.id: (profile, key) for user, profile, key in people if key < MANAGER_KEY_BASE}
+    requestable = {value for value, _ in LeaveRequest.REQUESTABLE_TYPES}
+    requests = []
+    for absence in absences:
+        if absence.user_id not in employees or absence.type not in requestable:
+            continue
+        if employees[absence.user_id][0] in NO_LEAVE_REQUEST:
+            continue
+        rng = random.Random(f"leave-approved:{absence.id}")
+        asked = _asked_at(absence.start_date - timedelta(days=rng.randint(10, 35)), rng, now)
+        requests.append(
+            LeaveRequest(
+                requester=absence.user,
+                reviewer=reviewer_of[absence.user_id],
+                absence=absence,
+                type=absence.type,
+                start_date=absence.start_date,
+                end_date=absence.end_date,
+                status=LeaveRequest.Status.APPROVED,
+                created_at=asked,
+                decided_at=min(asked + timedelta(hours=rng.randint(2, 48)), now),
+            )
+        )
+    for user, profile, key in people:
+        if key >= MANAGER_KEY_BASE or profile in NO_LEAVE_REQUEST:
+            continue
+        rng = random.Random(f"leave-request:{key}")
+        kind = LEAVE_REQUEST_TYPES[rng.randrange(len(LEAVE_REQUEST_TYPES))]
+        start, end = _coming_leave(rng, today)
+        asked = _asked_at(today - timedelta(days=rng.randint(1, 6)), rng, now)
+        if key == LEAVE_PENDING_INDEX or rng.random() < LEAVE_PENDING_SHARE:
+            requests.append(
+                LeaveRequest(
+                    requester=user,
+                    type=kind,
+                    start_date=start,
+                    end_date=end,
+                    created_at=asked,
+                )
+            )
+        elif key == LEAVE_REJECTED_INDEX or rng.random() < LEAVE_REJECTED_SHARE:
+            requests.append(
+                LeaveRequest(
+                    requester=user,
+                    reviewer=reviewer_of[user.id],
+                    type=kind,
+                    start_date=start,
+                    end_date=end,
+                    status=LeaveRequest.Status.REJECTED,
+                    created_at=asked,
+                    decided_at=min(asked + timedelta(hours=rng.randint(2, 30)), now),
+                    decision_comment=LEAVE_REJECTION_COMMENT,
+                )
+            )
+    asked = {request.id: request.created_at for request in requests}
+    LeaveRequest.objects.bulk_create(requests, batch_size=BATCH)
+    # created_at is set on insert: put back the day each request was sent.
+    for request in requests:
+        request.created_at = asked[request.id]
+    LeaveRequest.objects.bulk_update(requests, ["created_at"], batch_size=BATCH)
+    return requests
+
+
+def _last_seeded_day(users, today):
+    """The latest day most demo accounts clocked, or None without any demo history."""
+    since = _at(today - timedelta(days=SEEDED_LOOKBACK_DAYS), time.min)
+    people = defaultdict(set)
+    for user_id, clock_in in (
+        Clock.objects.filter(user__in=users, clock_in__gte=since)
+        .exclude(justification=PRESENCE_MARKER)
+        .values_list("user_id", "clock_in")
+    ):
+        people[clock_in.astimezone(LOCAL_TZ).date()].add(user_id)
+    threshold = max(1, SEEDED_DAY_SHARE * users.count())
+    seeded = [day for day, who in people.items() if len(who) >= threshold]
+    return max(seeded, default=None)
+
+
+def _demo_people_again():
+    """The planned demo accounts with their profile and draw key, read back from their address."""
+    people = []
+    for user in demo_users().exclude(role=User.Role.ADMIN):
+        number = int(user.email.split("@")[0].rsplit(".", 1)[-1])
+        if user.role == User.Role.MANAGER:
+            people.append((user, _manager_profile(number), MANAGER_KEY_BASE + number))
+        else:
+            people.append((user, _profile_for(number), number))
+    return people
+
+
+@transaction.atomic
+def extend():
+    """Adds the clocks of the days that passed since the last demo clock, up to yesterday.
+
+    The last seeded day is the latest one most demo accounts clocked, so a few
+    accounts used live on the site do not hide the days still to fill.
+    Nothing else moves: accounts, teams, plannings, requests and the audit log
+    stay as the last seed left them. A day is clocked when its planning says
+    work or training and no absence covers it, so the planning stays the
+    source of truth. Days already clocked, by seed_presence_today or by hand
+    on the site, are left alone.
+    """
+    users = demo_users()
+    today = local_today()
+    last = _last_seeded_day(users, today)
+    if last is None:
+        raise NoDemoData
+    start = last + timedelta(days=1)
+    end = today - timedelta(days=1)
+    if start > end:
+        return {"days": 0, "clocks": 0}
+
+    planned = defaultdict(dict)
+    for schedule in Schedule.objects.filter(
+        user__in=users,
+        date__range=(start, end),
+        type__in=[Schedule.Type.WORK, Schedule.Type.TRAINING],
+    ):
+        planned[schedule.user_id][schedule.date] = schedule.work_mode
+    away = defaultdict(set)
+    for absence in Absence.objects.filter(user__in=users, start_date__lte=end, end_date__gte=start):
+        day = max(absence.start_date, start)
+        while day <= min(absence.end_date, end):
+            away[absence.user_id].add(day)
+            day += timedelta(days=1)
+    clocked = defaultdict(set)
+    for user_id, clock_in in Clock.objects.filter(
+        user__in=users, clock_in__gte=_at(start, time.min), clock_in__lt=_at(end, time.max)
+    ).values_list("user_id", "clock_in"):
+        clocked[user_id].add(clock_in.astimezone(LOCAL_TZ).date())
+
+    kiosks = _demo_kiosks()
+    clocks = []
+    for user, profile, _ in _demo_people_again():
+        for day, mode in sorted(planned[user.id].items()):
+            if day in away[user.id] or day in clocked[user.id]:
+                continue
+            clocks += _day_of_clocks(user, day, mode, profile, kiosks)
+    Clock.objects.bulk_create(clocks, batch_size=BATCH)
+    return {"days": (end - start).days + 1, "clocks": len(clocks)}
+
+
 @transaction.atomic
 def seed(*, size=600, weeks=4):
     if demo_users().exists():
         raise DemoDataExists
-    today = timezone.localdate()
+    today = local_today()
     this_monday = today - timedelta(days=today.weekday())
     history_start = this_monday - timedelta(weeks=weeks)
     plan_end = this_monday + timedelta(weeks=8)
@@ -955,15 +1229,19 @@ def seed(*, size=600, weeks=4):
         _make_contracts(admins, managers, employees, today), batch_size=BATCH
     )
     teams = _make_teams(managers, employees, today)
+    people = _planned_people(employees, managers)
     templates, schedules, absences, clocks = _plan_and_clock(
-        _planned_people(employees, managers),
+        people,
         admins[0],
         history_start,
         history_end=today - timedelta(days=1),
         plan_end=plan_end,
+        kiosks=_demo_kiosks(),
     )
     now = timezone.now()
-    corrections = _correct_forgotten(clocks, _reviewers(admins, managers, employees), today, now)
+    reviewer_of = _reviewers(admins, managers, employees)
+    corrections = _correct_forgotten(clocks, reviewer_of, today, now)
+    leave_requests = _leave_requests(people, reviewer_of, absences, today, now)
     after_hours = SystemSettings.load().incomplete_after_hours
     audit = record_many(
         _audit_rows(
@@ -986,6 +1264,8 @@ def seed(*, size=600, weeks=4):
         "schedules": len(schedules),
         "absences": len(absences),
         "clocks": len(clocks),
+        "kiosk_scans": sum(clock.source == Clock.Source.QR for clock in clocks),
         "corrections": len(corrections),
+        "leave_requests": len(leave_requests),
         "audit": len(audit),
     }

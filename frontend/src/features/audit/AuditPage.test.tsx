@@ -129,9 +129,20 @@ describe("AuditPage", () => {
       within(dialog).getByRole("link", { name: "Alan Turing" }),
     ).toHaveAttribute("href", `/utilisateurs?compte=${entry().entity_id}`);
     expect(within(dialog).getByText("Collaborateur")).toBeInTheDocument();
+
+    // The identifiers stay available, folded and named in plain words.
+    const ids = within(dialog)
+      .getByText("Identifiants techniques")
+      .closest("details") as HTMLDetailsElement;
+    expect(ids.open).toBe(false);
     expect(
-      within(dialog).getByText("22222222-aaaa-bbbb-cccc-000000000002"),
+      within(ids).getByText("N° de l'élément concerné"),
     ).toBeInTheDocument();
+    expect(
+      within(ids).getByText("22222222-aaaa-bbbb-cccc-000000000002"),
+    ).toBeInTheDocument();
+    await userEvent.click(within(ids).getByText("Identifiants techniques"));
+    expect(ids.open).toBe(true);
 
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -166,6 +177,10 @@ describe("AuditPage", () => {
       ),
     ).toBeInTheDocument();
     expect(within(dialog).getByText("Utilisateur")).toBeInTheDocument();
+    expect(within(dialog).getByText("N° de l'action")).toBeInTheDocument();
+    expect(
+      within(dialog).queryByText("N° de l'élément concerné"),
+    ).not.toBeInTheDocument();
   });
 
   it("says so when an action has no details", async () => {

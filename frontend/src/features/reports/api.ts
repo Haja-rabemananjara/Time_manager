@@ -1,6 +1,7 @@
 import { fetchAll } from "@/features/planning/api";
 import type { Pole } from "@/features/users/types";
 import { apiFetch } from "@/lib/api-client";
+import { saveFile } from "@/lib/save-file";
 
 /** Who a report line belongs to. */
 export type ReportPerson = {
@@ -103,16 +104,6 @@ export async function downloadTimesheet(
   const params = new URLSearchParams({ month, ...(user ? { user } : {}) });
   const response = await apiFetch(`/v1/reports/timesheet/?${params}`);
   await saveFile(response, `releve-heures-${month}.pdf`);
-}
-
-async function saveFile(response: Response, name: string): Promise<void> {
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const url = URL.createObjectURL(await response.blob());
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 /** One KPI value, without trend: a point of the history. */

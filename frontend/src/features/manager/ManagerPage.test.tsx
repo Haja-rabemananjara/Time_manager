@@ -8,6 +8,7 @@ import { LEAVE } from "@/test/fixtures/leaves";
 
 import {
   backend,
+  lucas,
   mockedFetch,
   page,
   renderPage,
@@ -64,6 +65,32 @@ describe("ManagerPage", () => {
     expect(
       screen.getAllByRole("button", { name: /^Accepter le congé/ }),
     ).toHaveLength(2);
+  });
+
+  it("counts the clock corrections to decide too", async () => {
+    const correction = {
+      id: "r1",
+      requester: lucas,
+      original_clock: "c1",
+      original_clock_in: "2026-10-20T07:00:00Z",
+      original_clock_out: null,
+      proposed_clock_in: "2026-10-20T07:00:00Z",
+      proposed_clock_out: "2026-10-20T16:00:00Z",
+      reason: "Oubli en partant",
+      status: "pending",
+    };
+    backend({ corrections: [correction] });
+    const { unmount } = renderPage();
+    expect(
+      await screen.findByText("1 télétravail, 1 correction"),
+    ).toBeInTheDocument();
+    unmount();
+
+    backend({ corrections: [correction, { ...correction, id: "r2" }] });
+    renderPage();
+    expect(
+      await screen.findByText("1 télétravail, 2 corrections"),
+    ).toBeInTheDocument();
   });
 
   it("keeps the large panels closed until they are opened", async () => {

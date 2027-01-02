@@ -105,15 +105,26 @@ export function AuditDetailsDialog({ entry, onClose }: Props) {
             </section>
           )}
 
-          <section aria-labelledby="audit-refs" className="space-y-2">
-            <h3 id="audit-refs" className="text-sm font-semibold">
-              Références
-            </h3>
-            <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 font-mono text-xs">
-              <Row label="Ligne">{entry.id}</Row>
-              {entry.entity_id && <Row label="Cible">{entry.entity_id}</Row>}
+          {/* Folded: only useful to look a line up in the database. */}
+          <details className="space-y-2 text-sm">
+            <summary className="cursor-pointer font-semibold">
+              Identifiants techniques
+            </summary>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Numéros uniques de cette action et de l'élément concerné, pour
+              retrouver la ligne en base. Inutiles pour la lecture courante.
+            </p>
+            <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-xs">
+              <Row label="N° de l'action">
+                <span className="font-mono break-all">{entry.id}</span>
+              </Row>
+              {entry.entity_id && (
+                <Row label="N° de l'élément concerné">
+                  <span className="font-mono break-all">{entry.entity_id}</span>
+                </Row>
+              )}
             </dl>
-          </section>
+          </details>
 
           <p className="text-xs text-muted-foreground">
             Cette ligne est conservée telle quelle : elle ne peut être ni

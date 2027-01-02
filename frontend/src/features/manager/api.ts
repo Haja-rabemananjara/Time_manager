@@ -142,9 +142,18 @@ export type Anomaly = {
   detail: string;
 };
 
+/** A forgotten departure the person has not declared yet. */
+export type UndeclaredDeparture = {
+  id: string;
+  user: PlannedUser;
+  clock_in: string;
+};
+
 export type AnomaliesReport = {
   date: string;
   anomalies: Anomaly[];
+  /** Whatever the day, until the person declares them. */
+  undeclared: UndeclaredDeparture[];
 };
 
 export const getAnomalies = (teamId: string) =>

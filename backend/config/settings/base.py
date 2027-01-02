@@ -112,6 +112,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # Life of a "forgotten password" link, in seconds.
 PASSWORD_RESET_TIMEOUT = 30 * 60
+# Life of the link sent to a new person: long enough to cover a weekend.
+INVITATION_TIMEOUT = 72 * 60 * 60
 
 LANGUAGE_CODE = "fr-fr"
 TIME_ZONE = "UTC"

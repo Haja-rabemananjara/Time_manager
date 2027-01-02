@@ -20,6 +20,7 @@ import {
 import { ArrivalRow } from "./components/ArrivalRow";
 import { ContractSection } from "./components/ContractSection";
 import { DeleteAccountSection } from "./components/DeleteAccountSection";
+import { PersonalDataSection } from "./components/PersonalDataSection";
 import { useChangePassword } from "./hooks/use-change-password";
 import { useMe } from "./hooks/use-me";
 import {
@@ -268,6 +269,8 @@ export function AccountPage() {
               </p>
               <PasswordForm />
             </section>
+
+            <PersonalDataSection />
 
             <DeleteAccountSection email={state.me.email} />
           </div>

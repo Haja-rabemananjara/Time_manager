@@ -171,6 +171,20 @@ class ClockReviewTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["count"], 1)
 
+    def test_review_leaves_out_a_clock_already_replaced(self):
+        day = timezone.localdate() - timedelta(days=2)
+        _clock(
+            self.user,
+            day.year,
+            day.month,
+            day.day,
+            9,
+            0,
+            needs_review=True,
+            status=Clock.Status.SUPERSEDED,
+        )
+        self.assertEqual(self.client.get(self.url).data["count"], 0)
+
     def test_review_unauthenticated_returns_401(self):
         self.client.force_authenticate(None)
         response = self.client.get(self.url)

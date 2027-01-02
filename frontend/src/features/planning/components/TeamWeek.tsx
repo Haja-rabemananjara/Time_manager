@@ -3,6 +3,7 @@ import { PlusIcon } from "lucide-react";
 import { ROLE_LABELS } from "@/features/auth/jwt";
 import { formatMinutes } from "@/features/dashboard/format";
 import type { Day } from "@/lib/day";
+import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
 
 import type { Viewer } from "../labels";
@@ -50,11 +51,12 @@ export function TeamWeek({
         {days.map((day) => {
           const labels = dayLabels(day);
           const isToday = day === today;
+          const holiday = holidayName(day);
           return (
             <div
               key={day}
               role="columnheader"
-              aria-label={labels.long}
+              aria-label={holiday ? `${labels.long}, férié` : labels.long}
               className="border-l border-border px-3 py-2.5"
             >
               <span
@@ -75,6 +77,11 @@ export function TeamWeek({
               >
                 {labels.number}
               </span>
+              {holiday && (
+                <span className="block truncate text-[11px] font-medium text-muted-foreground">
+                  Férié · {holiday}
+                </span>
+              )}
             </div>
           );
         })}

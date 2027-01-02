@@ -168,6 +168,15 @@ describe("ClosingPage", () => {
     );
   });
 
+  it("says there is nothing to do for a manager with no correction", async () => {
+    backend([{ ...PAUL, corrections: [], undeclared: 6 }]);
+    const { container } = show();
+    const paul = await screen.findByRole("region", { name: "Paul Martin" });
+    expect(paul).toHaveTextContent(/^Paul Martin0 correction à faire$/);
+    expect(screen.getByText(/compte 0 h/)).toBeInTheDocument();
+    expect(await checkA11y(container)).toHaveNoViolations();
+  });
+
   it("does not let departures too old to be fixed keep the month open", async () => {
     backend([], undefined, 378);
     show();

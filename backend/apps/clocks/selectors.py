@@ -49,16 +49,13 @@ def get_review_clocks(user) -> QuerySet[Clock]:
     """Clocks the user still has to fix: forgotten clock-outs.
 
     A clock is 'to review' when it is flagged needs_review or marked
-    INCOMPLETE (set by the end-of-day job, a later ticket). This feeds
-    the 'action required' banner the user sees when they come back.
+    INCOMPLETE (set by mark_forgotten_clocks). This feeds the notice the
+    person sees on the home page. A replaced clock keeps its flag, but an
+    approved correction already fixed it.
     """
     return (
-        Clock.objects.filter(
-            user=user,
-        )
-        .filter(
-            needs_review=True,
-        )
+        Clock.objects.filter(user=user, needs_review=True)
+        .exclude(status=Clock.Status.SUPERSEDED)
         .order_by("-clock_in")
     )
 

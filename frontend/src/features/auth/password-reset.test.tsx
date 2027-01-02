@@ -106,6 +106,26 @@ describe("ResetPasswordPage", () => {
     expect(localStorage.getItem("tm.refresh")).toBeNull();
   });
 
+  it("welcomes a new person who creates a first password", async () => {
+    open("/nouveau-mot-de-passe?invitation=1#user-1.token:1");
+    expect(
+      screen.getByRole("heading", { name: "Créer mon mot de passe" }),
+    ).toBeInTheDocument();
+    type("Nouveau mot de passe", PASSWORD);
+    type("Confirmer le mot de passe", PASSWORD);
+    press("Créer mon mot de passe");
+
+    expect(
+      await screen.findByText(/Votre mot de passe est créé/),
+    ).toBeInTheDocument();
+    expect(calls).toEqual([
+      [
+        "/api/v1/auth/reset-password",
+        { uid: "user-1", token: "token:1", new_password: PASSWORD },
+      ],
+    ]);
+  });
+
   it("wants the same password twice", async () => {
     choose(PASSWORD, "autre-chose");
     expect(await screen.findByRole("alert")).toHaveTextContent(

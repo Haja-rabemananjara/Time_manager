@@ -30,6 +30,12 @@ class Command(BaseCommand):
             "--reset", action="store_true", help="Supprime d'abord les données de démo existantes."
         )
         parser.add_argument(
+            "--extend",
+            action="store_true",
+            help="Ajoute seulement les pointages des jours passés depuis le dernier seed, "
+            "sans rien supprimer.",
+        )
+        parser.add_argument(
             "--accounts-file",
             help="Écrit les adresses des employés dans ce fichier, pour les tests de charge.",
         )
@@ -42,6 +48,9 @@ class Command(BaseCommand):
             raise CommandError(f"Refusé : seed_demo ne vise pas une base distante ('{host}').")
         if options["users"] < 2:
             raise CommandError("Il faut au moins 2 comptes (un admin et un employé).")
+        if options["extend"]:
+            self._extend(options)
+            return
         if options["reset"]:
             removed = demo_data.reset()
             self.stdout.write(f"{removed} objet(s) de démo supprimé(s).")
@@ -58,6 +67,25 @@ class Command(BaseCommand):
         for index, description in demo_data.DEMO_ACCOUNTS:
             self.stdout.write(f"  {demo_data.employee_email(index):<40} {description}")
         self.stdout.write("Les autres comptes portent leur profil dans leur adresse.")
+
+    def _extend(self, options):
+        if options["reset"]:
+            raise CommandError(
+                "--extend et --reset ne vont pas ensemble : choisissez l'un des deux."
+            )
+        try:
+            counts = demo_data.extend()
+        except demo_data.NoDemoData:
+            raise CommandError("Aucune donnée de démo à compléter : lancez d'abord seed_demo.")
+        if counts["days"] == 0:
+            self.stdout.write("Les données de démo sont déjà à jour jusqu'à hier.")
+            return
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Complété : {counts['clocks']} pointage(s) sur {counts['days']} jour(s), "
+                "jusqu'à hier."
+            )
+        )
 
     def _write_accounts(self, destination, size):
         """One employee address per line, for the load test to read."""

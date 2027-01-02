@@ -30,6 +30,7 @@ A finding is ignored only for one rule in one file, in `sonar-project.properties
 | Finding | Where | Why it is not a defect |
 | --- | --- | --- |
 | Pseudorandom generator (`python:S2245`) | `backend/apps/system/demo_data.py` | It draws demo schedules, never a password or a token. Each draw has a fixed seed so that two runs give the same data, which a secure generator cannot do. `seed_demo` refuses to run outside development. |
+| Pseudorandom generator (`python:S2245`) | `backend/apps/presence/management/commands/seed_presence_today.py` | Same case: the status of the day of each demo account, drawn from the account and the date so that a second run changes nothing. Development settings only. |
 | `tabIndex` on a non-interactive element (`typescript:S6845`) | `frontend/src/features/reports/components/ScrollBox.tsx` | Without it, a keyboard user cannot scroll the table. The area has a role and a name for screen readers. |
 | Public writable directory | `backend/gunicorn.conf.py` | `/dev/shm` only holds the heartbeat files of the workers. Marked as a false positive in SonarQube. |
 

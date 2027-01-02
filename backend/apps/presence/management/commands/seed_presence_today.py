@@ -5,10 +5,13 @@ the day of a demo every account reads as "absent" and the 3D office is empty.
 This command gives each demo account a status for today, drawn at random but
 reproducible per account and day:
 
-    office 60 %, remote 12 %, leave 14 %, unavailable 3 %, absent 11 %
+    office 52 %, remote 12 %, left 8 %, leave 14 %, unavailable 3 %, absent 11 %
 
-"office" and "remote" open a clock this morning; "leave" and "unavailable"
-create a one-day absence. Accounts that already have a clock or an absence
+"office" and "remote" open a clock this morning, some office arrivals scanned
+at a demo kiosk when seed_demo created them; "left" clocks in and out this
+morning, so it only appears once the morning is over (earlier, it reads as
+"office"); "leave" and "unavailable" create a one-day absence. Today is the
+day of Paris. Accounts that already have a clock or an absence
 today are left alone, so the command is safe to run twice. --reset removes
 what it created for today and nothing else.
 """
@@ -23,10 +26,14 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.absences.models import Absence
-from apps.clocks.models import Clock
+from apps.clocks.models import Clock, Kiosk
 from apps.clocks.selectors import LOCAL_TZ
 from apps.schedules.models import WorkMode
 from apps.users.models import User
+
+# The demo kiosks of seed_demo, kept inactive.
+DEMO_KIOSK_SUFFIX = "(démo)"
+KIOSK_SHARE = 0.4
 
 DEMO_DOMAINS = ("demoprimebank.test", "primebank.example")
 LOCAL_DB_HOSTS = ("localhost", "127.0.0.1", "db")
@@ -35,8 +42,9 @@ LOCAL_DB_HOSTS = ("localhost", "127.0.0.1", "db")
 MARKER = "seed_presence_today"
 
 WEIGHTS = [
-    ("office", 60),
+    ("office", 52),
     ("remote", 12),
+    ("left", 8),
     ("leave", 14),
     ("unavailable", 3),
     ("absent", 11),
@@ -49,6 +57,11 @@ def _demo_people():
     for domain in DEMO_DOMAINS:
         by_domain |= Q(email__endswith=f"@{domain}")
     return User.objects.filter(by_domain, is_active=True).exclude(role=User.Role.ADMIN)
+
+
+def _day_bounds(day):
+    start = datetime.datetime.combine(day, datetime.time.min, tzinfo=LOCAL_TZ)
+    return start, start + datetime.timedelta(days=1)
 
 
 def _draw(rng):
@@ -72,10 +85,12 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **options):
         self._guard()
-        today = timezone.localdate()
+        now = timezone.now()
+        today = now.astimezone(LOCAL_TZ).date()
+        day = _day_bounds(today)
         people = _demo_people()
         if options["reset"]:
-            self.stdout.write(self._reset(people, today))
+            self.stdout.write(self._reset(people, today, day))
             return
 
         admin = User.objects.filter(role=User.Role.ADMIN).order_by("date_joined").first()
@@ -83,34 +98,44 @@ class Command(BaseCommand):
             raise CommandError("No admin account to sign the absences with.")
 
         busy = set(
-            Clock.objects.filter(user__in=people, clock_in__date=today).values_list(
-                "user_id", flat=True
-            )
+            Clock.objects.filter(
+                user__in=people, clock_in__gte=day[0], clock_in__lt=day[1]
+            ).values_list("user_id", flat=True)
         ) | set(
             Absence.objects.filter(
                 user__in=people, start_date__lte=today, end_date__gte=today
             ).values_list("user_id", flat=True)
         )
 
-        now = timezone.now()
+        kiosk = (
+            Kiosk.objects.filter(name__endswith=DEMO_KIOSK_SUFFIX, is_active=False)
+            .order_by("name")
+            .first()
+        )
         clocks, absences = [], []
         counts = {status: 0 for status, _ in WEIGHTS}
         for person in people.exclude(pk__in=busy):
             rng = random.Random(f"{person.email}:{today.isoformat()}")
             status = _draw(rng)
-            counts[status] += 1
-            if status in ("office", "remote"):
+            if status in ("office", "remote", "left"):
                 arrival = datetime.datetime.combine(
                     today, datetime.time(8, 30), tzinfo=LOCAL_TZ
                 ) + datetime.timedelta(minutes=rng.randint(0, 75))
-                clocks.append(
-                    Clock(
-                        user=person,
-                        work_mode=WorkMode.OFFICE if status == "office" else WorkMode.REMOTE,
-                        clock_in=min(arrival, now - datetime.timedelta(minutes=1)),
-                        justification=MARKER,
-                    )
+                clock = Clock(
+                    user=person,
+                    work_mode=WorkMode.REMOTE if status == "remote" else WorkMode.OFFICE,
+                    clock_in=min(arrival, now - datetime.timedelta(minutes=1)),
+                    justification=MARKER,
                 )
+                if status == "left":
+                    departure = arrival + datetime.timedelta(minutes=rng.randint(180, 300))
+                    if departure < now:
+                        clock.clock_out = departure
+                    else:
+                        status = "office"  # The morning is not over yet.
+                if kiosk and clock.work_mode == WorkMode.OFFICE and rng.random() < KIOSK_SHARE:
+                    clock.source, clock.kiosk = Clock.Source.QR, kiosk
+                clocks.append(clock)
             elif status in ("leave", "unavailable"):
                 kind = rng.choice(LEAVE_TYPES) if status == "leave" else Absence.Type.SICK
                 absences.append(
@@ -118,6 +143,7 @@ class Command(BaseCommand):
                         user=person, created_by=admin, type=kind, start_date=today, end_date=today
                     )
                 )
+            counts[status] += 1
 
         Clock.objects.bulk_create(clocks)
         Absence.objects.bulk_create(absences)
@@ -126,9 +152,9 @@ class Command(BaseCommand):
         if busy:
             self.stdout.write(f"{len(busy)} account(s) already had data today, left as is.")
 
-    def _reset(self, people, today):
+    def _reset(self, people, today, day):
         clocks, _ = Clock.objects.filter(
-            user__in=people, clock_in__date=today, justification=MARKER
+            user__in=people, clock_in__gte=day[0], clock_in__lt=day[1], justification=MARKER
         ).delete()
         absences, _ = Absence.objects.filter(
             user__in=people, start_date=today, end_date=today

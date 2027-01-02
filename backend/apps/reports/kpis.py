@@ -237,10 +237,15 @@ def _contract_hours(data, user):
 
 
 def _hours_balance(data, user):
+    """Worked minus owed. None while nothing is owed nor worked: on 2 January,
+    or over a weekend, "0 h" would read as a result and draw a trend."""
     due = _contract_hours(data, user)
     if due is None:
         return None
-    return round(_worked_hours(data, user) - due, 1)
+    worked = _worked_hours(data, user)
+    if due == 0 and worked == 0:
+        return None
+    return round(worked - due, 1)
 
 
 def _clocks_by_day(clocks):

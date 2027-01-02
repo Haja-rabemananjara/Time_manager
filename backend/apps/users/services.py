@@ -8,6 +8,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.audit.models import AuditLog
 from apps.audit.services import record
+from apps.authentication.password_reset import send_invitation
 from apps.authentication.sessions import close_others
 from apps.notifications.models import Channel, Notification
 from apps.notifications.services import notify
@@ -20,6 +21,11 @@ from apps.users.wallpaper import clean_wallpaper
 
 @transaction.atomic
 def create_user(*, actor, password=None, **fields):
+    """Creates the account and tells the person how to sign in.
+
+    With a password chosen by the admin, the welcome e-mail says to use it.
+    Without one, an invitation lets the person create their own.
+    """
     password_generated = not password
     if password_generated:
         password = secrets.token_urlsafe(16)
@@ -33,9 +39,11 @@ def create_user(*, actor, password=None, **fields):
         user,
         Notification.Type.ACCOUNT_CREATED,
         payload,
-        channels=[Channel.EMAIL, Channel.IN_APP],
+        channels=[Channel.IN_APP] if password_generated else [Channel.EMAIL, Channel.IN_APP],
         dedup_key=f"account_created:{user.id}",
     )
+    if password_generated:
+        transaction.on_commit(lambda: send_invitation(user))
     record(
         actor=actor,
         action=AuditLog.Action.USER_CREATED,

@@ -32,9 +32,11 @@ def test_no_text_blames_or_pressures(source):
     assert [phrase for phrase in FORBIDDEN if re.search(phrase, text, re.IGNORECASE)] == []
 
 
-def test_the_welcome_email_promises_only_what_exists():
-    """No screen lets a new person choose a password: the texts must not say so."""
-    for source in (TEXTS["account_created"], TEXTS["account_created.html"]):
-        text = " ".join(source.split())
-        assert "compte Microsoft" in text
-        assert "mot de passe qui vous a été communiqué" in text
+def test_each_welcome_text_says_which_password_to_use():
+    """The admin chose one and passed it on, or the person creates their own."""
+    texts = {name: " ".join(text.split()) for name, text in TEXTS.items()}
+    assert "mot de passe qui vous a été communiqué" in texts["account_created.html"]
+    for name in ("invitation.html", "invitation.txt"):
+        assert "compte Microsoft" in texts[name]
+        assert "{{ link }}" in texts[name]
+        assert "communiqué" not in texts[name]

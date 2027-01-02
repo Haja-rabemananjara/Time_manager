@@ -16,6 +16,8 @@ export const PAGE_LOADERS = {
   "/audit": () => import("@/features/audit/AuditPage"),
   "/cloture": () => import("@/features/corrections/ClosingPage"),
   "/feedback": () => import("@/features/feedback/FeedbackPage"),
+  "/parametres-entreprise": () =>
+    import("@/features/company-settings/CompanySettingsPage"),
   "/rapports": () => import("@/features/reports/ReportsPage"),
   "/assistant": () => import("@/features/assistant/AssistantPage"),
   "/profil": () => import("@/features/account/AccountPage"),

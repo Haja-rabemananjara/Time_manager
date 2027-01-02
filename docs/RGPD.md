@@ -1,7 +1,29 @@
-# Data retention and anonymization
+# Personal data: access, retention and anonymization
 
 > **Retention periods must be approved by the DPO or a lawyer before going to production.**
 > This table describes what the application does. It is not legal advice.
+
+## Right of access
+
+Anyone can ask for a copy of their data ([GDPR, article
+15](https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre3#Article15)).
+The answer is due within one month; here it takes one click:
+
+- **The person**, in "Mon profil", "Mes données".
+- **An administrator**, in "Utilisateurs", "Exporter les données", also for
+  someone who left. Check who is asking before you send the file.
+
+Managers cannot export the data of their team: the file holds the absence reasons.
+
+The ZIP file has one CSV file per subject (account, contracts, teams, clocks,
+corrections, schedule, absences, leave requests, notifications, devices,
+feedback), the imported pictures, and a "LISEZ-MOI" that explains them. Left out:
+passwords and two-step sign-in keys, data about colleagues (the text of a
+notification can name one), and the audit log. Each export is written to the
+audit log. Once an account is anonymized, its name can no longer be found.
+
+The columns are listed in `backend/apps/users/personal_data.py`. When you add
+personal data to a model, add it there too.
 
 ## When an employee leaves
 

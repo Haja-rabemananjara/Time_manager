@@ -7,6 +7,7 @@ from rest_framework.test import APIClient
 
 from apps.clocks.models import Clock
 from apps.clocks.selectors import LOCAL_TZ
+from apps.corrections.models import CorrectionRequest
 from apps.reports import anomalies
 from apps.reports.kpis import _today
 from apps.schedules.models import Schedule
@@ -128,6 +129,44 @@ def test_the_manager_reads_the_anomalies_of_the_team():
     assert anomaly["kind"] == "long_day"
     assert anomaly["user"]["id"] == str(member.id)
     assert anomaly["detail"] == "11 h travaillées, limite 10 h."
+
+
+def forget(user, days_ago):
+    day = _today() - datetime.timedelta(days=days_ago)
+    return clock(user, at(day, 9), status=Clock.Status.INCOMPLETE)
+
+
+def member_of_a_team():
+    manager, member = ManagerFactory(), UserFactory()
+    team = Team.objects.create(name="Support", manager=manager)
+    joined = _today() - datetime.timedelta(days=90)
+    TeamMembership.objects.create(team=team, user=member, joined_at=joined)
+    return team, manager, member
+
+
+def test_a_forgotten_departure_stays_listed_until_it_is_declared():
+    team, manager, member = member_of_a_team()
+    recent, older = forget(member, 3), forget(member, 12)
+    forget(UserFactory(), 3)  # someone from another team
+
+    listed = get(team, manager).data["undeclared"]
+    assert [row["id"] for row in listed] == [str(older.pk), str(recent.pk)]
+    assert listed[0]["user"]["id"] == str(member.pk)
+
+    CorrectionRequest.objects.create(
+        requester=member,
+        original_clock=older,
+        proposed_clock_in=older.clock_in,
+        proposed_clock_out=older.clock_in + datetime.timedelta(hours=8),
+        reason="Oubli en partant",
+    )
+    assert [row["id"] for row in get(team, manager).data["undeclared"]] == [str(recent.pk)]
+
+
+def test_a_departure_too_old_to_be_declared_is_not_listed():
+    team, manager, member = member_of_a_team()
+    forget(member, 32)
+    assert get(team, manager).data["undeclared"] == []
 
 
 def test_an_admin_reads_any_team():

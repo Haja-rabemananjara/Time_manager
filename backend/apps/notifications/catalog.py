@@ -14,7 +14,7 @@ MESSAGES = {
         "title": "Bienvenue sur PrimeBank",
         "body": (
             "Votre compte a été créé. Connectez-vous avec votre compte Microsoft, "
-            "ou avec le mot de passe qui vous a été communiqué."
+            "ou avec votre mot de passe."
         ),
     },
     Type.CLOCK_IN_REMINDER: {

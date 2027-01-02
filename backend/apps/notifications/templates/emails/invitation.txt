@@ -1,0 +1,11 @@
+{% extends "emails/base.txt" %}
+
+{% block content %}Votre compte Time Manager a été créé. Vous avez deux façons de vous connecter.
+
+Avec votre compte Microsoft :
+{{ login_url }}
+
+Ou avec un mot de passe, à créer ici :
+{{ link }}
+
+Ce lien est valable {{ hours }} heures et ne sert qu'une fois. Passé ce délai, choisissez « Mot de passe oublié » sur la page de connexion pour en recevoir un autre.{% endblock %}

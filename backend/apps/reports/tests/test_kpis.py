@@ -142,7 +142,18 @@ def test_leave_and_weekend_are_not_due():
     plan(user, MONDAY + datetime.timedelta(days=1), kind=Schedule.Type.LEAVE)
     assert kpis.hours_balance(user, MONDAY, MONDAY + datetime.timedelta(days=1)) == 0.0
     saturday = MONDAY + datetime.timedelta(days=5)
-    assert kpis.hours_balance(user, saturday, saturday + datetime.timedelta(days=1)) == 0.0
+    assert kpis.hours_balance(user, saturday, saturday + datetime.timedelta(days=1)) is None
+
+
+def test_nothing_owed_nor_worked_gives_none_and_no_trend():
+    """2 January 2027: New Year's Day, then a Saturday. Nothing to measure yet,
+    so no "0 h" compared with the end of December."""
+    user = UserFactory()
+    WorkContract.objects.create(user=user, start_date=datetime.date(2026, 12, 1), weekly_hours=35)
+    new_year, saturday = datetime.date(2027, 1, 1), datetime.date(2027, 1, 2)
+    data = kpis.period_data([user], new_year, saturday, today=saturday)
+    assert kpis._hours_balance(data, user) is None
+    assert kpis._trend(kpis._hours_balance(data, user), -14.0) == "flat"
 
 
 def test_a_public_holiday_is_neither_due_nor_planned():
@@ -257,7 +268,7 @@ def test_a_recorded_absence_is_not_owed():
         start_date=MONDAY,
         end_date=FRIDAY,
     )
-    assert kpis.hours_balance(user, MONDAY, FRIDAY) == 0.0
+    assert kpis.hours_balance(user, MONDAY, FRIDAY) is None
 
 
 def test_days_not_yet_elapsed_are_not_due():
