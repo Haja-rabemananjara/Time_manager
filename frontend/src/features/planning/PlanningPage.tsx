@@ -71,6 +71,7 @@ import { personName, type Person, type Schedule } from "./types";
 import {
   absenceOn,
   canBeRemote,
+  isOwedWork,
   plannedMinutes,
   shortTime,
   slotsOn,
@@ -217,7 +218,7 @@ export function PlanningPage() {
       0,
     ) + shownSlots.filter((slot) => slot.type === "leave").length;
   const workDays = new Set(
-    shownSlots.filter((slot) => slot.type === "work").map((slot) => slot.date),
+    shownSlots.filter(isOwedWork).map((slot) => slot.date),
   ).size;
   const stats = [
     {

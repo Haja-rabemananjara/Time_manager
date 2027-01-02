@@ -10,11 +10,11 @@ import { addDays, today } from "@/lib/day";
 import { RequestError } from "../api";
 import { useRequestRemoteDay } from "../hooks";
 
-/** Today, or Monday when it is the weekend. */
+/** Today, or the next day remote work can be asked for (weekend, public holiday). */
 function firstWorkday() {
   const now = today();
-  return [now, addDays(now, 1), addDays(now, 2)].find((day) =>
-    canBeRemote(day, now),
+  return Array.from({ length: 7 }, (_, index) => addDays(now, index)).find(
+    (day) => canBeRemote(day, now),
   )!;
 }
 
@@ -66,7 +66,7 @@ export function RemoteRequestForm({ userId }: Readonly<{ userId: string }>) {
         />
         {wrongDay && (
           <p id="remote-date-error" className="text-sm text-destructive">
-            Choisissez un jour à venir, du lundi au vendredi.
+            Choisissez un jour à venir, du lundi au vendredi, hors jour férié.
           </p>
         )}
       </div>

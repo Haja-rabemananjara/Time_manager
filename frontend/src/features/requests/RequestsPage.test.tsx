@@ -226,7 +226,7 @@ describe("RequestsPage", () => {
       });
       expect(
         within(form).getByText(
-          "Choisissez un jour à venir, du lundi au vendredi.",
+          "Choisissez un jour à venir, du lundi au vendredi, hors jour férié.",
         ),
       ).toBeInTheDocument();
       expect(
