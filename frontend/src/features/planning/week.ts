@@ -7,6 +7,7 @@ import {
   today as todayInParis,
   type Day,
 } from "@/lib/day";
+import { holidayName } from "@/lib/holidays";
 
 import type { Absence, Schedule } from "./types";
 
@@ -15,9 +16,13 @@ export function weekDays(monday: Day): Day[] {
   return Array.from({ length: 7 }, (_, index) => addDays(monday, index));
 }
 
-/** Remote work is asked for today or later, from Monday to Friday. */
+/** Remote work is asked for today or later, from Monday to Friday, not on a public holiday. */
 export const canBeRemote = (day: Day, today: Day = todayInParis()) =>
-  day >= today && !isWeekend(day);
+  day >= today && !isWeekend(day) && holidayName(day) === null;
+
+/** A work slot on a public holiday owes nothing, as in the reports. */
+export const isOwedWork = (slot: Schedule) =>
+  slot.type === "work" && holidayName(slot.date) === null;
 
 /** "19 au 25 octobre 2026", or "27 octobre au 2 novembre 2026". */
 export function weekRangeLabel(monday: Day): string {
@@ -61,7 +66,7 @@ export function slotMinutes(start: string, end: string): number {
 /** Planned working minutes (type "work" only) in a list of slots. */
 export function plannedMinutes(slots: Schedule[]): number {
   return slots
-    .filter((slot) => slot.type === "work")
+    .filter(isOwedWork)
     .reduce(
       (sum, slot) => sum + slotMinutes(slot.planned_start, slot.planned_end),
       0,

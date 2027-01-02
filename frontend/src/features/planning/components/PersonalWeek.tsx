@@ -1,6 +1,7 @@
 import { PlusIcon } from "lucide-react";
 
 import type { Day } from "@/lib/day";
+import { holidayName } from "@/lib/holidays";
 import { cn } from "@/lib/utils";
 
 import type { Absence, Schedule } from "../types";
@@ -48,6 +49,7 @@ export function PersonalWeek({
         const isToday = day === today;
         const daySlots = slotsOn(slots, day);
         const absence = absenceOn(absences, day);
+        const holiday = holidayName(day);
         const isEmpty = daySlots.length === 0 && !absence;
         const addable = Boolean(onAdd) && canAdd(day);
 
@@ -58,6 +60,7 @@ export function PersonalWeek({
             className={cn(
               "group flex gap-4 p-3 md:min-h-64 md:flex-col md:gap-3",
               isToday && "bg-primary/[0.03]",
+              holiday && !isToday && "bg-muted/50",
             )}
           >
             <div className="w-14 shrink-0 md:w-auto">
@@ -78,19 +81,40 @@ export function PersonalWeek({
                 {labels.number}
                 {isToday && <span className="sr-only"> (aujourd'hui)</span>}
               </p>
+              {holiday && (
+                <p className="mt-1 text-[11px] leading-tight font-medium text-muted-foreground">
+                  Férié · {holiday}
+                </p>
+              )}
             </div>
 
             <div className="min-w-0 flex-1 space-y-2">
               {absence && <AbsenceChip absence={absence} />}
-              {daySlots.map((slot) => (
-                <SlotChip
-                  key={slot.id}
-                  slot={slot}
-                  viewer={viewer}
-                  onSelect={onEdit}
-                />
-              ))}
-              {isEmpty && !addable && (
+              {daySlots.length > 0 && holiday ? (
+                <div
+                  className="space-y-2 opacity-60"
+                  title="Jour férié : ces heures ne sont pas dues."
+                >
+                  {daySlots.map((slot) => (
+                    <SlotChip
+                      key={slot.id}
+                      slot={slot}
+                      viewer={viewer}
+                      onSelect={onEdit}
+                    />
+                  ))}
+                </div>
+              ) : (
+                daySlots.map((slot) => (
+                  <SlotChip
+                    key={slot.id}
+                    slot={slot}
+                    viewer={viewer}
+                    onSelect={onEdit}
+                  />
+                ))
+              )}
+              {isEmpty && !addable && !holiday && (
                 <p className="py-2 text-xs text-muted-foreground md:py-0">
                   Rien de prévu
                 </p>
