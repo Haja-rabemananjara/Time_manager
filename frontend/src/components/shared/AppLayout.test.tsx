@@ -97,6 +97,51 @@ describe("AppLayout", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("shows the name and initials of the profile, not of the e-mail", async () => {
+    const me = { id: 7, first_name: "Léa", last_name: "Durand" };
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (url) =>
+        String(url).includes("/v1/users/me/")
+          ? new Response(JSON.stringify(me), { status: 200 })
+          : new Response("{}", { status: 404 }),
+      );
+    sessionStorage.setItem(
+      "tm.access",
+      fakeToken("employee", "user.demo.001@primebank.fr", { user_id: "7" }),
+    );
+    renderLayout();
+
+    expect((await screen.findAllByText("Léa Durand")).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getAllByText("LD").length).toBeGreaterThan(0);
+    expect(screen.queryByText("UD")).not.toBeInTheDocument();
+    fetchMock.mockRestore();
+  });
+
+  it("keeps the e-mail when the profile belongs to someone else", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(
+        async () =>
+          new Response(
+            JSON.stringify({ id: 8, first_name: "Hugo", last_name: "Garcia" }),
+            { status: 200 },
+          ),
+      );
+    sessionStorage.setItem(
+      "tm.access",
+      fakeToken("employee", "user.demo.001@primebank.fr", { user_id: "7" }),
+    );
+    renderLayout();
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(screen.queryByText("Hugo Garcia")).not.toBeInTheDocument();
+    expect(screen.getAllByText("UD").length).toBeGreaterThan(0);
+    fetchMock.mockRestore();
+  });
+
   it("hides the management section from employees", () => {
     renderLayout("employee");
     expect(screen.queryByText("Mon équipe")).not.toBeInTheDocument();

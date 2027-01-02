@@ -13,9 +13,9 @@ import {
 import { useLogout } from "@/features/auth/hooks/use-logout";
 import { ROLE_LABELS, type TokenClaims } from "@/features/auth/jwt";
 
-import { initialsFromEmail } from "./nav-config";
 import { PresenceDot } from "./PresenceDot";
 import { NotificationBell } from "./notifications/NotificationBell";
+import { useAccountIdentity } from "./use-account-identity";
 type AppTopbarProps = {
   title: string;
   user: TokenClaims;
@@ -24,6 +24,7 @@ type AppTopbarProps = {
 
 export function AppTopbar({ title, user, onOpenMenu }: AppTopbarProps) {
   const { logout, isPending } = useLogout();
+  const identity = useAccountIdentity(user);
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-surface-alt/95 px-4 backdrop-blur sm:px-7">
@@ -52,7 +53,7 @@ export function AppTopbar({ title, user, onOpenMenu }: AppTopbarProps) {
                 aria-hidden
                 className="relative flex size-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
               >
-                {initialsFromEmail(user.email)}
+                {identity.initials}
                 <PresenceDot userId={user.user_id} />
               </span>
               <ChevronDownIcon
@@ -64,8 +65,13 @@ export function AppTopbar({ title, user, onOpenMenu }: AppTopbarProps) {
           <DropdownMenuContent align="end" className="w-60">
             <DropdownMenuLabel className="font-normal">
               <p className="truncate text-sm font-medium text-foreground">
-                {user.email}
+                {identity.name}
               </p>
+              {identity.name !== user.email && (
+                <p className="truncate text-xs text-muted-foreground">
+                  {user.email}
+                </p>
+              )}
               <p className="text-xs text-muted-foreground">
                 {ROLE_LABELS[user.role]}
               </p>

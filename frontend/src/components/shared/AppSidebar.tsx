@@ -11,8 +11,9 @@ import {
 } from "@/components/ui/tooltip";
 import { ROLE_LABELS, type TokenClaims } from "@/features/auth/jwt";
 
-import { initialsFromEmail, sectionsForRole, type NavItem } from "./nav-config";
+import { sectionsForRole, type NavItem } from "./nav-config";
 import { PresenceDot } from "./PresenceDot";
+import { useAccountIdentity } from "./use-account-identity";
 
 const ITEM_CLASS =
   "relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150";
@@ -75,6 +76,7 @@ type AppSidebarProps = {
 };
 
 export function AppSidebar({ user, onNavigate }: AppSidebarProps) {
+  const identity = useAccountIdentity(user);
   return (
     <div className="flex h-full flex-col border-r border-sidebar-border bg-sidebar">
       <div className="relative border-b border-sidebar-border px-5 py-5">
@@ -118,12 +120,15 @@ export function AppSidebar({ user, onNavigate }: AppSidebarProps) {
           aria-hidden
           className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-semibold text-primary-foreground"
         >
-          {initialsFromEmail(user.email)}
+          {identity.initials}
           <PresenceDot userId={user.user_id} />
         </span>
         <div className="min-w-0 leading-tight">
-          <p className="truncate text-[13px] font-medium text-sidebar-foreground-strong">
-            {user.email}
+          <p
+            className="truncate text-[13px] font-medium text-sidebar-foreground-strong"
+            title={user.email}
+          >
+            {identity.name}
           </p>
           <p className="text-xs text-sidebar-foreground">
             {ROLE_LABELS[user.role]}
